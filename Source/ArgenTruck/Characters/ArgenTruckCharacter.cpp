@@ -1,92 +1,85 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+// ArgenTruckCharacter.cpp
+// Implementación del camionero a pie en primera persona: crea la cámara de los ojos,
+// configura el movimiento y conecta el input (caminar y mirar).
 
 #include "Characters/ArgenTruckCharacter.h"
-#include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/Controller.h"
 #include "EnhancedInputComponent.h"
-#include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
+#include "Interaction/InteractionComponent.h"
 #include "ArgenTruck.h"
 
 AArgenTruckCharacter::AArgenTruckCharacter()
 {
-	// Set size for collision capsule
-	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
-		
-	// Don't rotate when the controller rotates. Let that just affect the camera.
+	// Cápsula d ecolisión: 42 cm de radio / 80 cm de media altura (=> 1,92m en total)
+	GetCapsuleComponent()->InitCapsuleSize(42.f, 80.0f);
+
+	// El giro horizontal del mouse gira todo el cuerpo; inclinación solo la cámara.
 	bUseControllerRotationPitch = false;
-	bUseControllerRotationYaw = false;
+	bUseControllerRotationYaw = true;
 	bUseControllerRotationRoll = false;
 
-	// Configure character movement
+	// En primera persona el cuerpo NO se orienta hacia donde camina:
 	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->RotationRate = FRotator(0.0f, 500.0f, 0.0f);
 
-	// Note: For faster iteration times these variables, and many more, can be tweaked in the Character Blueprint
-	// instead of recompiling to adjust them
-	GetCharacterMovement()->JumpZVelocity = 500.f;
-	GetCharacterMovement()->AirControl = 0.35f;
+	// Valores de movimiento por defecto. Se ajustan en BP_DriverCharacter sin recompilar.
 	GetCharacterMovement()->MaxWalkSpeed = 500.f;
 	GetCharacterMovement()->MinAnalogWalkSpeed = 20.f;
 	GetCharacterMovement()->BrakingDecelerationWalking = 2000.f;
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
 
-	// Create a camera boom (pulls in towards the player if there is a collision)
-	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
-	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 400.0f;
-	CameraBoom->bUsePawnControlRotation = true;
+	// Cámara de los ojos, pegada a la cápsula
+	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
+	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
+	FirstPersonCamera->SetRelativeLocation(FVector(10.f, 0.f, 70.f));
+	FirstPersonCamera->bUsePawnControlRotation = true;
 
-	// Create a follow camera
-	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
-	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
-	FollowCamera->bUsePawnControlRotation = false;
 
-	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
-	// are set in the derived blueprint asset BP_DriverCharacter (to avoid direct content references in C++)
+	// El jugador no ve su propio cuerpo; los demás jugadores/cámaras si.
+	GetMesh()->SetOwnerNoSee(true);
+
+	// Detector de objetos usables (rayo desde los ojos; alcance ajustable en el BP).
+	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
+
+	// Nota: la malla y el Animation Blueprint se asignan en BP_DriverCharacter
+	// para no escribir rutas de contenido en C++.
 }
 
 void AArgenTruckCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
-	// Set up action bindings
-	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent)) {
-		
-		// Jumping
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
-
-		// Moving
+	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+	{
+		// Caminar
 		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AArgenTruckCharacter::Move);
 		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &AArgenTruckCharacter::Look);
 
-		// Looking
+		// Mirar
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AArgenTruckCharacter::Look);
+
+		// Interactuar (F): Started = una sola vez por pulsación.
+		EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &AArgenTruckCharacter::Interact);
 	}
 	else
 	{
-		UE_LOG(LogArgenTruck, Error, TEXT("'%s' Failed to find an Enhanced Input component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
+		UE_LOG(LogArgenTruck, Error, TEXT("'%s': no se encontró un Enhanced Input Component. El personaje necesita Enhanced Input."), *GetNameSafe(this));
 	}
 }
 
 void AArgenTruckCharacter::Move(const FInputActionValue& Value)
 {
-	// input is a Vector2D
-	FVector2D MovementVector = Value.Get<FVector2D>();
-
-	// route the input
+	// Ejemplo: W = (0,1), D = (1,0), W+D = (0.7, 0.7)
+	const FVector2D MovementVector = Value.Get<FVector2D>();
 	DoMove(MovementVector.X, MovementVector.Y);
 }
 
 void AArgenTruckCharacter::Look(const FInputActionValue& Value)
 {
-	// input is a Vector2D
-	FVector2D LookAxisVector = Value.Get<FVector2D>();
-
-	// route the input
+	// Ejemplo: mover el mouse a la derecha da X > 0.
+	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	DoLook(LookAxisVector.X, LookAxisVector.Y);
 }
 
@@ -94,17 +87,12 @@ void AArgenTruckCharacter::DoMove(float Right, float Forward)
 {
 	if (GetController() != nullptr)
 	{
-		// find out which way is forward
-		const FRotator Rotation = GetController()->GetControlRotation();
-		const FRotator YawRotation(0, Rotation.Yaw, 0);
+		// Solo importa el giro horizontal: mirar al piso no hace caminar más lento.
+		const FRotator YawRotation(0, GetController()->GetControlRotation().Yaw, 0);
 
-		// get forward vector
 		const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-
-		// get right vector 
 		const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
 
-		// add movement 
 		AddMovementInput(ForwardDirection, Forward);
 		AddMovementInput(RightDirection, Right);
 	}
@@ -114,20 +102,12 @@ void AArgenTruckCharacter::DoLook(float Yaw, float Pitch)
 {
 	if (GetController() != nullptr)
 	{
-		// add yaw and pitch input to controller
 		AddControllerYawInput(Yaw);
 		AddControllerPitchInput(Pitch);
 	}
 }
 
-void AArgenTruckCharacter::DoJumpStart()
+void AArgenTruckCharacter::Interact()
 {
-	// signal the character to jump
-	Jump();
-}
-
-void AArgenTruckCharacter::DoJumpEnd()
-{
-	// signal the character to stop jumping
-	StopJumping();
+	InteractionComponent->TryInteract();
 }

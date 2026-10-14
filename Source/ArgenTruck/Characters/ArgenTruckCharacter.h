@@ -1,96 +1,85 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+// ArgenTruckCharacter.h
+// Personaje del camionero cuando anda a pie, siempre en primera persona (decisión D-011).
+// Ejemplo: W/A/S/D camina, el mouse mira y gira el cuerpo.
+// La cámara va a la altura de los ojos y el jugador no ve su propio cuerpo.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
-#include "Logging/LogMacros.h"
 #include "ArgenTruckCharacter.generated.h"
 
-class USpringArmComponent;
 class UCameraComponent;
+class UInteractionComponent;
 class UInputAction;
 struct FInputActionValue;
 
-DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
-
 /**
- *  A simple player-controllable third person character
- *  Implements a controllable orbiting camera
+ * Camionero a pie en primera persona.
+ * El mouse rota el "controlador": el giro horizontal gira todo el cuerpo y la cámara
+ * además sube y baja la mirada.
+ * Ejemplo: mover el mouse a la derecha gira al personaje; moverlo hacia arriba mira al cielo
+ * sin inclinar el cuerpo.
  */
 UCLASS(abstract)
 class AArgenTruckCharacter : public ACharacter
 {
 	GENERATED_BODY()
 
-	/** Camera boom positioning the camera behind the character */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
-	USpringArmComponent* CameraBoom;
+	/** Cámara de los ojos. Altura ajustable en BP_DriverCharacter */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UCameraComponent> FirstPersonCamera;
 
-	/** Follow camera */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
-	UCameraComponent* FollowCamera;
-	
+	/** Detecta qué objeto usable está mirando el jugador (p. ej. la puerta del camión). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UInteractionComponent> InteractionComponent;
+
 protected:
-
-	/** Jump Input Action */
+	/** Acción de movimiento (W/A/S/D) o stick izquierdo */
 	UPROPERTY(EditAnywhere, Category="Input")
-	UInputAction* JumpAction;
+	TObjectPtr<UInputAction> MoveAction;
 
-	/** Move Input Action */
+	/** Acción de mirar con joystick (stick derecho) */
 	UPROPERTY(EditAnywhere, Category="Input")
-	UInputAction* MoveAction;
+	TObjectPtr<UInputAction> LookAction;
 
-	/** Look Input Action */
+	/** Acción de mirar con joystick (mouse) */
 	UPROPERTY(EditAnywhere, Category="Input")
-	UInputAction* LookAction;
+	TObjectPtr<UInputAction> MouseLookAction;
 
-	/** Mouse Look Input Action */
+	/** Acción de interactuar (F): usa lo que se está mirando. Ejemplo: subir al camión. */
 	UPROPERTY(EditAnywhere, Category="Input")
-	UInputAction* MouseLookAction;
+	TObjectPtr<UInputAction> InteractAction;
 
 public:
+	/** Crea la cámara y configura el movimiento para primera persona */
+	AArgenTruckCharacter();
 
-	/** Constructor */
-	AArgenTruckCharacter();	
+	/** Devuelve la cámara de los ojos (entrada/salida del camión). */
+	FORCEINLINE UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
+
+	/** Devuelve el detector de interacción (el HUD lo usa para mostrar "[F] ..."). */
+	FORCEINLINE UInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
 
 protected:
-
-	/** Initialize input action bindings */
+	/** Conecta cada acción de input con su función.*/
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
-protected:
-
-	/** Called for movement input */
+	/** Recibe W/A/S/D como un vector 2D (X = costado, Y = adelante) y lo pasa a DoMove. */
 	void Move(const FInputActionValue& Value);
 
-	/** Called for looking input */
+	/** Recibe el movimiento del mouse/stick como vector 2D (X = giro, Y = mirada arriba/abajo). */
 	void Look(const FInputActionValue& Value);
 
-public:
+	/** Al apretar F: usa el objeto enfocado, si hay alguno. */
+	void Interact();
 
-	/** Handles move inputs from either controls or UI interfaces */
+public:
+	/** Mueve al personaje relativo a donde mira. */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoMove(float Right, float Forward);
 
-	/** Handles look inputs from either controls or UI interfaces */
+	/** Gira la mirada. */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoLook(float Yaw, float Pitch);
-
-	/** Handles jump pressed inputs from either controls or UI interfaces */
-	UFUNCTION(BlueprintCallable, Category="Input")
-	virtual void DoJumpStart();
-
-	/** Handles jump pressed inputs from either controls or UI interfaces */
-	UFUNCTION(BlueprintCallable, Category="Input")
-	virtual void DoJumpEnd();
-
-public:
-
-	/** Returns CameraBoom subobject **/
-	FORCEINLINE class USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
-
-	/** Returns FollowCamera subobject **/
-	FORCEINLINE class UCameraComponent* GetFollowCamera() const { return FollowCamera; }
 };
-

@@ -40,19 +40,20 @@ Se crea un módulo nuevo solo cuando haya un motivo concreto:
 ArgenTruck.h / .cpp        Módulo y categoría de log LogArgenTruck
 Core/                      GameMode, PlayerController, (previsto) GameInstance, ajustes
 Characters/                Personaje a pie (conductor)
-Interaction/   (Fase 1)    IInteractable, UInteractionComponent
-Vehicles/      (Fase 2)    Pawn del camión, Engine/, Transmission/, Brakes/, Trailer/ (Fase 3)
+Interaction/               IInteractable (interfaz), UInteractionComponent (rayo desde los ojos)
+Vehicles/      (Fase 1-2)  ATruckVehicle (pawn del camión); Fase 2: Engine/, Transmission/, Brakes/; Trailer/ (Fase 3)
 Gameplay/      (Fase 4+)   Jobs/, Cargo/, Economy/, Needs/, Weather/, Traffic/, Documentation/
-UI/            (cuando haga falta)  Clases base de widgets con lógica
+UI/                        AArgenTruckHUD (HUD provisional en Canvas); a futuro, clases base de widgets
 ```
 
 Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Third Person:
 
 | Clase | Rol actual | Plan |
 |---|---|---|
-| `AArgenTruckGameMode` | GameMode base | Se mantiene. |
-| `AArgenTruckPlayerController` | Agrega los Input Mapping Contexts | Fase 1: gestiona el cambio de contexto a pie ↔ vehículo y la posesión. Se quita el soporte táctil. |
-| `AArgenTruckCharacter` | Personaje en tercera persona de la plantilla | Fase 1: se adapta (o reemplaza) al conductor en primera persona con interacción. |
+| `AArgenTruckGameMode` | GameMode base; define `HUDClass = AArgenTruckHUD` | Se mantiene. |
+| `AArgenTruckPlayerController` | Contextos de input a pie / vehículo; `EnterVehicle` / `ExitVehicle` (posesión, ocultar y sentar al personaje, bajada segura); avisos breves para el HUD | Sin soporte táctil. |
+| `AArgenTruckCharacter` | Conductor a pie en primera persona (`FirstPersonCamera`, sin salto) | Fase 1: suma la interacción. |
+| `ATruckVehicle` (`Vehicles/`) | Pawn quieto con puntos de puerta, asiento, bajada y dos cámaras; medidas en el BP hijo | Fase 2: hereda de `AWheeledVehiclePawn` (Chaos). |
 
 ## Contenido (`Content/ArgenTruck/`)
 
@@ -60,7 +61,7 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 Core/                 BP_ArgenTruckGameMode, BP_ArgenTruckPlayerController
 Characters/Driver/    BP_DriverCharacter
 Characters/Animation/
-Vehicles/Base|Trucks|Trailers|Components/
+Vehicles/Base|Trucks|Trailers|Components/   Trucks/Proto/BP_TruckProto (camión de cajas, Fase 1)
 Interaction/
 Input/Actions/        IA_*
 Input/Contexts/       IMC_OnFoot, IMC_MouseLook  (previsto: IMC_Vehicle)
