@@ -134,3 +134,66 @@ texto del juego en español rioplatense como `FText` localizable (ver CONVENTION
 
 **Consecuencias:** El personaje pierde el brazo de cámara de la plantilla. Las dos cámaras
 del vehículo pertenecen al camión, no al personaje.
+
+## D-012 · Camión provisional: pawn quieto de cajas, medidas en el Blueprint
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Contexto:** Para subir y bajar (Fase 1) no hace falta física ni un modelo final. Los modelos
+de camión gratuitos de internet suelen ser extracciones de ETS2/ATS o réplicas con marcas
+(regla 7) y traen huesos y escalas que complican Chaos Vehicles.
+
+**Decisión:**
+- `ATruckVehicle` hereda de `APawn` en la Fase 1; en la Fase 2 pasa a `AWheeledVehiclePawn`
+  manteniendo sus componentes (`DoorInteraction`, `DriverSeat`, `ExitPoint`, `CabinCamera`,
+  `ExteriorSpringArm`/`ExteriorCamera`).
+- C++ crea los componentes sin medidas; posiciones y tamaños viven en el Blueprint hijo,
+  generado por script (`create_proto_truck.py`) para que sea reproducible.
+- Medidas de tractor 4x2 típico: 6,5 × 2,5 × 3,9 m, 3,8 m entre ejes, ruedas de 1 m.
+  Puerta del conductor a la izquierda (circulación por la derecha).
+- `DoorInteraction` solo bloquea trazas del canal Visibility (lo usará el rayo de
+  interacción de la etapa 1.2) y no frena al jugador.
+- Para la física (Fase 2) se hará una "mula" propia en Blender por script (malla con huesos
+  por rueda, medidas reales). El modelo final se compra con licencia comercial (Fab) o se
+  encarga, con diseño propio y sin marcas.
+
+**Consecuencias:** La vista de cabina mira desde dentro de un cubo: sus caras no se ven desde
+adentro, así que se ve el exterior "a través" de la cabina; el tablero y el volante de cajas
+sirven de referencia hasta tener una cabina modelada.
+
+## D-013 · Interacción y subida/bajada del camión
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Decisión:**
+- **Interacción:** `IInteractable` recibe la parte exacta mirada (`HitComponent`), así un actor
+  puede tener varias zonas (p. ej. solo la puerta del camión es usable, no el paragolpes).
+  `UInteractionComponent` tira un rayo por el canal Visibility desde la vista del jugador.
+- **Subir/bajar en el PlayerController**, no en el camión ni en el personaje: es quien cambia
+  de pawn y de controles. El camión solo pide `EnterVehicle` / `ExitVehicle`.
+- **Al subir**, el personaje no se destruye: se oculta, sin colisión ni movimiento, enganchado
+  a `DriverSeat` (viaja con el camión en la Fase 2).
+- **`ExitPoint` marca aproximadamente los pies.** Al bajar, el código busca el piso real con un
+  rayo hacia abajo (desde la cintura hasta 50 cm bajo los pies) y apoya la cápsula 5 cm por
+  encima; recién ahí comprueba que no choque con nada. Sirve para cualquier altura de
+  personaje y para pisos desparejos. (Apoyar la cápsula exactamente sobre el piso cuenta como
+  choque: fue la causa del primer "No hay lugar para bajar".) El motivo de cada bajada
+  bloqueada queda en el log como `Warning` de `LogArgenTruck`.
+- **Controles por contexto:** `IMC_OnFoot` + `IMC_MouseLook` a pie; `IMC_Vehicle` +
+  `IMC_MouseLook` en el camión. F existe en ambos sin conflicto.
+- **HUD provisional en C++ con Canvas** (`AArgenTruckHUD`): punto de mira, cartel de
+  interacción, ayuda de teclas y avisos. Evita depender de widgets que hoy no se pueden armar
+  por script; se reemplaza por WBP_ cuando la interfaz crezca.
+
+## D-014 · Memoria en la PC de desarrollo (16 GB)
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Contexto:** Live Coding falló con `C3859 / C1076` (sin memoria virtual para el PCH): 15,9 GB
+físicos con 29,7 de 30,5 GB comprometidos. WSL ocupaba sus 10 GB (`memory=10GB`) entre
+VS Code, IntelliSense y caché de archivos, que WSL no devuelve a Windows por sí solo.
+
+**Decisión (configuración recomendada):**
+- `C:\Users\USUARIO\.wslconfig`: `memory=6GB` y, en `[experimental]`,
+  `autoMemoryReclaim=gradual` (WSL devuelve la caché a Windows).
+- Archivo de paginación de Windows administrado por el sistema o fijo de 32 GB en el SSD:
+  el compilador de Unreal reserva mucha memoria virtual por cada PCH.
+- IntelliSense limitado a 2 GB por proceso (`C_Cpp.intelliSenseMemoryLimit`).
+- Preferir el VS Code de Windows con la extensión WSL: la interfaz deja de ocupar memoria de WSL.

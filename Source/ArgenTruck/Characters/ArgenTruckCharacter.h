@@ -10,6 +10,7 @@
 #include "ArgenTruckCharacter.generated.h"
 
 class UCameraComponent;
+class UInteractionComponent;
 class UInputAction;
 struct FInputActionValue;
 
@@ -29,6 +30,10 @@ class AArgenTruckCharacter : public ACharacter
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
 
+	/** Detecta qué objeto usable está mirando el jugador (p. ej. la puerta del camión). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UInteractionComponent> InteractionComponent;
+
 protected:
 	/** Acción de movimiento (W/A/S/D) o stick izquierdo */
 	UPROPERTY(EditAnywhere, Category="Input")
@@ -42,12 +47,19 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> MouseLookAction;
 
+	/** Acción de interactuar (F): usa lo que se está mirando. Ejemplo: subir al camión. */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> InteractAction;
+
 public:
 	/** Crea la cámara y configura el movimiento para primera persona */
 	AArgenTruckCharacter();
 
 	/** Devuelve la cámara de los ojos (entrada/salida del camión). */
 	FORCEINLINE UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
+
+	/** Devuelve el detector de interacción (el HUD lo usa para mostrar "[F] ..."). */
+	FORCEINLINE UInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
 
 protected:
 	/** Conecta cada acción de input con su función.*/
@@ -58,6 +70,9 @@ protected:
 
 	/** Recibe el movimiento del mouse/stick como vector 2D (X = giro, Y = mirada arriba/abajo). */
 	void Look(const FInputActionValue& Value);
+
+	/** Al apretar F: usa el objeto enfocado, si hay alguno. */
+	void Interact();
 
 public:
 	/** Mueve al personaje relativo a donde mira. */

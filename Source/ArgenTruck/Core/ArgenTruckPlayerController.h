@@ -1,4 +1,9 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+// ArgenTruckPlayerController.h
+// Controlador del jugador: carga los controles (Input Mapping Contexts) y maneja el cambio
+// entre ir a pie y estar en el camión: quién recibe el input, qué cámara se ve y dónde queda
+// el personaje.
+// Ejemplo: EnterVehicle(Camion) esconde al personaje, lo sienta en el camión, pasa a
+// controlar el camión y cambia los controles de "a pie" a "vehículo".
 
 #pragma once
 
@@ -7,46 +12,67 @@
 #include "ArgenTruckPlayerController.generated.h"
 
 class UInputMappingContext;
-class UUserWidget;
+class AArgenTruckCharacter;
+class ATruckVehicle;
 
-/**
- *  Basic PlayerController class for a third person game
- *  Manages input mappings
- */
 UCLASS(abstract)
 class AArgenTruckPlayerController : public APlayerController
 {
 	GENERATED_BODY()
-	
+
+public:
+	/**
+	 * Sube al personaje actual al camión. Devuelve false si no se pudo (p. ej. no se está a pie).
+	 * Ejemplo: lo llama el camión cuando el jugador aprieta F mirando la puerta.
+	 */
+	bool EnterVehicle(ATruckVehicle* Vehicle);
+
+	/**
+	 * Baja al conductor. Devuelve false y avisa en pantalla si no se puede:
+	 * camión en movimiento, o sin lugar libre / sin piso en el punto de bajada.
+	 */
+	bool ExitVehicle();
+
+	/** Muestra un aviso breve en pantalla. Ejemplo: "No hay lugar para bajar". */
+	void ShowMessage(const FText& Message, float Seconds = 2.5f);
+
+	/** Aviso vigente para el HUD; devuelve false si no hay ninguno. */
+	bool GetActiveMessage(FText& OutMessage) const;
+
 protected:
-
-	/** Input Mapping Contexts */
-	UPROPERTY(EditAnywhere, Category ="Input|Input Mappings")
-	TArray<UInputMappingContext*> DefaultMappingContexts;
-
-	/** Input Mapping Contexts */
+	/** Controles a pie. Ejemplo: IMC_OnFoot (caminar, F) + IMC_MouseLook (mirar). */
 	UPROPERTY(EditAnywhere, Category="Input|Input Mappings")
-	TArray<UInputMappingContext*> MobileExcludedMappingContexts;
+	TArray<TObjectPtr<UInputMappingContext>> OnFootMappingContexts;
 
-	/** Mobile controls widget to spawn */
-	UPROPERTY(EditAnywhere, Category="Input|Touch Controls")
-	TSubclassOf<UUserWidget> MobileControlsWidgetClass;
+	/** Controles en el camión. Ejemplo: IMC_Vehicle (F bajar, C cámara) + IMC_MouseLook. */
+	UPROPERTY(EditAnywhere, Category="Input|Input Mappings")
+	TArray<TObjectPtr<UInputMappingContext>> VehicleMappingContexts;
 
-	/** Pointer to the mobile controls widget */
-	UPROPERTY()
-	TObjectPtr<UUserWidget> MobileControlsWidget;
+	/** Cuánto más abajo de los pies se busca piso al bajar, en cm. Evita bajar "al vacío". */
+	UPROPERTY(EditDefaultsOnly, Category="Vehicle", meta=(Units="cm", ClampMin="0"))
+	float ExitGroundCheckDistance = 50.f;
 
-	/** If true, the player will use UMG touch controls even if not playing on mobile platforms */
-	UPROPERTY(EditAnywhere, Config, Category = "Input|Touch Controls")
-	bool bForceTouchControls = false;
-
-	/** Gameplay initialization */
-	virtual void BeginPlay() override;
-
-	/** Input mapping context setup */
 	virtual void SetupInputComponent() override;
 
-	/** Returns true if the player should use UMG touch controls */
-	bool ShouldUseTouchControls() const;
+private:
+	/** Quita un juego de controles y pone otro. Ejemplo: de "a pie" a "vehículo". */
+	void SwapMappingContexts(const TArray<TObjectPtr<UInputMappingContext>>& ToRemove,
+		const TArray<TObjectPtr<UInputMappingContext>>& ToAdd);
 
+	/**
+	 * Calcula dónde poner al personaje al bajar y comprueba que sea seguro: la cápsula entra
+	 * sin chocar con nada y hay piso debajo. Devuelve el centro de la cápsula.
+	 */
+	bool FindSafeExitLocation(const ATruckVehicle* Vehicle, const AArgenTruckCharacter* Driver, FVector& OutLocation) const;
+
+	/** Personaje que quedó sentado mientras se maneja (para devolverle el control al bajar). */
+	UPROPERTY(Transient)
+	TObjectPtr<AArgenTruckCharacter> SeatedCharacter;
+
+	/** Camión que se está manejando (nulo si se va a pie). */
+	UPROPERTY(Transient)
+	TObjectPtr<ATruckVehicle> CurrentVehicle;
+
+	FText ActiveMessage;
+	double MessageEndTime = 0.0;
 };

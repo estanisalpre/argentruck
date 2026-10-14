@@ -49,17 +49,30 @@ Etapas, cada una se valida antes de pasar a la siguiente:
 1. ✅ **Cámara en primera persona a pie** (validada en editor, 2026-10-14). `FirstPersonCamera`
    a ~1,66 m, el cuerpo gira con el mouse, malla propia invisible (`OwnerNoSee`). Se quitó el
    salto (`JumpAction`, `DoJumpStart/End`) por decisión de diseño: por ahora no se salta.
-   1b. Pendiente: limpiar el soporte táctil heredado (PlayerController + `Input/Touch/*`).
+   1b. Soporte táctil: ya se quitó del PlayerController (junto con la etapa 1.4). Pendiente:
+       borrar `Input/Touch/*` (antes, sacar `BPI_TouchInterface` de `BP_DriverCharacter`) y el
+       mapeo sobrante `IA_Jump` de `IMC_OnFoot` (y el asset `IA_Jump`).
 2. **Sistema de interacción.** `IInteractable` (interfaz C++, implementable en Blueprint) +
    `UInteractionComponent` en el personaje: traza desde la cámara, detecta el objeto enfocado,
    expone el texto de acción ("Subir al camión") y ejecuta con `IA_Interact` (tecla F).
-   Prueba: un actor de prueba que cambia de color al interactuar.
-3. **Camión provisional.** Actor/pawn con caja simple, punto de interacción en la puerta del
-   conductor, posición del asiento y puntos de salida configurables por vehículo.
+   **Hecho, pendiente de validar en editor.** Se probó directamente con la puerta del camión
+   (sin actor de prueba). Alcance 2,5 m, canal Visibility; HUD provisional con punto de mira y
+   cartel "[F] Subir al camión" (D-013).
+3. **Camión provisional** (hecho, pendiente de validar en editor). `ATruckVehicle` (C++, pawn
+   quieto) con `DoorInteraction`, `DriverSeat`, `ExitPoint`, `CabinCamera` y cámara exterior
+   en brazo. `BP_TruckProto` (cajas a escala de un tractor 4x2) generado por
+   `Tools/EditorPython/create_proto_truck.py` y estacionado en `L_Proto_Depot` (D-012).
+   Se adelantó a 1.1b y 1.2 a pedido del usuario. Validar: se ve a ~7 m del inicio, con la
+   puerta izquierda de frente; tamaño creíble junto al personaje; no se puede atravesar.
 4. **Entrada y salida.** Posesión del camión desde el PlayerController; el personaje se oculta,
    se desactiva su colisión y se adjunta. Al salir: se valida el punto de salida con un
    barrido de cápsula (sin geometría, con suelo debajo), se restaura todo y se vuelve a
    poseer al personaje. Cambio de Input Mapping Context a pie ↔ vehículo.
+   **Hecho, pendiente de validar en editor.** F sube/baja, C alterna cabina ↔ exterior, siempre
+   se entra en cabina. Bajar exige ≤ 5 km/h (`MaxExitSpeedKmh` en el BP del camión), lugar libre
+   para la cápsula y piso a ≤ 50 cm; si no, aviso en pantalla. Inputs creados por
+   `Tools/EditorPython/setup_vehicle_input.py` (`IA_Interact`, `IA_ExitVehicle`,
+   `IA_ToggleCamera`, `IMC_Vehicle`).
 
 Criterios de aceptación de la fase (VISION.md §10):
 - El personaje entra y sale del camión sin perder el control.

@@ -10,6 +10,7 @@
 #include "GameFramework/Controller.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
+#include "Interaction/InteractionComponent.h"
 #include "ArgenTruck.h"
 
 AArgenTruckCharacter::AArgenTruckCharacter()
@@ -41,6 +42,9 @@ AArgenTruckCharacter::AArgenTruckCharacter()
 	// El jugador no ve su propio cuerpo; los demás jugadores/cámaras si.
 	GetMesh()->SetOwnerNoSee(true);
 
+	// Detector de objetos usables (rayo desde los ojos; alcance ajustable en el BP).
+	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
+
 	// Nota: la malla y el Animation Blueprint se asignan en BP_DriverCharacter
 	// para no escribir rutas de contenido en C++.
 }
@@ -55,6 +59,9 @@ void AArgenTruckCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 
 		// Mirar
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AArgenTruckCharacter::Look);
+
+		// Interactuar (F): Started = una sola vez por pulsación.
+		EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &AArgenTruckCharacter::Interact);
 	}
 	else
 	{
@@ -98,4 +105,9 @@ void AArgenTruckCharacter::DoLook(float Yaw, float Pitch)
 		AddControllerYawInput(Yaw);
 		AddControllerPitchInput(Pitch);
 	}
+}
+
+void AArgenTruckCharacter::Interact()
+{
+	InteractionComponent->TryInteract();
 }

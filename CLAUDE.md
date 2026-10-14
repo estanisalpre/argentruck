@@ -62,6 +62,9 @@ Tools/Scripts/gen_intellisense.sh          # Regenera .vscode/c_cpp_properties.j
   los `.rsp` de UBT convirtiendo rutas a `/mnt/c`. Regenerarlo tras agregar módulos, plugins o
   dependencias en `Build.cs`, o si aparece "#include errors detected". Los errores reales de
   compilación los da `build.sh`, no IntelliSense.
+- **Memoria (PC de 16 GB)**: editor + WSL + VS Code + compilador no entran juntos con WSL en
+  10 GB. Síntoma: `C3859 ... El archivo de paginación es demasiado pequeño` al compilar.
+  Ver la configuración recomendada de `.wslconfig` y archivo de paginación en DECISIONS D-014.
 - **Errores y formato en vivo (C++)**: IntelliSense de cpptools + Error Lens muestran errores
   mientras se escribe; `.clang-format` (estilo Epic) se aplica al guardar, solo a las líneas
   cambiadas. Sin `clang-tidy` (lento y con falsos positivos en WSL; ver CONVENTIONS.md).
@@ -95,12 +98,16 @@ dar instrucciones exactas al usuario y pedirle el resultado.
 Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   ArgenTruck.h/.cpp         Módulo + LogArgenTruck
   Core/                     AArgenTruckGameMode, AArgenTruckPlayerController
-  Characters/               AArgenTruckCharacter (plantilla; se adapta en Fase 1)
+  Characters/               AArgenTruckCharacter (conductor a pie, primera persona)
+  Interaction/              IInteractable, UInteractionComponent (F)
+  Vehicles/                 ATruckVehicle (pawn del camión; Chaos en Fase 2)
+  UI/                       AArgenTruckHUD (HUD provisional en Canvas)
 Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIONS.md)
   Core/ Characters/ Vehicles/ Interaction/ Input/ UI/ Gameplay/ World/ Audio/ Materials/ Data/ Maps/
 Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (terceros)
 Tools/Scripts/              build.sh, editor_python.sh, gen_intellisense.sh, env.sh
-Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, migraciones)
+Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, create_proto_truck,
+                            setup_vehicle_input, migraciones)
 docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTIONS
 ```
 
@@ -129,6 +136,13 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - Mover/renombrar assets: usar `AssetTools.rename_assets` en lote y en modo `--gui`; luego
   `verify_project.py`.
 - Cambios en `.uproject` (plugins) requieren recompilar antes de abrir el editor.
+- **Un `APawn` colocado en el mapa recibe un controlador de IA al empezar** (`AutoPossessAI =
+  PlacedInWorld`). Para saber si "lo maneja alguien" usar `IsPlayerControlled()`, no
+  `GetController() == nullptr`; en pawns que solo maneja el jugador, `AutoPossessAI = Disabled`.
+- **Scripts de Python que editan assets:** muchas funciones (p. ej. `InputMappingContext.map_key`)
+  no marcan el asset como modificado; llamar `asset.modify()` y guardar con
+  `only_if_is_dirty=False`. Verificar SIEMPRE releyendo en una sesión nueva del editor (o
+  revisando `git status`): releer en la misma sesión solo muestra lo que hay en memoria.
 - **Cerrar el editor (y `LiveCodingConsole`) antes de `git switch`, `pull` o `merge`.** Con Unreal
   abierto, Windows bloquea los `.uasset` y Git no puede borrarlos ni reemplazarlos: quedan como
   archivos sin rastrear y el siguiente `pull` aborta ("untracked working tree files would be
@@ -138,5 +152,6 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 ## Estado actual
 
 Fase 0 validada en el editor. En curso: Fase 1 — personaje en primera persona, sistema de
-interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011).
+interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011). Etapas
+1.1 validada; 1.2, 1.3 y 1.4 hechas, pendientes de validar en el editor (D-012, D-013).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

@@ -25,6 +25,8 @@
 	"C_Cpp.default.configurationProvider": "",
 	"C_Cpp.intelliSenseCacheSize": 10240,
 	"C_Cpp.workspaceParsingPriority": "low",
+	// Tope de RAM por proceso de IntelliSense (MB): con 16 GB, el editor y el compilador la necesitan más.
+	"C_Cpp.intelliSenseMemoryLimit": 2048,
 	// Autocompletado del módulo `unreal`: stub generado por el editor (bDeveloperMode en DefaultEngine.ini).
 	"python.analysis.extraPaths": ["Intermediate/PythonStub"],
 	// Formato de C++ con el clang-format que trae cpptools y las reglas de .clang-format (estilo Epic).
