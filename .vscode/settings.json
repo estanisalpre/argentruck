@@ -1,0 +1,27 @@
+{
+	// Carpetas generadas por Unreal: miles de archivos sobre /mnt/c que no hace falta vigilar ni buscar.
+	"files.watcherExclude": {
+		"**/Binaries/**": true,
+		"**/Intermediate/**": true,
+		"**/Saved/**": true,
+		"**/DerivedDataCache/**": true,
+		"**/.vs/**": true
+	},
+	"search.exclude": {
+		"**/Binaries": true,
+		"**/Intermediate": true,
+		"**/Saved": true,
+		"**/DerivedDataCache": true,
+		"**/.vs": true
+	},
+	"files.associations": {
+		"*.Build.cs": "csharp",
+		"*.Target.cs": "csharp",
+		"*.uproject": "json",
+		"*.uplugin": "json"
+	},
+	// IntelliSense: la configuración se genera con Tools/Scripts/gen_intellisense.sh.
+	"C_Cpp.default.configurationProvider": "",
+	"C_Cpp.intelliSenseCacheSize": 10240,
+	"C_Cpp.workspaceParsingPriority": "low"
+}

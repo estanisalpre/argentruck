@@ -52,7 +52,13 @@ Tools/Scripts/build.sh ArgenTruck          # Compila el juego standalone
 Tools/Scripts/editor_python.sh <script.py>         # Script de editor sin interfaz (commandlet)
 Tools/Scripts/editor_python.sh <script.py> --gui   # Editor completo; necesario para renombrar/mover assets o crear niveles
 Tools/Scripts/editor_python.sh Tools/EditorPython/verify_project.py   # Chequeo de integridad: debe terminar en VERIFY_OK
+Tools/Scripts/gen_intellisense.sh          # Regenera .vscode/c_cpp_properties.json (IntelliSense en WSL)
 ```
+
+- **IntelliSense de VS Code**: `.vscode/c_cpp_properties.json` no se versiona; se genera desde
+  los `.rsp` de UBT convirtiendo rutas a `/mnt/c`. Regenerarlo tras agregar módulos, plugins o
+  dependencias en `Build.cs`, o si aparece "#include errors detected". Los errores reales de
+  compilación los da `build.sh`, no IntelliSense.
 
 - Con el editor **abierto**, los scripts se niegan a correr. Para C++ con el editor abierto,
   el usuario usa Live Coding (Ctrl+Alt+F11) — los cambios en headers o en `UPROPERTY`/
@@ -84,7 +90,7 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
 Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIONS.md)
   Core/ Characters/ Vehicles/ Interaction/ Input/ UI/ Gameplay/ World/ Audio/ Materials/ Data/ Maps/
 Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (terceros)
-Tools/Scripts/              build.sh, editor_python.sh, env.sh
+Tools/Scripts/              build.sh, editor_python.sh, gen_intellisense.sh, env.sh
 Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, migraciones)
 docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTIONS
 ```
