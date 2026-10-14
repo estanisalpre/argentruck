@@ -5,8 +5,8 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 
 | Fase | Tema | Estado |
 |---|---|---|
-| 0 | Preparación | Completa, pendiente de validación en editor |
-| 1 | Personaje e interacción | Siguiente |
+| 0 | Preparación | Validada en editor (2026-10-14) |
+| 1 | Personaje e interacción | En curso |
 | 2 | Vehículo (Chaos Vehicles, motor, caja manual) | — |
 | 3 | Remolque | — |
 | 4 | Primer trabajo | — |
@@ -28,7 +28,7 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 - [x] Decisiones técnicas documentadas ([DECISIONS.md](DECISIONS.md)).
 - [x] Scripts de compilación, automatización y verificación desde WSL.
 
-**Validación pendiente (en el editor):**
+**Validación en el editor (aprobada por el usuario el 2026-10-14):**
 1. El editor abre directamente `L_Proto_Depot` sin errores en *Message Log*.
 2. Content Browser muestra `ArgenTruck/` con la estructura nueva; no existen `ThirdPerson/`
    ni `Variant_*`.
@@ -36,7 +36,10 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
    mira con el mouse.
 4. Se ve la ruta, la playa, el depósito y el cielo con iluminación correcta.
 
-## Fase 1 — Personaje e interacción (propuesta, a validar antes de empezar)
+## Fase 1 — Personaje e interacción
+
+Cámaras y teclas definidas en D-011: primera persona a pie, F para interactuar/subir/bajar,
+C para alternar cabina ↔ exterior dentro del camión.
 
 Objetivo: el jugador camina en primera persona, detecta objetos interactuables, sube a un
 camión provisional y vuelve a bajar en una posición segura, sin perder el control.
@@ -48,7 +51,7 @@ Etapas, cada una se valida antes de pasar a la siguiente:
    Limpiar el soporte táctil heredado.
 2. **Sistema de interacción.** `IInteractable` (interfaz C++, implementable en Blueprint) +
    `UInteractionComponent` en el personaje: traza desde la cámara, detecta el objeto enfocado,
-   expone el texto de acción ("Subir al camión") y ejecuta con `IA_Interact` (tecla E).
+   expone el texto de acción ("Subir al camión") y ejecuta con `IA_Interact` (tecla F).
    Prueba: un actor de prueba que cambia de color al interactuar.
 3. **Camión provisional.** Actor/pawn con caja simple, punto de interacción en la puerta del
    conductor, posición del asiento y puntos de salida configurables por vehículo.
@@ -63,6 +66,3 @@ Criterios de aceptación de la fase (VISION.md §10):
 - No se puede salir si el camión supera una velocidad configurable.
 - Nunca aparece dentro de geometría, debajo del camión ni en el aire.
 - Estados del personaje y del vehículo sincronizados tras 20 ciclos de entrar/salir.
-
-Decisiones a tomar al empezar: primera persona exclusiva o con tercera persona opcional a pie;
-manejo del cuerpo visible en primera persona (cuerpo completo vs. solo brazos).

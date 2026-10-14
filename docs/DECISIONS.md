@@ -118,3 +118,19 @@ Revisar en la Fase 2 o 6 junto con los requisitos mínimos de PC para Steam.
 
 **Decisión:** Identificadores en inglés; comentarios, documentación y commits en español;
 texto del juego en español rioplatense como `FText` localizable (ver CONVENTIONS.md).
+
+## D-011 · Cámaras del jugador y teclas de subir/bajar
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Decisión:**
+- **A pie:** solo primera persona. Sin cámara en tercera persona y sin cuerpo visible por
+  ahora (se reevalúa cuando haya manos en el volante).
+- **En el vehículo:** al subir se sigue en primera persona (cabina). La tecla **C** alterna
+  entre cabina y tercera persona exterior del camión.
+- **Al bajar:** siempre se vuelve a primera persona a pie.
+- **Tecla F:** interactuar a pie (incluye subir al camión cuando se está cerca de la puerta)
+  y bajar del camión. No hay conflicto: cada acción vive en su propio Input Mapping Context
+  (a pie / vehículo).
+
+**Consecuencias:** El personaje pierde el brazo de cámara de la plantilla. Las dos cámaras
+del vehículo pertenecen al camión, no al personaje.

@@ -129,7 +129,6 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 
 ## Estado actual
 
-Fase 0 completa a nivel código y contenido; falta que el usuario la valide en el editor
-(ver checklist en docs/ROADMAP.md). Siguiente: Fase 1 — personaje en primera persona,
-sistema de interacción y entrada/salida de un camión provisional.
+Fase 0 validada en el editor. En curso: Fase 1 — personaje en primera persona, sistema de
+interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.
