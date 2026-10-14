@@ -62,6 +62,11 @@ sistema para pruebas aisladas y funcionales), `Maps/Regions/` (mundo real del ju
 
 - Seguir el [Coding Standard de Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/epic-cplusplus-coding-standard-for-unreal-engine):
   prefijos `A`/`U`/`F`/`I`/`E`/`T`, PascalCase, `b` para booleanos, tabulaciones.
+- **Formato automático:** `.clang-format` en la raíz (estilo Epic: llaves Allman, tabulaciones,
+  sin límite de columnas, includes sin reordenar porque `X.generated.h` debe ir último).
+  VS Code formatea al guardar solo las líneas modificadas. Para formatear un archivo entero:
+  *Shift+Alt+F*. No se usa `clang-tidy`: desde WSL tarda ~2 min por archivo y da falsos
+  positivos con los macros del motor.
 - **Sin prefijo de proyecto** en clases nuevas: `ATruckVehicle`, `UInteractionComponent`,
   `IInteractable`. Si un nombre choca con el motor o un plugin, se califica con el dominio
   (`UTruckTransmissionComponent`). Las tres clases heredadas de la plantilla conservan el

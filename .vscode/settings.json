@@ -18,12 +18,24 @@
 		"*.Build.cs": "csharp",
 		"*.Target.cs": "csharp",
 		"*.uproject": "json",
-		"*.uplugin": "json"
+		"*.uplugin": "json",
+		"*.h": "cpp"
 	},
 	// IntelliSense: la configuración se genera con Tools/Scripts/gen_intellisense.sh.
 	"C_Cpp.default.configurationProvider": "",
 	"C_Cpp.intelliSenseCacheSize": 10240,
 	"C_Cpp.workspaceParsingPriority": "low",
 	// Autocompletado del módulo `unreal`: stub generado por el editor (bDeveloperMode en DefaultEngine.ini).
-	"python.analysis.extraPaths": ["Intermediate/PythonStub"]
+	"python.analysis.extraPaths": ["Intermediate/PythonStub"],
+	// Formato de C++ con el clang-format que trae cpptools y las reglas de .clang-format (estilo Epic).
+	// Al guardar solo se formatean las líneas que cambiaste (no reformatea el archivo entero).
+	"C_Cpp.formatting": "clangFormat",
+	"C_Cpp.clang_format_style": "file",
+	"C_Cpp.clang_format_fallbackStyle": "none",
+	"[cpp]": {
+		"editor.defaultFormatter": "ms-vscode.cpptools",
+		"editor.formatOnSave": true,
+		"editor.formatOnSaveMode": "modificationsIfAvailable"
+	},
+	"editor.formatOnSaveMode": "file"
 }

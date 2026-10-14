@@ -1,0 +1,41 @@
+# Formato de C++ del proyecto, aproximando el estándar de código de Epic (Unreal Engine).
+# VS Code lo aplica al guardar (ver .vscode/settings.json) usando el clang-format de cpptools.
+# Ejemplo: llaves en línea propia, tabulaciones de 4 y "UObject* Ptr" con el asterisco pegado al tipo.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+UseTab: Always
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 0                        # Epic no fija largo de línea: no se cortan líneas largas
+BreakBeforeBraces: Allman             # { siempre en línea nueva
+AccessModifierOffset: -4              # public:/protected: alineados con "class"
+PointerAlignment: Left                # UObject* Ptr
+NamespaceIndentation: All
+IndentCaseLabels: true
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: All
+AlwaysBreakTemplateDeclarations: Yes
+SpaceBeforeParens: ControlStatements
+MaxEmptyLinesToKeep: 2
+KeepEmptyLinesAtTheStartOfBlocks: false
+FixNamespaceComments: false
+# Nunca reordenar includes: en Unreal "X.generated.h" TIENE que ser el último include del header.
+SortIncludes: Never
+IncludeBlocks: Preserve
+# Macros de Unreal que no llevan ";" y deben tratarse como declaraciones.
+StatementMacros:
+  - GENERATED_BODY
+  - GENERATED_UCLASS_BODY
+  - GENERATED_USTRUCT_BODY
+  - UPROPERTY
+  - UFUNCTION
+  - UCLASS
+  - USTRUCT
+  - UENUM
+  - UMETA
+  - UPARAM

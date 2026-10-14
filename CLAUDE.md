@@ -62,6 +62,9 @@ Tools/Scripts/gen_intellisense.sh          # Regenera .vscode/c_cpp_properties.j
   los `.rsp` de UBT convirtiendo rutas a `/mnt/c`. Regenerarlo tras agregar módulos, plugins o
   dependencias en `Build.cs`, o si aparece "#include errors detected". Los errores reales de
   compilación los da `build.sh`, no IntelliSense.
+- **Errores y formato en vivo (C++)**: IntelliSense de cpptools + Error Lens muestran errores
+  mientras se escribe; `.clang-format` (estilo Epic) se aplica al guardar, solo a las líneas
+  cambiadas. Sin `clang-tidy` (lento y con falsos positivos en WSL; ver CONVENTIONS.md).
 - **Autocompletado de Python (`unreal`)**: el stub `Intermediate/PythonStub/unreal.py` lo genera
   el editor al abrirse con interfaz (`bDeveloperMode` en `DefaultEngine.ini`). Si falta, correr
   cualquier script con `--gui` una vez.
@@ -126,6 +129,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - Mover/renombrar assets: usar `AssetTools.rename_assets` en lote y en modo `--gui`; luego
   `verify_project.py`.
 - Cambios en `.uproject` (plugins) requieren recompilar antes de abrir el editor.
+- **Cerrar el editor (y `LiveCodingConsole`) antes de `git switch`, `pull` o `merge`.** Con Unreal
+  abierto, Windows bloquea los `.uasset` y Git no puede borrarlos ni reemplazarlos: quedan como
+  archivos sin rastrear y el siguiente `pull` aborta ("untracked working tree files would be
+  overwritten"). Arreglo: cerrar el editor, comparar esas copias con la rama remota, borrarlas
+  (`chmod u+w` si están de solo lectura) y repetir el `pull`.
 
 ## Estado actual
 
