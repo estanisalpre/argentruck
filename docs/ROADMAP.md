@@ -55,10 +55,10 @@ Etapas, cada una se valida antes de pasar a la siguiente:
 2. **Sistema de interacción.** `IInteractable` (interfaz C++, implementable en Blueprint) +
    `UInteractionComponent` en el personaje: traza desde la cámara, detecta el objeto enfocado,
    expone el texto de acción ("Subir al camión") y ejecuta con `IA_Interact` (tecla F).
-   **Hecho, pendiente de validar en editor.** Se probó directamente con la puerta del camión
+   ✅ **Validado en editor (2026-10-14).** Se probó directamente con la puerta del camión
    (sin actor de prueba). Alcance 2,5 m, canal Visibility; HUD provisional con punto de mira y
    cartel "[F] Subir al camión" (D-013).
-3. **Camión provisional** (hecho, pendiente de validar en editor). `ATruckVehicle` (C++, pawn
+3. ✅ **Camión provisional** (validado en editor, 2026-10-14). `ATruckVehicle` (C++, pawn
    quieto) con `DoorInteraction`, `DriverSeat`, `ExitPoint`, `CabinCamera` y cámara exterior
    en brazo. `BP_TruckProto` (cajas a escala de un tractor 4x2) generado por
    `Tools/EditorPython/create_proto_truck.py` y estacionado en `L_Proto_Depot` (D-012).
@@ -68,7 +68,7 @@ Etapas, cada una se valida antes de pasar a la siguiente:
    se desactiva su colisión y se adjunta. Al salir: se valida el punto de salida con un
    barrido de cápsula (sin geometría, con suelo debajo), se restaura todo y se vuelve a
    poseer al personaje. Cambio de Input Mapping Context a pie ↔ vehículo.
-   **Hecho, pendiente de validar en editor.** F sube/baja, C alterna cabina ↔ exterior, siempre
+   ✅ **Validado en editor (2026-10-14).** F sube/baja, C alterna cabina ↔ exterior, siempre
    se entra en cabina. Bajar exige ≤ 5 km/h (`MaxExitSpeedKmh` en el BP del camión), lugar libre
    para la cápsula y piso a ≤ 50 cm; si no, aviso en pantalla. Inputs creados por
    `Tools/EditorPython/setup_vehicle_input.py` (`IA_Interact`, `IA_ExitVehicle`,

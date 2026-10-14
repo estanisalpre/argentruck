@@ -153,5 +153,6 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 
 Fase 0 validada en el editor. En curso: Fase 1 — personaje en primera persona, sistema de
 interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011). Etapas
-1.1 validada; 1.2, 1.3 y 1.4 hechas, pendientes de validar en el editor (D-012, D-013).
+1.1 a 1.4 validadas en el editor (D-011 a D-013). Falta 1.1b (borrar assets táctiles e
+`IA_Jump`) y el chequeo final de criterios de la fase antes de pasar a `main`.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.
