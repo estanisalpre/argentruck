@@ -1,0 +1,111 @@
+# Arquitectura
+
+Estado actual y dirección prevista. Lo marcado como *(previsto)* todavía no existe: se crea
+cuando una fase lo necesita, no antes.
+
+## Principios
+
+1. **C++ para el núcleo, Blueprint para la configuración.** Sistemas con estado, reglas o
+   cálculo por frame (interacción, posesión, motor, transmisión, economía) se escriben en
+   C++ y se exponen a Blueprint. Los Blueprints hijos asignan mallas, sonidos y valores.
+2. **Datos fuera del código.** Todo valor de diseño vive en Data Assets, Data Tables o
+   curvas. Un camión nuevo = assets de datos nuevos, no código nuevo.
+3. **Composición.** Interfaces para contratos comunes (`IInteractable`), componentes para
+   comportamiento reutilizable (`UInteractionComponent`), actores para entidades del mundo.
+4. **Identificadores estables.** Los objetos de juego que se guardan o se referencian entre
+   sistemas (cargas, empresas, depósitos, modelos de camión) se identifican por
+   `FPrimaryAssetId` o `FGameplayTag`, nunca por nombre visible ni por ruta de asset.
+5. **Independencia del proveedor de mapas.** El mundo se construye con contenido propio. Un
+   futuro importador de datos geográficos será un módulo de editor separado que produce
+   assets propios; el juego nunca depende del formato de origen (ver VISION.md §12).
+6. **Lógica testeable separada de los actores.** Cálculos puros (relaciones de caja, par,
+   consumo, tarifas) en funciones o structs sin dependencias de mundo, para poder probarlos
+   con Automation Tests sin abrir un mapa.
+
+## Módulos de código
+
+Hoy hay **un único módulo de juego**, `ArgenTruck` (`Source/ArgenTruck/`). Dividir en más
+módulos tiene costo (dependencias explícitas, exportaciones) y hoy no aporta.
+
+Se crea un módulo nuevo solo cuando haya un motivo concreto:
+
+| Módulo *(previsto)* | Cuándo | Para qué |
+|---|---|---|
+| `ArgenTruckEditor` | Primera herramienta de editor en C++ | Importadores, validadores de datos, utilidades de mapa. Tipo `Editor`, nunca se empaqueta. |
+| `ArgenTruckVehicles` | Si la simulación del vehículo crece lo suficiente como para justificar aislarla y compilarla aparte | Motor, transmisión, frenos, remolque. |
+
+## Código fuente (`Source/ArgenTruck/`)
+
+```
+ArgenTruck.h / .cpp        Módulo y categoría de log LogArgenTruck
+Core/                      GameMode, PlayerController, (previsto) GameInstance, ajustes
+Characters/                Personaje a pie (conductor)
+Interaction/   (Fase 1)    IInteractable, UInteractionComponent
+Vehicles/      (Fase 2)    Pawn del camión, Engine/, Transmission/, Brakes/, Trailer/ (Fase 3)
+Gameplay/      (Fase 4+)   Jobs/, Cargo/, Economy/, Needs/, Weather/, Traffic/, Documentation/
+UI/            (cuando haga falta)  Clases base de widgets con lógica
+```
+
+Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Third Person:
+
+| Clase | Rol actual | Plan |
+|---|---|---|
+| `AArgenTruckGameMode` | GameMode base | Se mantiene. |
+| `AArgenTruckPlayerController` | Agrega los Input Mapping Contexts | Fase 1: gestiona el cambio de contexto a pie ↔ vehículo y la posesión. Se quita el soporte táctil. |
+| `AArgenTruckCharacter` | Personaje en tercera persona de la plantilla | Fase 1: se adapta (o reemplaza) al conductor en primera persona con interacción. |
+
+## Contenido (`Content/ArgenTruck/`)
+
+```
+Core/                 BP_ArgenTruckGameMode, BP_ArgenTruckPlayerController
+Characters/Driver/    BP_DriverCharacter
+Characters/Animation/
+Vehicles/Base|Trucks|Trailers|Components/
+Interaction/
+Input/Actions/        IA_*
+Input/Contexts/       IMC_OnFoot, IMC_MouseLook  (previsto: IMC_Vehicle)
+Input/Touch/          Heredado de la plantilla; se elimina en la Fase 1
+UI/HUD|Dashboard|Menus|Common/
+Gameplay/Jobs|Cargo|Economy|Needs|Weather|Traffic|Documentation/
+World/Roads|Buildings|Depots|GasStations|Restaurants|Hotels|Props|Foliage/
+Audio/Vehicles|Ambience|UI|Music/
+Materials/Master|Functions|Instances/
+Data/Vehicles|Economy|Cargo/
+Maps/Prototype/       L_Proto_Depot (escenario del MVP)
+Maps/Tests/           Un mapa por sistema
+Maps/Regions/         Mundo del juego (World Partition)
+```
+
+Contenido de terceros en la raíz de `/Game/`: `Characters/Mannequins` (maniquíes de Epic,
+animaciones de locomoción) y `LevelPrototyping` (mallas y materiales de grilla para blockout).
+
+La estructura del documento maestro se adaptó así:
+- `Vehicles/Transmission/` no existe como carpeta de contenido: la transmisión es lógica
+  (C++) y configuración (`Data/Vehicles/`), no assets visuales.
+- `Trailer/` pasó a `Trailers/` (plural, como el resto de colecciones).
+- Se agregaron `World/Props`, `World/Foliage`, `UI/Common`, `Materials/*`, `Maps/Tests`
+  y `Maps/Regions`.
+
+## Escenario de pruebas: `L_Proto_Depot`
+
+Generado por `Tools/EditorPython/create_prototype_map.py` (geometría provisional):
+
+- Suelo de 2200 × 400 m.
+- Ruta recta de 2 km a lo largo del eje X: calzada de 7,3 m (2 carriles de 3,65 m) y
+  banquinas de 2,5 m. Sirve para acelerar y frenar el camión cargado en la Fase 2.
+- Acceso de 12 m de ancho desde la ruta a una playa de estacionamiento de 120 × 60 m.
+- Depósito de 40 × 25 × 9 m al fondo de la playa.
+- Iluminación dinámica: sol (DirectionalLight), SkyAtmosphere, SkyLight en captura en tiempo
+  real, niebla y nubes volumétricas.
+- `PlayerStart` en la playa, mirando al depósito.
+
+Es un mapa clásico (sin World Partition): es chico y se edita más rápido así.
+
+## Pruebas
+
+| Nivel | Herramienta | Uso |
+|---|---|---|
+| Integridad del proyecto | `Tools/EditorPython/verify_project.py` | Referencias rotas, redirectores, configuración de mapas y GameMode. Correr antes de cada commit con cambios de assets. |
+| Lógica pura *(previsto)* | Automation Tests en C++ (`IMPLEMENT_SIMPLE_AUTOMATION_TEST` / Automation Spec) | Transmisión, motor, economía. |
+| Comportamiento en mundo *(previsto)* | Functional Tests en `Maps/Tests/` | Entrar/salir del camión, estabilidad del remolque. |
+| Validación manual | Play In Editor en `L_Proto_Depot` | Criterios de aceptación de cada etapa (ver ROADMAP.md). |

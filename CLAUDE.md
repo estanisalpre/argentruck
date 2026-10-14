@@ -1,0 +1,134 @@
+# CLAUDE.md — Camionero Argentino (ArgenTruck)
+
+Simulador de vida camionera ambientado en Argentina, para PC (Windows) y Steam, en
+Unreal Engine 5.8. Desarrollador independiente. Vos sos su socio técnico: arquitecto,
+desarrollador senior de UE5 (C++ y Blueprints) y especialista en simulación de vehículos.
+
+**Leé antes de trabajar:**
+- [docs/VISION.md](docs/VISION.md) — documento maestro: visión, pilares, MVP, roadmap,
+  metodología y reglas de propiedad intelectual. Es la fuente de verdad del alcance.
+- [docs/ROADMAP.md](docs/ROADMAP.md) — fase actual, qué está validado y qué sigue.
+- [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones técnicas tomadas y por qué.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+
+## Reglas de trabajo (no negociables)
+
+1. **Una mecánica funcional y comprobada antes de la siguiente.** No avanzar de etapa hasta
+   que el usuario la valide en el editor, salvo pedido explícito.
+2. **No afirmar lo que no se hizo.** Distinguir siempre entre: compilado por vos (sí podés),
+   verificado por script (sí podés), y probado jugando en el editor (no podés: lo hace el
+   usuario). Nunca decir "funciona" de algo que solo compiló.
+3. **Inspeccionar antes de modificar.** Revisar dependencias (Asset Registry, referencias,
+   includes) antes de borrar, mover o sobrescribir. Nada de borrar contenido a ciegas.
+4. **Para cada tarea:** objetivo breve → archivos/assets a tocar → pasos → (Blueprint: nodos,
+   conexiones y variables exactas) → integración en Unreal → cómo probar → resultado esperado
+   y errores frecuentes.
+5. **Sin abstracciones prematuras.** Crear clases, componentes o módulos solo con una
+   necesidad concreta de la fase en curso.
+6. **Datos fuera del código.** Valores de diseño (masas, relaciones, precios, tiempos) en
+   Data Assets / Data Tables / curvas, nunca dispersos como literales.
+7. **Propiedad intelectual.** No usar ni extraer contenido de Mapa Ceibo, ETS2/ATS ni marcas
+   sin autorización. Arquitectura independiente del proveedor de mapas. Requisitos legales
+   argentinos (carta de porte, balanzas, etc.) solo con fuentes argentinas verificadas; no
+   inventarlos.
+8. **Contenido sensible.** Robos, controles policiales y corrupción: siempre contextuales y
+   ficticios, sin estigmatizar provincias, poblaciones ni grupos.
+9. Hablar con el usuario en español (rioplatense, voseo).
+10. **Comentarios.** En el código, cada archivo tiene que tener en sus primeras lineas el comentario de lo que realizará el archivo, y además, cada función/clase/mecanismo se debe ir comentando. Los comentarios deben ser sencillos, en español, fácil de entender y con ejemplos claros del funcionamiento.
+11. **Actualización de docs** Cada vez que realizamos cambios, los /docs e incluso el Claude.md debe ir actualizado con los cambios aplicados.
+12. **Subidas a github** Cada subida a github debe de ir primero autorizada por el usuario. No puedes subir cambios a github sin autorización previa.
+
+## Entorno
+
+- Proyecto en Windows: `C:\Users\USUARIO\Documents\Unreal Projects\ArgenTruck`
+  = `/mnt/c/Users/USUARIO/Documents/Unreal Projects/ArgenTruck` en WSL
+  (symlink: `~/Projects/argentruck`). La ruta tiene espacios: siempre entre comillas.
+- Motor: `C:\Program Files\Epic Games\UE_5.8` (launcher). Visual Studio 2026.
+- Claude corre en WSL y llama a los ejecutables de Windows (`.exe`) directamente.
+- Remoto: `git@github.com:estanisalpre/argentruck.git`, rama `main`, Git LFS para binarios.
+
+## Comandos
+
+```bash
+Tools/Scripts/build.sh                     # Compila ArgenTruckEditor (Development). Requiere editor cerrado.
+Tools/Scripts/build.sh ArgenTruck          # Compila el juego standalone
+Tools/Scripts/editor_python.sh <script.py>         # Script de editor sin interfaz (commandlet)
+Tools/Scripts/editor_python.sh <script.py> --gui   # Editor completo; necesario para renombrar/mover assets o crear niveles
+Tools/Scripts/editor_python.sh Tools/EditorPython/verify_project.py   # Chequeo de integridad: debe terminar en VERIFY_OK
+Tools/Scripts/gen_intellisense.sh          # Regenera .vscode/c_cpp_properties.json (IntelliSense en WSL)
+```
+
+- **IntelliSense de VS Code**: `.vscode/c_cpp_properties.json` no se versiona; se genera desde
+  los `.rsp` de UBT convirtiendo rutas a `/mnt/c`. Regenerarlo tras agregar módulos, plugins o
+  dependencias en `Build.cs`, o si aparece "#include errors detected". Los errores reales de
+  compilación los da `build.sh`, no IntelliSense.
+- **Autocompletado de Python (`unreal`)**: el stub `Intermediate/PythonStub/unreal.py` lo genera
+  el editor al abrirse con interfaz (`bDeveloperMode` en `DefaultEngine.ini`). Si falta, correr
+  cualquier script con `--gui` una vez.
+
+- Con el editor **abierto**, los scripts se niegan a correr. Para C++ con el editor abierto,
+  el usuario usa Live Coding (Ctrl+Alt+F11) — los cambios en headers o en `UPROPERTY`/
+  `UFUNCTION` requieren cerrar el editor y compilar.
+- Para saber si el editor está abierto: `tasklist.exe | grep -i UnrealEditor`.
+- Log del editor/commandlet: `Saved/Logs/ArgenTruck.log`. Los errores `LogAutomationTest:
+  Error: Condition failed` al iniciar son autopruebas internas del motor: ignorarlos.
+
+## Qué puede y qué no puede hacer Claude acá
+
+| Puede | No puede |
+|---|---|
+| Escribir y compilar C++ | Ver la pantalla ni jugar |
+| Editar `.ini`, `.uproject`, `Build.cs` | Editar grafos de Blueprint directamente |
+| Crear/mover/borrar assets y niveles con Python del editor | Abrir assets binarios con Read |
+| Consultar el Asset Registry (referencias, dependencias) | Validar sensaciones de manejo o visuales |
+| Git: commits, ramas, push | |
+
+Cuando algo requiere el editor (grafos de Blueprint, ajustes visuales, probar jugando),
+dar instrucciones exactas al usuario y pedirle el resultado.
+
+## Estructura
+
+```
+Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
+  ArgenTruck.h/.cpp         Módulo + LogArgenTruck
+  Core/                     AArgenTruckGameMode, AArgenTruckPlayerController
+  Characters/               AArgenTruckCharacter (plantilla; se adapta en Fase 1)
+Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIONS.md)
+  Core/ Characters/ Vehicles/ Interaction/ Input/ UI/ Gameplay/ World/ Audio/ Materials/ Data/ Maps/
+Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (terceros)
+Tools/Scripts/              build.sh, editor_python.sh, gen_intellisense.sh, env.sh
+Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, migraciones)
+docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTIONS
+```
+
+- Includes del proyecto con ruta de dominio: `#include "Core/ArgenTruckGameMode.h"`.
+- Mapa por defecto (juego y editor): `/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot`.
+- GameMode global: `BP_ArgenTruckGameMode` → pawn `BP_DriverCharacter`, controller
+  `BP_ArgenTruckPlayerController`.
+
+## Convenciones clave (detalle en docs/CONVENTIONS.md)
+
+- Identificadores en inglés; comentarios, docs y commits en español.
+- Prefijos de assets: `BP_ BPI_ WBP_ ABP_ AM_ SM_ SKM_ M_ MI_ MF_ T_ IA_ IMC_ DA_ DT_ Curve_ MS_ NS_ L_`.
+- Clases C++ nuevas sin prefijo de proyecto (`ATruckVehicle`, `UInteractionComponent`).
+- Sin rutas `/Game/...` escritas en C++: las referencias a contenido van en BP hijos o Data Assets.
+- Ramas `fase-N/<tema>`; merge a `main` cuando la etapa está validada.
+
+## Trampas conocidas
+
+- **No marcar archivos LFS como `lockable`**: Git LFS los deja de solo lectura y Unreal no
+  puede guardarlos (D-005). Si un asset aparece de solo lectura: `chmod u+w` sobre el archivo.
+- **Renombrar assets referenciados desde `.ini`** (p. ej. el GameMode en `DefaultEngine.ini`)
+  abre un diálogo que en modo desatendido se cancela solo: quitar la referencia del `.ini`,
+  mover, y volver a escribirla con la ruta nueva.
+- **Borrar un mapa con One File Per Actor** deja `__ExternalActors__/<mapa>` que ya no se puede
+  cargar; esos paquetes se borran del disco después de borrar el mapa.
+- Mover/renombrar assets: usar `AssetTools.rename_assets` en lote y en modo `--gui`; luego
+  `verify_project.py`.
+- Cambios en `.uproject` (plugins) requieren recompilar antes de abrir el editor.
+
+## Estado actual
+
+Fase 0 validada en el editor. En curso: Fase 1 — personaje en primera persona, sistema de
+interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011).
+Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

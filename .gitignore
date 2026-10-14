@@ -27,3 +27,12 @@ Content/Collections/
 *.log
 .DS_Store
 Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+
+# VS Code: c_cpp_properties.json se genera por máquina (Tools/Scripts/gen_intellisense.sh)
+.vscode/c_cpp_properties.json
+.vscode/browse.vc.db*
+.vscode/ipch/
