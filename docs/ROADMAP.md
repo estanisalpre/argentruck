@@ -46,9 +46,10 @@ camión provisional y vuelve a bajar en una posición segura, sin perder el cont
 
 Etapas, cada una se valida antes de pasar a la siguiente:
 
-1. **Cámara en primera persona a pie.** Adaptar el personaje: cámara en la cabeza, rotación
-   con el controlador, sin brazo de cámara. Opcional: alternar a tercera persona.
-   Limpiar el soporte táctil heredado.
+1. ✅ **Cámara en primera persona a pie** (validada en editor, 2026-10-14). `FirstPersonCamera`
+   a ~1,66 m, el cuerpo gira con el mouse, malla propia invisible (`OwnerNoSee`). Se quitó el
+   salto (`JumpAction`, `DoJumpStart/End`) por decisión de diseño: por ahora no se salta.
+   1b. Pendiente: limpiar el soporte táctil heredado (PlayerController + `Input/Touch/*`).
 2. **Sistema de interacción.** `IInteractable` (interfaz C++, implementable en Blueprint) +
    `UInteractionComponent` en el personaje: traza desde la cámara, detecta el objeto enfocado,
    expone el texto de acción ("Subir al camión") y ejecuta con `IA_Interact` (tecla F).
