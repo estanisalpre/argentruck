@@ -1,0 +1,29 @@
+# Visual Studio / Rider
+.vs/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# Unreal: generated / cache folders
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# Unreal: per-user content
+Content/Developers/
+Content/Collections/
+
+# Misc
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
