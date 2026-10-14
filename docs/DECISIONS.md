@@ -78,6 +78,10 @@ scripts que modifican assets requieren el editor cerrado.
 Nota: las operaciones que renombran assets fallan en modo commandlet (`-run=pythonscript`)
 y necesitan el editor completo (`--gui`).
 
+Nota: `bDeveloperMode=True` (en `DefaultEngine.ini`) hace que el editor genere
+`Intermediate/PythonStub/unreal.py` al abrirse con interfaz (no en modo commandlet). VS Code
+lo usa vía `python.analysis.extraPaths` para autocompletar la API `unreal`.
+
 ## D-007 · Limpieza de la plantilla
 **Fecha:** 2026-10-14 · **Estado:** vigente
 

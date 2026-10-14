@@ -23,5 +23,7 @@
 	// IntelliSense: la configuración se genera con Tools/Scripts/gen_intellisense.sh.
 	"C_Cpp.default.configurationProvider": "",
 	"C_Cpp.intelliSenseCacheSize": 10240,
-	"C_Cpp.workspaceParsingPriority": "low"
+	"C_Cpp.workspaceParsingPriority": "low",
+	// Autocompletado del módulo `unreal`: stub generado por el editor (bDeveloperMode en DefaultEngine.ini).
+	"python.analysis.extraPaths": ["Intermediate/PythonStub"]
 }

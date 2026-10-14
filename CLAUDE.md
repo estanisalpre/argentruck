@@ -34,6 +34,9 @@ desarrollador senior de UE5 (C++ y Blueprints) y especialista en simulación de 
 8. **Contenido sensible.** Robos, controles policiales y corrupción: siempre contextuales y
    ficticios, sin estigmatizar provincias, poblaciones ni grupos.
 9. Hablar con el usuario en español (rioplatense, voseo).
+10. **Comentarios.** En el código, cada archivo tiene que tener en sus primeras lineas el comentario de lo que realizará el archivo, y además, cada función/clase/mecanismo se debe ir comentando. Los comentarios deben ser sencillos, en español, fácil de entender y con ejemplos claros del funcionamiento.
+11. **Actualización de docs** Cada vez que realizamos cambios, los /docs e incluso el Claude.md debe ir actualizado con los cambios aplicados.
+12. **Subidas a github** Cada subida a github debe de ir primero autorizada por el usuario. No puedes subir cambios a github sin autorización previa.
 
 ## Entorno
 
@@ -59,6 +62,9 @@ Tools/Scripts/gen_intellisense.sh          # Regenera .vscode/c_cpp_properties.j
   los `.rsp` de UBT convirtiendo rutas a `/mnt/c`. Regenerarlo tras agregar módulos, plugins o
   dependencias en `Build.cs`, o si aparece "#include errors detected". Los errores reales de
   compilación los da `build.sh`, no IntelliSense.
+- **Autocompletado de Python (`unreal`)**: el stub `Intermediate/PythonStub/unreal.py` lo genera
+  el editor al abrirse con interfaz (`bDeveloperMode` en `DefaultEngine.ini`). Si falta, correr
+  cualquier script con `--gui` una vez.
 
 - Con el editor **abierto**, los scripts se niegan a correr. Para C++ con el editor abierto,
   el usuario usa Live Coding (Ctrl+Alt+F11) — los cambios en headers o en `UPROPERTY`/
