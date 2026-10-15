@@ -13,6 +13,7 @@ public class ArgenTruck : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
+			"DeveloperSettings",
 			"EnhancedInput",
 			"UMG",
 			"Slate",

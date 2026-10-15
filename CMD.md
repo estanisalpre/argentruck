@@ -12,3 +12,6 @@ ArgenTruck.Rayo 2 - Hace caer un relámpago a esa distancia en km (sin número: 
 ArgenTruck.Clima Lluvia suave - Con "suave" al final, el tiempo cambia de a poco (transición)
 ArgenTruck.Rayo 1 - 1: cercano | 5: para escuchar como tarda el trueno
 ArgenTruck.GotasPantalla 0 - Apaga las gotas de lluvia en la pantalla (1 las vuelve a prender)
+
+# Teclado
+ArgenTruck.MostrarTeclas 1 - Muestra en pantalla el nombre de cada tecla que apretás (0 lo apaga). Sirve si ´ o + no hacen nada en tu teclado

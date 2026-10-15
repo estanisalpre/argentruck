@@ -13,11 +13,17 @@
 #include "TrailerVehicle.generated.h"
 
 class UTrailerSpec;
+class UVehicleLightsComponent;
 
 UCLASS(abstract)
 class ATrailerVehicle : public AWheeledVehiclePawn, public IVehicleSpecProvider
 {
 	GENERATED_BODY()
+
+	/** Luces del semi (cuáles y dónde: DA_Lights_* en el BP). Enganchado repiten las del camión. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UVehicleLightsComponent> Lights;
+
 
 	/** Perno rey: el punto que se engancha en la quinta rueda del tractor (posición en el BP). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
@@ -62,6 +68,9 @@ public:
 	 * pasa a pesar semi + carga. Ejemplo: SetCargo("YerbaMate", 24000) -> 7 t + 24 t.
 	 */
 	void SetCargo(FName ContractId, float WeightKg);
+
+	/** Luces del semi (el camión enganchado las maneja). */
+	UVehicleLightsComponent* GetLights() const { return Lights; }
 
 	/** Contrato al que pertenece este semi (o None si es libre). */
 	FName GetJobContractId() const { return JobContractId; }

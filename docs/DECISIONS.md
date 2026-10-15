@@ -862,3 +862,139 @@ se puede verificar sin oírlo**.
   2026-10-15: Sonniss GDC Bundle, Freesound con filtro CC0, Pixabay, Fab; NO la biblioteca
   gratuita de la BBC, que no permite uso comercial).
 
+## D-035 · Luces y limpiaparabrisas (reutilizables por cualquier vehículo)
+**Fecha:** 2026-10-15 · **Estado:** vigente (se adelantó del "final" de la Fase 2, pedido del usuario)
+
+**Decisión:**
+- **Datos**: `UVehicleLightsSpec` (Data Asset `DA_Lights_*`): lista de luces (`FVehicleLampDef`:
+  función, hueso, posición y orientación en el espacio de la malla, tamaño del vidrio, color,
+  brillo y luz proyectada opcional —foco o puntual, candelas, alcance, conos, inclinación,
+  perfil IES—) y escobillas (`FVehicleWiperDef`: eje, largo, reposo y barrido). Un vehículo
+  nuevo solo necesita su Data Asset (`setup_vehicle_lights.py` tiene los de las mulas).
+- **`UVehicleLightsComponent`** (`Vehicles/Lights/`): crea vidrios (cubo con `M_VehicleLamp`:
+  color oscuro apagado, emisivo al prender) y luces (focos con perfil IES del motor:
+  `NarrowComplex` las bajas, `Narrow1000` las altas, `90Degree` marcha atrás). Las luces van
+  pegadas a su hueso (las de la cabina se mecen con ella).
+- **Teclas**: **L** apagadas -> posición -> bajas -> altas; **K** altas mientras se aprieta y
+  "señas de luces" con un toque (mínimo 0,3 s); **B** balizas; **P** limpiaparabrisas apagado
+  -> intermitente (cada 5 s) -> lento (1,6 s) -> rápido (0,95 s); **´ / +** guiño izquierdo /
+  derecho. ´ y + cambian de nombre según el teclado (y la ´ es tecla muerta): el
+  PlayerController las reconoce por el carácter (`InputKey`), con nombres de respaldo;
+  `ArgenTruck.MostrarTeclas 1` muestra el nombre de cada tecla.
+- **Lógica real**: guiños a 87 por minuto (reglamento 60-120) y **auto-cancelación** al
+  enderezar el volante después de girar más de 90°; balizas sobre los guiños; **freno siempre**
+  (aunque las luces estén apagadas; la calavera queda tenue con las de posición); marcha atrás
+  con la R; altas = bajas + altas (como en un camión).
+- **Semi**: tiene el mismo componente; enganchado recibe la corriente y copia el estado del
+  camión en cada cuadro (guiños en sincronía); suelto, apagado.
+- **Limpiaparabrisas**: escobillas que barren el parabrisas (curva suave, terminan el barrido
+  al apagar) y, al pasar, publican `WipeTime` en `MPC_Weather`: el vidrio borra sus gotas del
+  parabrisas (no de las ventanillas) y se vuelven a formar en 4 s (llovizna) a 1,2 s (tormenta).
+- **Mulas**: camión 25 luces (bajas, altas, posición, guiños adelante/costado/atrás, 5 de gálibo
+  en el techo, laterales, calaveras, marcha atrás) + 2 escobillas; semi 22 (calaveras, guiños,
+  marcha atrás, gálibo blancas adelante y rojas atrás, 6 laterales por lado —la última roja—).
+- **Escala de luz**: el mundo usa un sol de 10 lux (no físico); con faros de intensidad real,
+  de día iluminaban el piso más que el sol. Se compensa con la luz del día (`DaylightLightFactor`
+  0,03 para la luz proyectada, `DaylightLensFactor` 0,4 para los vidrios); al atardecer y de
+  noche, pleno. Pasar el mundo a escala física (sol ~100.000 lux) queda como mejora futura.
+
+**Revisado con capturas** (`test_save.sh capture_lights.py LIGHTCAP`, Play real): de noche, frente
+con bajas y altas (haz con forma IES, gálibo ámbar), cola del semi frenando con guiño (al
+principio los focos pegados al vidrio pintaban toda la chapa: ahora son focos que miran hacia
+afuera), costado con laterales; de día con lluvia, escobilla barriendo y gotas en el parabrisas.
+Sin probar por script: las teclas ´ y + (se reconocen al apretarlas).
+
+**Ajuste tras probarlo** (2026-10-15, pedido del usuario: "desde la cabina se super ilumina el
+vidrio"; "difuminar mucho más los bordes"):
+- Las luces de los vehículos **no iluminan lo translúcido** (`SetAffectTranslucentLighting(false)`):
+  Unreal ilumina vidrios y lluvia con una grilla gruesa y, con el faro a centímetros del
+  parabrisas, el vidrio se veía lechoso desde la cabina.
+- Faros **sin perfil IES** (dibujaba anillos en el piso), núcleo chico y cono exterior ancho
+  (bajas 4°/55°, altas 2°/32°): bordes muy difuminados. Intensidades para la exposición
+  nocturna del juego: bajas 3.000 cd, altas 10.000 cd (con 10.000/40.000 el piso de adelante
+  quedaba blanco quemado). Casi sin dispersión en la niebla (0,05). De día, la luz proyectada
+  queda al 0,8 %. Fuentes con tamaño (sombras de borde suave).
+- Revisado con capturas desde la cabina: tapado de día con bajas (sin velo) y noche con altas
+  (ruta iluminada con degradé suave).
+
+
+## D-036 · Carta de porte en la tabla del chofer (TAB)
+
+**Contexto**: pendiente de la Fase 4 ("documentación: carta de porte, solo con fuentes
+argentinas verificadas"). El usuario pidió verla con TAB, en una hoja agarrada a una tabla:
+sin viaje, la tabla sola; con trabajo, la carta; al cobrar, desaparece.
+
+**Qué dice la ley** (investigado el 2026-10-15):
+- **Código Civil y Comercial**, arts. 1296 a 1300: el cargador debe indicar el contenido de la
+  carga, identificar los bultos, el destino y el destinatario (1296). La **carta de porte** es
+  el documento firmado por el cargador con esos datos y lo convenido; emitirla prueba que el
+  transportista recibió la carga (1298). Puede pedirse un segundo ejemplar (1299); sin carta de
+  porte, vale una "guía" como recibo (1300). El cargador responde por datos falsos (1297).
+- **Ley 24.653** (transporte automotor de cargas): el transporte entre jurisdicciones requiere
+  carta de porte o contrato de ejecución continuada.
+- **Decreto 1035/2002**, art. 4 (texto actualizado por el Decreto 1109/2024): lo único exigible
+  para circular es RTO, licencia, documento de transporte (carta de porte o guía), cédula,
+  seguro, documentación de mercancías peligrosas y permisos especiales.
+- **Granos**: aparte, con la **Carta de Porte Electrónica** de ARCA (RG Conjunta 5017/2021 y
+  modificatorias), con número CTG. No se usa todavía (no hay cargas de granos).
+- Conclusión: para **carga general** (yerba, cemento, alimentos) la ley dice QUÉ datos lleva,
+  pero **no hay un formulario oficial**: el diseño de la hoja es propio.
+
+Fuentes: argentina.gob.ar (Decreto 1035/2002 actualizado, RG 5235), arca.gob.ar (Carta de porte
+electrónica de granos), conceptosjuridicos.com/ar y codigocivilonline.com.ar (arts. 1296 y
+1298 del CCyC).
+
+**Decisión**:
+- La hoja tiene: número de talonario (`0001-00000017`), "ORIGINAL", fecha, hora y lugar de
+  emisión; remitente y destinatario (razón social, CUIT, domicilio); transportista, chofer
+  (DNI), dominios del tractor y del semi (formato Mercosur); mercadería (bultos, embalaje,
+  descripción, peso); lugares de carga y entrega; flete, plazo como hora del reloj y descuento
+  por demora; firmas.
+- Se va **firmando con el juego**: el remitente al emitirla (con el sello de su empresa), el
+  transportista al enganchar el semi (recibió la carga) y el destinatario al entregar, con
+  sello rojo "RECIBIDO CONFORME", fecha, hora y dársena. La dársena que da Seguridad aparece
+  anotada en birome. Al cobrar, la carta queda en el destino y la tabla vuelve a estar vacía.
+- **Datos fuera del código**: remitente, destinatario, bultos y dominio del semi son columnas
+  nuevas de `DT_Contracts.csv`; el transportista (el jugador) está en `UWaybillSettings`
+  (Configuración del proyecto > Juego > Carta de porte, guardado en `DefaultGame.ini`).
+- **Todo ficticio**: empresas inventadas, CUIT con dígito verificador inválido, DNI y dominios
+  inventados; la hoja lo aclara al pie.
+- Lo variable (número, emisión, plazo, recepción) va en `FWaybill` dentro del trabajo y se
+  guarda con la partida (**versión 7**, también el último número usado). Partidas viejas con
+  trabajo: se emite una carta al cargar.
+- Dibujada con Canvas (como el resto del HUD provisional) en `ArgenTruckHUD_Clipboard.cpp`;
+  escala con el alto de la pantalla. TAB es tecla fija (como H y los menús); Retroceso también
+  la cierra.
+
+**Revisado con capturas** (`test_save.sh capture_waybill.py WAYBILL`, Play real, 5/5): tabla
+vacía, carta emitida, en viaje con dársena, entregada con sello y, después de cobrar, tabla
+vacía otra vez.
+
+## D-037 · Tabla animada con zoom, datos del chofer y zoom de cámara con la rueda
+
+**Contexto**: pedido del usuario tras ver la carta de porte (2026-10-15): que la tabla entre
+animada desde la izquierda y se vaya con TAB, poder acercar la carta para leerla, tener los
+datos del jugador en algún lugar (ficticios por ahora) y, sin la tabla, un zoom chico de la
+cámara con la rueda, a pie y en el camión.
+
+**Decisión**:
+- **Animación**: el HUD lleva `ClipboardSlide` (0 guardada .. 1 afuera): entra en 0,45 s con
+  curva que frena al llegar (ease out cúbica) y vuelve a la izquierda en 0,3 s. El fondo se
+  oscurece con ella.
+- **Zoom de la hoja**: con la tabla afuera la rueda acerca en 4 pasos hasta x1,8 (suavizado) y
+  la mirada queda bloqueada (`SetIgnoreLookInput`): el mouse elige qué parte de la tabla se ve
+  (paneo de -1 a 1 por eje, limitado a lo que sobra de pantalla). Al guardarla vuelve a x1.
+- **Datos del chofer**: cinta de papel pegada abajo de la tabla, "escrita con fibrón" (nombre,
+  DNI, empresa, CUIT, patente del tractor), visible siempre. Hoy salen de `UWaybillSettings`
+  (ficticios). **Pendiente**: tomarlos del perfil del jugador cuando exista "Nueva partida".
+- **Zoom de cámara**: `UZoomCameraModifier`, un modificador de cámara del `PlayerCameraManager`
+  que achica el FOV de la cámara activa (sea cual sea): 4 pasos hasta x1,5 (90° -> 67°),
+  suavizado. Así sirve igual a pie, en la cabina y afuera sin tocar cada cámara. Con la tabla
+  afuera, la rueda es solo para la hoja.
+- Valores en el PlayerController (`WorldMaxZoom`, `ClipboardMaxZoom`, `ZoomSteps`,
+  `ClipboardPanSpeed`), editables en `BP_ArgenTruckPlayerController`. Rueda y TAB son teclas
+  fijas (provisorio, como H y los menús).
+
+**Revisado con capturas** (`capture_waybill.py`, 8/8): hoja acercada legible, tabla a mitad de
+la entrada, cinta con datos y FOV 90° -> 67,4° con la rueda a fondo. Sin probar por script: el
+paneo con el mouse (necesita mover el mouse de verdad).

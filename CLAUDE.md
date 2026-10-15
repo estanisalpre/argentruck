@@ -68,6 +68,7 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/capture_day_night.py --gui-tic
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_weather.py --gui     # DA_Weather + DT_Climate_Pampa + M_Rain, MPC_Weather, M_ScreenRainDrops + clima en el mapa
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_truck_mule_glass.py  # Vidrio del camión (con gotas de lluvia; después de setup_weather)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_weather.py --gui-tick   # Capturas de los 5 estados + chequeo de sol/temperatura
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_vehicle_lights.py --gui   # Luces de las mulas (DA_Lights_*), teclas L/K/B/P, M_VehicleLamp
 Tools/Scripts/test_save.sh [prueba.py] [patrón]   # Prueba con Play real (guardado por defecto; respalda y restaura Partida.sav)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_needs.py --gui   # DA_DriverNeeds en el personaje + reimporta DT_ShopItems.csv
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui   # Rehace el Acopio del Sur (ruta extendida, garita, dársenas, caja)
@@ -114,13 +115,15 @@ dar instrucciones exactas al usuario y pedirle el resultado.
 Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   ArgenTruck.h/.cpp         Módulo + LogArgenTruck
   Core/                     AArgenTruckGameMode (carga y autoguardado), AArgenTruckPlayerController,
+                            UZoomCameraModifier (zoom de la rueda en cualquier cámara),
                             USaveGameSubsystem + UArgenTruckSaveGame (partida en Saved/SaveGames/Partida.sav)
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona)
   Interaction/              IInteractable, UInteractionComponent (F)
   Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi),
                             UTruckMovementComponent (aplica el Spec de cualquier vehículo),
                             UVehicleSpec -> UTruckSpec / UTrailerSpec (Data Assets DA_Truck_* / DA_Trailer_*),
-                            UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension
+                            UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension,
+                            Lights/: UVehicleLightsComponent + UVehicleLightsSpec (DA_Lights_*)
   Gameplay/Jobs/            FCargoContract (filas de DT_Contracts), UJobSubsystem (trabajo en curso),
                             AJobBoard (tablero F + un semi cargado por oferta en la playa),
                             AGateGuard (garita: asigna dársena), ADeliveryBay (dársena de descarga),
@@ -132,7 +135,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   World/                    ADayNightCycle (reloj y calendario: fecha, hora, sol real, luna, exposición),
                             AWeatherSystem + UWeatherSpec (DA_Weather) + FClimateMonth (DT_Climate_*, SMN),
                             UWeatherSoundComponent (lluvia y truenos sintetizados)
-  UI/                       AArgenTruckHUD (HUD provisional en Canvas)
+  UI/                       AArgenTruckHUD (HUD provisional en Canvas; la tabla con la carta de
+                            porte en ArgenTruckHUD_Clipboard.cpp)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input)
 Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIONS.md)
@@ -195,7 +199,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Hora 19:30`, `ArgenTruck.Escala 300` (reloj; 10 = normal), `ArgenTruck.Fecha 15/07`,
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
-  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla).
+  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.MostrarTeclas 1`
+  (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
+- **Escala de luz no física** (sol de 10 lux): luces de vehículos con intensidad real se
+  compensan con la luz del día (D-035). Si se pasa el mundo a escala física, revisar faros,
+  exposición, relámpagos (`LightningMaxLux`), niebla y el brillo de la lluvia.
 - **La lluvia (telón) sigue a la cámara del JUGADOR**: en Simulate no se ve. Para capturas con
   lluvia usar Play real: `Tools/Scripts/test_save.sh Tools/EditorPython/capture_rain.py RAINCAP`.
 - **Parámetros de material**: el nombre en el script que crea el material y en el C++ que lo
@@ -271,5 +279,12 @@ Fase 5 (inmersión): 5.0 guardado, 5.1 gasoil y estación, 5.2 necesidades, dorm
 del día validados y mergeados a `main` (D-027 a D-031). Pendiente de la fase: mate (al final).
 Fase 6 (clima) validada en `fase-6/clima` (2026-10-15): calendario y sol real (D-032),
 temperatura y tiempo en escalera con datos del SMN (D-033), lluvia, gotas, relámpagos, truenos y
-viento (D-034). Pendientes: grabaciones reales (las busca el usuario) y efectos en el camión.
+viento (D-034). Pendientes: grabaciones reales (las busca el usuario) y efectos en el camión
+(viento lateral: anotado, no se hace por ahora).
+Luces y limpiaparabrisas (D-035, en la misma rama) validados en el editor (2026-10-15).
+Carta de porte (D-036, misma rama): TAB muestra la tabla del chofer con la carta de porte del
+trabajo (de aceptar a cobrar), entra animada, rueda = acercar la hoja y mouse = moverla; cinta
+con los datos del chofer (ficticios: PENDIENTE tomarlos del perfil del jugador cuando exista
+"Nueva partida"). Rueda sin la tabla = zoom chico de la cámara (D-037). Revisado con capturas,
+pendiente de probar.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

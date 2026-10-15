@@ -21,6 +21,7 @@
 #include "Vehicles/TruckAnimInstance.h"
 #include "Vehicles/TruckEngineSoundComponent.h"
 #include "Vehicles/TrailerVehicle.h"
+#include "Vehicles/Lights/VehicleLightsComponent.h"
 #include "EngineUtils.h"
 #include "Curves/CurveFloat.h"
 #include "Engine/GameInstance.h"
@@ -98,6 +99,8 @@ ATruckVehicle::ATruckVehicle(const FObjectInitializer& ObjectInitializer)
 	EngineSound = CreateDefaultSubobject<UTruckEngineSoundComponent>(TEXT("EngineSound"));
 	EngineSound->SetupAttachment(VehicleMesh);
 	EngineSound->SetAutoActivate(false);
+
+	Lights = CreateDefaultSubobject<UVehicleLightsComponent>(TEXT("Lights"));
 
 	ExteriorCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ExteriorCamera"));
 	ExteriorCamera->SetupAttachment(ExteriorSpringArm, USpringArmComponent::SocketName);
@@ -282,6 +285,13 @@ void ATruckVehicle::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		Input->BindAction(ShiftUpAction, ETriggerEvent::Started, this, &ATruckVehicle::ShiftUp);
 		Input->BindAction(ShiftDownAction, ETriggerEvent::Started, this, &ATruckVehicle::ShiftDown);
 		Input->BindAction(CoupleAction, ETriggerEvent::Started, this, &ATruckVehicle::ToggleCoupling);
+
+		// Luces. K: Started = la aprieta, Completed = la suelta (altas momentáneas / señas).
+		Input->BindActionValueLambda(LightsAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Lights->CycleHeadlights(); });
+		Input->BindActionValueLambda(HighBeamAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Lights->SetHighBeamHeld(true); });
+		Input->BindActionValueLambda(HighBeamAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { Lights->SetHighBeamHeld(false); });
+		Input->BindActionValueLambda(HazardsAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Lights->ToggleHazards(); });
+		Input->BindActionValueLambda(WipersAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Lights->CycleWipers(); });
 	}
 }
 
@@ -320,6 +330,7 @@ void ATruckVehicle::Tick(float DeltaSeconds)
 	}
 	UpdateEngine(DeltaSeconds);
 	UpdateCoupling();
+	UpdateLights();
 	UpdateExteriorCamera(DeltaSeconds);
 	UpdateCab(DeltaSeconds);
 }
@@ -881,5 +892,24 @@ void ATruckVehicle::UpdateExteriorCamera(float DeltaSeconds)
 
 	// Con semi, el brazo no se acorta por chocar contra el propio semi (que queda "en el medio").
 	ExteriorSpringArm->bDoCollisionTest = Blend < 0.01f;
+}
+
+void ATruckVehicle::UpdateLights()
+{
+	// Freno (con el pedal, aunque las luces estén apagadas) y marcha atrás (con la R puesta).
+	UChaosVehicleMovementComponent* Movement = GetVehicleMovementComponent();
+	Lights->SetBraking(BrakeInputValue > 0.05f || (!IsPlayerControlled() && Movement && Movement->GetBrakeInput() > 0.05f));
+	Lights->SetReversing(Movement && Movement->GetCurrentGear() < 0);
+	Lights->NotifySteeringAngle(SteeringWheelAngle);
+
+	// El semi enganchado recibe la corriente y repite las luces del camión (en sincronía).
+	if (ATrailerVehicle* Trailer = CoupledTrailer.Get())
+	{
+		if (UVehicleLightsComponent* TrailerLights = Trailer->GetLights())
+		{
+			TrailerLights->SetPowered(true);
+			TrailerLights->CopyStateFrom(*Lights);
+		}
+	}
 }
 

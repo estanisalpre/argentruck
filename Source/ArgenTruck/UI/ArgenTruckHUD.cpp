@@ -24,6 +24,7 @@
 #include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "World/DayNightCycle.h"
 #include "World/WeatherSystem.h"
+#include "Vehicles/Lights/VehicleLightsComponent.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Camera/PlayerCameraManager.h"
@@ -122,8 +123,36 @@ void AArgenTruckHUD::DrawHUD()
 				Canvas->ClipY - 180.f, FLinearColor(0.7f, 0.9f, 1.f, 0.8f));
 		}
 
+		// Tablero de luces. Ejemplo: "<<   Luces: Bajas   ALTAS   Limpia: Lento" (las flechas titilan
+		// con el guiño; las altas, en celeste como el testigo azul del tablero).
+		if (const UVehicleLightsComponent* TruckLights = Truck->GetLights())
+		{
+			const bool bBlink = TruckLights->IsBlinkOn();
+			const EIndicatorState Side = TruckLights->GetIndicator();
+			const bool bHazards = TruckLights->AreHazardsOn();
+			FString Line;
+			Line += (bBlink && (bHazards || Side == EIndicatorState::Left)) ? TEXT("<<   ") : TEXT("       ");
+			Line += FText::Format(NSLOCTEXT("ArgenTruckHUD", "LightsLine", "Luces: {0}"),
+				UVehicleLightsComponent::GetHeadlightText(TruckLights->GetHeadlightMode())).ToString();
+			if (TruckLights->IsHighBeamOn())
+			{
+				Line += TEXT("   ALTAS");
+			}
+			if (bHazards)
+			{
+				Line += NSLOCTEXT("ArgenTruckHUD", "Hazards", "   BALIZAS").ToString();
+			}
+			Line += FText::Format(NSLOCTEXT("ArgenTruckHUD", "WipersLine", "   Limpia: {0}"),
+				UVehicleLightsComponent::GetWiperText(TruckLights->GetWiperMode())).ToString();
+			Line += (bBlink && (bHazards || Side == EIndicatorState::Right)) ? TEXT("   >>") : TEXT("       ");
+			const FLinearColor Color = TruckLights->IsHighBeamOn() ? FLinearColor(0.45f, 0.75f, 1.f) : FLinearColor(1.f, 1.f, 1.f, 0.8f);
+			DrawCenteredText(FText::FromString(Line), Canvas->ClipY - 120.f, Color);
+		}
+
 		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[E] Motor   [W/S] Acelerar / Frenar   [A/D] Doblar   [Shift/Ctrl] Marchas   [Espacio] Freno de mano   [J] Enganche   [H] Dormir   [F] Bajar   [C] Cámara"),
 			Canvas->ClipY - 60.f, FLinearColor(1.f, 1.f, 1.f, 0.7f));
+		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "LightsHelp", "[L] Luces   [K] Altas / señas   [´ / +] Guiños   [B] Balizas   [P] Limpiaparabrisas   [TAB] Carta de porte"),
+			Canvas->ClipY - 40.f, FLinearColor(1.f, 1.f, 1.f, 0.6f));
 	}
 
 	DrawJobInfo();
@@ -153,6 +182,9 @@ void AArgenTruckHUD::DrawHUD()
 			DrawCenteredText(Message, CenterY + 60.f, FLinearColor(1.f, 0.85f, 0.2f));
 		}
 	}
+
+	// Tabla con la carta de porte (TAB): lo último, así queda encima de todo.
+	DrawClipboard();
 }
 
 void AArgenTruckHUD::DrawCenteredText(const FText& Text, float Y, const FLinearColor& Color)

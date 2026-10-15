@@ -66,6 +66,7 @@ public:
 	 * Contratos ofrecidos ahora, en orden (el primero es la opción 1).
 	 * Ejemplo: OutIds = {"YerbaMate", "Cemento", "Alimentos"}.
 	 */
+	UFUNCTION(BlueprintCallable, Category="Jobs")
 	void GetOffers(TArray<FName>& OutIds, TArray<FCargoContract>& OutContracts) const;
 
 	/**
@@ -73,6 +74,7 @@ public:
 	 * pone uno nuevo, cargado, en su lugar. Ejemplo: se cobró el Cemento -> al volver a tomarlo
 	 * hay otro semi con cemento en la playa.
 	 */
+	UFUNCTION(BlueprintCallable, Category="Jobs")
 	ATrailerVehicle* GetOfferTrailer(int32 OfferIndex);
 
 	// --- IInteractable ---

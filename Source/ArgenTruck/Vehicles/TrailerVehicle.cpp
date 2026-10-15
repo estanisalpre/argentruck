@@ -6,11 +6,15 @@
 #include "Vehicles/TrailerSpec.h"
 #include "Vehicles/TruckAnimInstance.h"
 #include "Vehicles/TruckMovementComponent.h"
+#include "Vehicles/Lights/VehicleLightsComponent.h"
 
 ATrailerVehicle::ATrailerVehicle(const FObjectInitializer& ObjectInitializer)
 	// Mismo componente de movimiento que los camiones: aplica el Data Asset (sin motor).
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UTruckMovementComponent>(AWheeledVehiclePawn::VehicleMovementComponentName))
 {
+	// Luces: sin corriente hasta que lo engancha un camión (las maneja el camión).
+	Lights = CreateDefaultSubobject<UVehicleLightsComponent>(TEXT("Lights"));
+
 	// Nadie lo "maneja": sin IA automática.
 	AutoPossessAI = EAutoPossessAI::Disabled;
 
@@ -70,6 +74,12 @@ void ATrailerVehicle::SetCoupled(bool bNewCoupled)
 		Movement->SetParked(!bCoupled);
 		Movement->SetHandbrakeInput(!bCoupled);
 		Movement->SetBrakeInput(0.f);
+	}
+
+	// Luces: con corriente solo enganchado (el camión les copia el estado en cada cuadro).
+	if (Lights)
+	{
+		Lights->SetPowered(bCoupled);
 	}
 
 	// Patas: enganchado no tocan el piso (sin colisión); suelto vuelven a apoyar.

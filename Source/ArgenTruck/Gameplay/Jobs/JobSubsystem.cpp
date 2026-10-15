@@ -8,6 +8,27 @@
 #include "Engine/GameInstance.h"
 #include "Vehicles/TrailerVehicle.h"
 #include "Engine/World.h"
+#include "World/DayNightCycle.h"
+
+namespace
+{
+	/** Fecha y hora como en un formulario. Ejemplo: "15/01/2026 14:20". */
+	FString FormatFormDate(const FDateTime& Date)
+	{
+		return FString::Printf(TEXT("%02d/%02d/%04d %02d:%02d"), Date.GetDay(), Date.GetMonth(), Date.GetYear(), Date.GetHour(), Date.GetMinute());
+	}
+
+	/** Fecha y hora del reloj del juego, o FDateTime vacío (año 1) si el mapa no tiene reloj. */
+	FDateTime GetClockNow(const UObject* WorldContext, float* OutTimeScale = nullptr)
+	{
+		const ADayNightCycle* Clock = ADayNightCycle::Get(WorldContext);
+		if (OutTimeScale)
+		{
+			*OutTimeScale = Clock ? Clock->GetTimeScale() : 1.f;
+		}
+		return Clock ? Clock->GetDate() + FTimespan::FromHours(Clock->GetHour()) : FDateTime();
+	}
+}
 
 bool UJobSubsystem::AcceptContract(FName ContractId, const FCargoContract& Contract, ATrailerVehicle* Trailer, double NowSeconds)
 {
@@ -22,6 +43,7 @@ bool UJobSubsystem::AcceptContract(FName ContractId, const FCargoContract& Contr
 	ActiveJob.Stage = EJobStage::PickUp;
 	ActiveJob.AcceptedTimeSeconds = NowSeconds;
 	ActiveJob.Trailer = Trailer;
+	IssueWaybill(Contract.TimeLimitMinutes * 60.0);
 	UE_LOG(LogArgenTruck, Log, TEXT("Trabajo aceptado: %s (%s, %.0f kg)"), *ContractId.ToString(),
 		*Contract.Cargo.ToString(), Contract.WeightKg);
 	return true;
@@ -67,6 +89,8 @@ bool UJobSubsystem::OnTrailerUncoupled(ATrailerVehicle* Trailer)
 		ActiveJob.Stage = EJobStage::Delivered;
 		ActiveJob.DeliveredTimeSeconds = Trailer->GetWorld()->GetTimeSeconds();
 		Bay->SetOccupied(true);
+		// Sello de "recibí conforme" en la carta de porte. Ejemplo: "15/01/2026 18:05 - Puerta A5".
+		ActiveJob.Waybill.Received = FString::Printf(TEXT("%s - %s"), *FormatFormDate(GetClockNow(Trailer)), *Bay->GetBayLabel().ToString());
 		UE_LOG(LogArgenTruck, Log, TEXT("Trabajo %s: entregado en %s"), *ActiveJob.ContractId.ToString(), *Bay->GetBayLabel().ToString());
 		return true;
 	}
@@ -125,7 +149,7 @@ int64 UJobSubsystem::CompleteJob(int32& OutLateMinutes, int32& OutDiscountPercen
 }
 
 void UJobSubsystem::RestoreJob(FName ContractId, const FCargoContract& Contract, ATrailerVehicle* Trailer, EJobStage Stage,
-	double SecondsLeft, ADeliveryBay* Bay, double NowSeconds)
+	double SecondsLeft, ADeliveryBay* Bay, double NowSeconds, const FWaybill& Waybill)
 {
 	ActiveJob = FActiveJob();
 	ActiveJob.ContractId = ContractId;
@@ -136,6 +160,11 @@ void UJobSubsystem::RestoreJob(FName ContractId, const FCargoContract& Contract,
 	// Se "corre" la hora de aceptación para que el plazo restante sea el guardado.
 	// Ejemplo: plazo 25 min, quedaban 12 -> aceptado hace 13 min.
 	ActiveJob.AcceptedTimeSeconds = NowSeconds - (Contract.TimeLimitMinutes * 60.0 - SecondsLeft);
+	ActiveJob.Waybill = Waybill;
+	if (Waybill.Number <= 0)
+	{
+		IssueWaybill(SecondsLeft);  // partida vieja (sin carta de porte guardada): se emite ahora
+	}
 	if (Stage == EJobStage::Delivered)
 	{
 		ActiveJob.DeliveredTimeSeconds = NowSeconds;  // plazo congelado en lo que quedaba
@@ -162,3 +191,15 @@ void UJobSubsystem::AdvanceTime(double RealSeconds)
 	}
 }
 
+
+void UJobSubsystem::IssueWaybill(double SecondsLeft)
+{
+	// El plazo está en segundos reales; en el reloj del juego pasan TimeScale veces más rápido.
+	// Ejemplo: 25 min reales con el reloj x10 = 4 h 10 min de juego.
+	float TimeScale = 1.f;
+	const FDateTime Now = GetClockNow(GetGameInstance()->GetWorld(), &TimeScale);
+	ActiveJob.Waybill.Number = ++LastWaybillNumber;
+	ActiveJob.Waybill.Issued = FormatFormDate(Now);
+	ActiveJob.Waybill.Deadline = FormatFormDate(Now + FTimespan::FromSeconds(SecondsLeft * TimeScale));
+	ActiveJob.Waybill.Received.Reset();
+}

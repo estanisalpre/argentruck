@@ -204,3 +204,26 @@ física y el desgaste del camión más adelante. Datos: normales 1991-2020 del S
    ajustes tras la primera prueba).
 5. (Futuro) Efectos en el camión: piso mojado, viento lateral, desgaste.
 
+## Luces y limpiaparabrisas (adelantado de la Fase 2, en `fase-6/clima`)
+
+✅ Validado en el editor (2026-10-15, D-035): luces del camión y del
+semi (bajas, altas, posición, guiños con auto-cancelación, balizas, freno, marcha atrás,
+laterales, gálibo), señas de luces, limpiaparabrisas de 4 posiciones que borra las gotas.
+Pendiente de la Fase 2 original: tablero de instrumentos y freno de estacionamiento real.
+
+## Carta de porte (pendiente de la Fase 4, en `fase-6/clima`)
+
+Hecho y revisado con capturas, pendiente de probar (2026-10-15, D-036): con **TAB** se ve la
+tabla del chofer. Sin trabajo, la tabla sola; desde que se acepta un contrato, su carta de
+porte (remitente, destinatario, transportista, vehículo, bultos, peso, recorrido, flete, plazo)
+que se va firmando: remitente al emitir, transportista al enganchar, destinatario con sello
+"RECIBIDO CONFORME" al entregar. Al cobrar, la carta queda en el destino. Se guarda con la
+partida (versión 7). Pendiente de la Fase 4: gastos.
+
+Ajustes (2026-10-15, D-037): la tabla entra desde la izquierda y sale con TAB; rueda = acercar
+la hoja (hasta x1,8) y mouse = moverla; cinta abajo con los datos del chofer; sin la tabla, la
+rueda hace un zoom chico de la cámara (x1,5, a pie y en el camión). Revisado con capturas,
+pendiente de probar.
+**Pendiente a futuro**: los datos del chofer (nombre, DNI, empresa, CUIT, patente) hoy son
+ficticios en `UWaybillSettings`; tienen que salir del perfil del jugador (menú "Nueva partida",
+guardado en la partida).

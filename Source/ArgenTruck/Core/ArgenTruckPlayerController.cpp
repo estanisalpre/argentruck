@@ -24,6 +24,11 @@
 #include "Gameplay/Economy/WalletSubsystem.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "World/DayNightCycle.h"
+#include "Vehicles/Lights/VehicleLightsComponent.h"
+#include "InputKeyEventArgs.h"
+#include "HAL/IConsoleManager.h"
+#include "Core/ZoomCameraModifier.h"
+#include "Camera/PlayerCameraManager.h"
 
 void AArgenTruckPlayerController::SetupInputComponent()
 {
@@ -45,6 +50,103 @@ void AArgenTruckPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::BackSpace, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuClose);
 	// Dormir en la cucheta (provisorio: tecla fija; solo hace algo al volante).
 	InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AArgenTruckPlayerController::OnSleepKey);
+	// Tabla con la carta de porte (provisorio: tecla fija; a pie y al volante).
+	InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &AArgenTruckPlayerController::ToggleClipboard);
+	// Rueda: zoom de la tabla o de la cámara (provisorio: tecla fija, como las de arriba).
+	InputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &AArgenTruckPlayerController::OnWheelUp);
+	InputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &AArgenTruckPlayerController::OnWheelDown);
+}
+
+void AArgenTruckPlayerController::ToggleClipboard()
+{
+	bClipboardOpen = !bClipboardOpen;
+	// Con la tabla afuera el mouse mueve la hoja, no la cámara. (Ignorar la mirada se apila:
+	// cada true lleva su false, igual que al dormir.)
+	SetIgnoreLookInput(bClipboardOpen);
+	ClipboardZoomStep = 0;
+	ClipboardPan = FVector2D::ZeroVector;
+}
+
+void AArgenTruckPlayerController::ZoomStep(int32 Delta)
+{
+	if (bClipboardOpen)
+	{
+		// Ejemplo: 4 pasos -> 1,0 / 1,2 / 1,4 / 1,6 / 1,8.
+		ClipboardZoomStep = FMath::Clamp(ClipboardZoomStep + Delta, 0, FMath::Max(ZoomSteps, 1));
+		if (ClipboardZoomStep == 0)
+		{
+			ClipboardPan = FVector2D::ZeroVector;
+		}
+		return;
+	}
+	if (!ZoomModifier && PlayerCameraManager)
+	{
+		ZoomModifier = Cast<UZoomCameraModifier>(PlayerCameraManager->AddNewCameraModifier(UZoomCameraModifier::StaticClass()));
+	}
+	if (ZoomModifier)
+	{
+		ZoomModifier->MaxMagnification = WorldMaxZoom;
+		ZoomModifier->Steps = ZoomSteps;
+		ZoomModifier->AddSteps(Delta);
+	}
+}
+
+namespace
+{
+	/** ArgenTruck.MostrarTeclas 1: muestra el nombre de cada tecla apretada (para configurar teclas). */
+	TAutoConsoleVariable<int32> CVarShowKeys(TEXT("ArgenTruck.MostrarTeclas"), 0,
+		TEXT("Muestra en pantalla el nombre de cada tecla apretada (1 = sí)"));
+
+	/** ¿Es la tecla de este carácter? Por nombre o por lo que muestra. Ejemplo: '+' -> "+", "Add", "Equals". */
+	bool IsKeyFor(const FKey& Key, const TCHAR* Character, std::initializer_list<const TCHAR*> Names)
+	{
+		const FString Display = Key.GetDisplayName().ToString();
+		if (Display == Character)
+		{
+			return true;
+		}
+		// Teclas "sintéticas" de caracteres sin nombre: "SyntheticChar<código>".
+		if (Key.GetFName().ToString() == FString::Printf(TEXT("%s%d"), FKey::SyntheticCharPrefix, (int32)Character[0]))
+		{
+			return true;
+		}
+		for (const TCHAR* Name : Names)
+		{
+			if (Key.GetFName() == FName(Name))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+bool AArgenTruckPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	if (Params.Event == IE_Pressed)
+	{
+		if (CVarShowKeys.GetValueOnGameThread() != 0)
+		{
+			ShowMessage(FText::FromString(FString::Printf(TEXT("Tecla: %s (\"%s\")"), *Params.Key.GetFName().ToString(),
+				*Params.Key.GetDisplayName().ToString())), 3.f);
+		}
+		// Guiños, solo al volante. ´ = izquierdo, + = derecho (teclado latinoamericano, a la
+		// derecha de la P). Nombres de respaldo para otras distribuciones.
+		if (UVehicleLightsComponent* TruckLights = CurrentVehicle ? CurrentVehicle->GetLights() : nullptr)
+		{
+			if (IsKeyFor(Params.Key, TEXT("\u00B4"), {TEXT("Acute"), TEXT("LeftBracket"), TEXT("Semicolon")}))
+			{
+				TruckLights->ToggleIndicator(EIndicatorState::Left);
+				return true;
+			}
+			if (IsKeyFor(Params.Key, TEXT("+"), {TEXT("Add"), TEXT("Equals"), TEXT("RightBracket")}))
+			{
+				TruckLights->ToggleIndicator(EIndicatorState::Right);
+				return true;
+			}
+		}
+	}
+	return Super::InputKey(Params);
 }
 
 void AArgenTruckPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -432,6 +534,16 @@ void AArgenTruckPlayerController::WakeUp()
 void AArgenTruckPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+
+	// Tabla acercada: el mouse elige qué parte de la hoja se ve. Mouse a la derecha -> se ve
+	// más la derecha; mouse arriba -> más arriba.
+	if (bClipboardOpen && ClipboardZoomStep > 0)
+	{
+		float DeltaX = 0.f, DeltaY = 0.f;
+		GetInputMouseDelta(DeltaX, DeltaY);
+		ClipboardPan.X = FMath::Clamp(ClipboardPan.X + DeltaX * ClipboardPanSpeed, -1.f, 1.f);
+		ClipboardPan.Y = FMath::Clamp(ClipboardPan.Y + DeltaY * ClipboardPanSpeed, -1.f, 1.f);
+	}
 
 	// Durmiendo: cuando termina la pantalla de "Durmiendo...", se despierta.
 	if (bSleeping)

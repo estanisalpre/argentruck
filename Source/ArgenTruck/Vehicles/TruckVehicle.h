@@ -24,6 +24,8 @@ class UTruckSpec;
 class UTruckEngineSoundComponent;
 class ATrailerVehicle;
 class UPhysicsConstraintComponent;
+class UVehicleLightsComponent;
+struct FInputActionValue;
 struct FInputActionValue;
 
 /** Estado del motor. Ejemplo: Off -> (E) -> Starting 1,2 s -> Running -> (E) -> Off. */
@@ -80,6 +82,10 @@ class ATruckVehicle : public AWheeledVehiclePawn, public IInteractable, public I
 	/** Sonido del motor (sintetizado). Ubicarlo donde está el motor en el BP del camión. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<UTruckEngineSoundComponent> EngineSound;
+
+	/** Luces y limpiaparabrisas (cuáles y dónde: Data Asset DA_Lights_* en el BP). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UVehicleLightsComponent> Lights;
 
 	/**
 	 * Quinta rueda: punto sobre el plato donde se apoya el perno rey del semi (posición en el BP).
@@ -166,6 +172,20 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> CoupleAction;
 
+	/** Luces: L (apagadas/posición/bajas/altas), K (altas mientras se aprieta / señas), B (balizas),
+	 *  P (limpiaparabrisas). Los guiños (´ y +) los toma el PlayerController por carácter. */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> LightsAction;
+
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> HighBeamAction;
+
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> HazardsAction;
+
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> WipersAction;
+
 public:
 	/** Crea los componentes. Sus posiciones reales y la física se cargan en el Blueprint hijo. */
 	ATruckVehicle(const FObjectInitializer& ObjectInitializer);
@@ -237,6 +257,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
 	void ShiftDown();
+
+	/** Luces del camión (para el HUD y los guiños desde el PlayerController). */
+	UVehicleLightsComponent* GetLights() const { return Lights; }
 
 	/** J: engancha el semi que esté en posición o, si ya hay uno, lo desengancha (detenido). */
 	UFUNCTION(BlueprintCallable, Category="Truck|Coupling")
@@ -332,6 +355,9 @@ private:
 	 * si se ve desde la cabina, la cámara vibra (en tercera persona, no).
 	 */
 	void UpdateEngine(float DeltaSeconds);
+
+	/** Freno, marcha atrás y volante para las luces; y las luces del semi enganchado. */
+	void UpdateLights();
 
 	/** Le da o le quita el par al motor de Chaos según el estado (apagado = 0 Nm). */
 	void ApplyEngineTorque();

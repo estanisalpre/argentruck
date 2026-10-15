@@ -33,7 +33,10 @@ float active = step(h2, Rain * 0.45);
 float2 c = (float2(h, h2) - 0.5) * 0.5;
 float r = 0.1 + 0.22 * h * h;
 float d = length(f - c) / r;
-return (d < 1.0) ? smoothstep(1.0, 0.6, d) * fade * active : 0.0;
+// Parabrisas (adelante, x > 310 cm): la escobilla borra las gotas al pasar (WipeTime) y se
+// vuelven a formar en ~4 s con llovizna o ~1,2 s con tormenta. Las ventanillas no se limpian.
+float wiped = (P.x > 310.0) ? saturate((T - Wipe) / lerp(4.0, 1.2, Rain)) : 1.0;
+return (d < 1.0) ? smoothstep(1.0, 0.6, d) * fade * active * wiped : 0.0;
 """
 
 eal = unreal.EditorAssetLibrary
@@ -45,14 +48,15 @@ if mat is not None and not mat.get_editor_property("used_with_skeletal_mesh"):
     mat.set_editor_property("used_with_skeletal_mesh", True)
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat, only_if_is_dirty=False)
-if mat is None:
-    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        "M_ProtoGlass", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+# Se rehace de cero (delete_all_material_expressions deja nodos sueltos).
+if mat is not None:
+    eal.delete_asset(MAT_PATH)
+mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+    "M_ProtoGlass", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
 mpc = eal.load_asset(MPC_PATH)
 if mpc is None:
     unreal.log_error("GLASS_ABORT: falta MPC_Weather (correr antes setup_weather.py)")
     raise SystemExit(1)
-mel.delete_all_material_expressions(mat)
 mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
 mat.set_editor_property("two_sided", True)
 mat.set_editor_property("used_with_skeletal_mesh", True)  # se usa en la malla esquelética del camión
@@ -61,7 +65,7 @@ drops = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, -50
 drops.set_editor_property("code", GLASS_DROPS_HLSL)
 drops.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
 inputs = []
-for name in ("P", "T", "Rain"):
+for name in ("P", "T", "Rain", "Wipe"):
     ci = unreal.CustomInput()
     ci.set_editor_property("input_name", name)
     inputs.append(ci)
@@ -72,6 +76,10 @@ rain = mel.create_material_expression(mat, unreal.MaterialExpressionCollectionPa
 rain.set_editor_property("collection", mpc)
 rain.set_editor_property("parameter_name", "Rain")
 mel.connect_material_expressions(rain, "", drops, "Rain")
+wipe = mel.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, -800, 490)
+wipe.set_editor_property("collection", mpc)
+wipe.set_editor_property("parameter_name", "WipeTime")
+mel.connect_material_expressions(wipe, "", drops, "Wipe")
 # Color: el del vidrio, más claro donde hay gota.
 color = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -500, 0)
 color.set_editor_property("constant", GLASS_COLOR)

@@ -116,6 +116,10 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 	}
 
 	const UJobSubsystem* Jobs = GI->GetSubsystem<UJobSubsystem>();
+	if (Jobs)
+	{
+		Save->LastWaybillNumber = Jobs->GetLastWaybillNumber();
+	}
 	if (Jobs && Jobs->HasActiveJob())
 	{
 		const FActiveJob& Job = Jobs->GetActiveJob();
@@ -123,6 +127,7 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		Save->JobContractId = Job.ContractId;
 		Save->JobStage = Job.Stage;
 		Save->JobSecondsLeft = Jobs->GetSecondsLeft(World->GetTimeSeconds());
+		Save->JobWaybill = Job.Waybill;
 		if (const ADeliveryBay* Bay = Job.AssignedBay.Get())
 		{
 			Save->AssignedBayLabel = Bay->GetBayLabel().ToString();
@@ -198,6 +203,10 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	// 3. Trabajo: el semi es el que el tablero estacionó para ese contrato; se lo lleva a donde
 	//    quedó y, si iba enganchado, se lo vuelve a enganchar.
 	UJobSubsystem* Jobs = GI->GetSubsystem<UJobSubsystem>();
+	if (Jobs)
+	{
+		Jobs->SetLastWaybillNumber(Save->LastWaybillNumber);
+	}
 	if (Save->bHasJob && Jobs)
 	{
 		bool bRestored = false;
@@ -223,7 +232,8 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 					break;
 				}
 			}
-			Jobs->RestoreJob(Save->JobContractId, Offers[Index], Trailer, Save->JobStage, Save->JobSecondsLeft, Bay, World->GetTimeSeconds());
+			Jobs->RestoreJob(Save->JobContractId, Offers[Index], Trailer, Save->JobStage, Save->JobSecondsLeft, Bay, World->GetTimeSeconds(),
+				Save->JobWaybill);
 			if (Save->bTrailerCoupled && Truck)
 			{
 				Truck->CoupleTrailer(Trailer);

@@ -6,6 +6,8 @@
 // dársena -> se estaciona y se desengancha ahí -> entregado (Delivered) -> se cobra en la caja
 // (CompleteJob) y el trabajo se cierra.
 // El trabajo sigue "en curso" hasta cobrarlo: no se puede tomar otro antes.
+// Al aceptarlo se EMITE su carta de porte (FWaybill, se ve con TAB); al cobrar, se la entrega
+// y desaparece. Ver D-036.
 
 #pragma once
 
@@ -25,6 +27,33 @@ enum class EJobStage : uint8
 	PickUp,     // aceptado: ir a buscar el semi (ya cargado) y engancharlo
 	InTransit,  // enganchado: llevar al destino, pedir dársena en la garita y estacionar
 	Delivered   // entregado en la dársena; falta cobrar en la caja
+};
+
+/**
+ * Lo que se "escribe a mano" en la carta de porte del trabajo (el resto sale del contrato).
+ * Ejemplo: N° 17, emitida "15/01/2026 14:20", entregar "hasta 15/01/2026 18:30", recibida
+ * "15/01/2026 18:05 - Puerta A5".
+ */
+USTRUCT(BlueprintType)
+struct FWaybill
+{
+	GENERATED_BODY()
+
+	/** Número correlativo del talonario (0 = sin emitir). Ejemplo: 17 -> "0001-00000017". */
+	UPROPERTY(BlueprintReadOnly, Category="Carta de porte")
+	int32 Number = 0;
+
+	/** Fecha y hora de emisión (reloj del juego). Ejemplo: "15/01/2026 14:20". */
+	UPROPERTY(BlueprintReadOnly, Category="Carta de porte")
+	FString Issued;
+
+	/** Hasta cuándo hay que entregar. Ejemplo: "15/01/2026 18:30". */
+	UPROPERTY(BlueprintReadOnly, Category="Carta de porte")
+	FString Deadline;
+
+	/** Sello de recepción (vacío hasta entregar). Ejemplo: "15/01/2026 18:05 - Puerta A5". */
+	UPROPERTY(BlueprintReadOnly, Category="Carta de porte")
+	FString Received;
 };
 
 /** El trabajo en curso: qué contrato, en qué etapa y cuándo se aceptó. */
@@ -58,6 +87,10 @@ struct FActiveJob
 	/** Momento de la entrega (segundos de juego): ahí se congela el plazo. */
 	UPROPERTY(BlueprintReadOnly, Category="Trabajo")
 	double DeliveredTimeSeconds = 0.0;
+
+	/** Su carta de porte (se emite al aceptar). */
+	UPROPERTY(BlueprintReadOnly, Category="Trabajo")
+	FWaybill Waybill;
 };
 
 UCLASS()
@@ -98,7 +131,14 @@ public:
 	 * quedaba. Ejemplo: Cemento, en viaje, quedaban 12 min -> sigue en viaje con 12 min.
 	 */
 	void RestoreJob(FName ContractId, const FCargoContract& Contract, ATrailerVehicle* Trailer, EJobStage Stage,
-		double SecondsLeft, ADeliveryBay* Bay, double NowSeconds);
+		double SecondsLeft, ADeliveryBay* Bay, double NowSeconds, const FWaybill& Waybill);
+
+	/**
+	 * Último número de carta de porte usado (se guarda en la partida, así no se repiten).
+	 * Ejemplo: 16 -> la próxima que se emita es la 17.
+	 */
+	int32 GetLastWaybillNumber() const { return LastWaybillNumber; }
+	void SetLastWaybillNumber(int32 Number) { LastWaybillNumber = FMath::Max(Number, 0); }
 
 	/**
 	 * Pasa tiempo de golpe (p. ej. al dormir): el plazo del trabajo se consume. Un trabajo ya
@@ -107,6 +147,7 @@ public:
 	void AdvanceTime(double RealSeconds);
 
 	/** Seguridad asigna la dársena donde descargar. Ejemplo: AssignBay(PuertaA5). */
+	UFUNCTION(BlueprintCallable, Category="Jobs")
 	void AssignBay(ADeliveryBay* Bay);
 
 	/**
@@ -115,6 +156,7 @@ public:
 	 * Descuento: LatePenaltyPerMinute por minuto (o fracción) de demora, sin bajar de 0.
 	 * Ejemplo: $1.050.000, 3 min tarde, 2 %/min -> -6 % -> $987.000.
 	 */
+	UFUNCTION(BlueprintCallable, Category="Jobs")
 	int64 CompleteJob(int32& OutLateMinutes, int32& OutDiscountPercent);
 
 	/** ¿El semi del trabajo está enganchado y bien estacionado en su dársena? (brillo verde, "[J]") */
@@ -134,5 +176,14 @@ public:
 	double GetSecondsLeft(double NowSeconds) const;
 
 private:
+	/**
+	 * Llena la carta de porte del trabajo: número nuevo, fecha y hora de emisión (reloj del juego)
+	 * y plazo de entrega pasado a hora del reloj. Ejemplo: 14:20 con 25 min de plazo y el reloj
+	 * x10 -> "hasta 18:30".
+	 */
+	void IssueWaybill(double SecondsLeft);
+
 	FActiveJob ActiveJob;
+
+	int32 LastWaybillNumber = 0;
 };
