@@ -6,8 +6,8 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | Fase | Tema | Estado |
 |---|---|---|
 | 0 | Preparación | Validada en editor (2026-10-14) |
-| 1 | Personaje e interacción | En curso |
-| 2 | Vehículo (Chaos Vehicles, motor, caja manual) | — |
+| 1 | Personaje e interacción | Validada (1.1–1.4); falta limpieza 1.1b |
+| 2 | Vehículo (Chaos Vehicles, motor, caja secuencial) | Validada (2026-10-14); tablero, luces y freno de estacionamiento al final |
 | 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | — |
 | 5 | Inmersión (necesidades, mate, descanso) | — |
