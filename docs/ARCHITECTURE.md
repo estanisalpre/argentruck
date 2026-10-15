@@ -56,6 +56,7 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `UJobSubsystem` / `AJobBoard` (`Gameplay/Jobs/`) | Trabajo en curso y tablero de contratos; el tablero estaciona un semi cargado por oferta y el subsistema decide cuál se puede enganchar (D-023, D-024) | 4.3–4.4: entrega, pago. |
 | `UVehicleSpec` / `UTrailerSpec` (`Vehicles/`) | Base común de especificaciones y la del semi (D-021) | — |
 | `FWaybill` / `UWaybillSettings` (`Gameplay/Jobs/`) | Carta de porte del trabajo: número, emisión, plazo y recepción (en `FActiveJob`); datos del transportista en DefaultGame.ini. La dibuja el HUD con TAB (`ArgenTruckHUD_Clipboard.cpp`) (D-036) | Widget (WBP_) cuando la interfaz crezca; datos del jugador desde la partida. |
+| Linterna (`AArgenTruckCharacter`, componente `Flashlight`) | Foco pegado a la cámara a pie, E prende/apaga, tenue de día (D-038) | — |
 | `UZoomCameraModifier` (`Core/`) | Zoom chico con la rueda en cualquier cámara (a pie, cabina, afuera): achica el FOV después de que la cámara lo calcula (D-037) | — |
 | `AGateGuard` / `ADeliveryBay` / `APayDesk` (`Gameplay/Jobs/`) | Garita que asigna dársena, dársena que comprueba el semi bien estacionado y caja donde se cobra (D-025, D-026) | — |
 | `UWalletSubsystem` (`Gameplay/Economy/`) | Plata del jugador (pesos) y formato "$1.150.000" (D-026) | — |

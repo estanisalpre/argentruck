@@ -199,6 +199,7 @@ bool AArgenTruckPlayerController::EnterVehicle(ATruckVehicle* Vehicle)
 	Movement->DisableMovement();
 	Driver->SetActorEnableCollision(false);
 	Driver->SetActorHiddenInGame(true);
+	Driver->SetFlashlightOn(false);  // en la cabina la E es el motor: la linterna se guarda
 
 	// 2. Queda pegado al asiento: si el camión se mueve (Fase 2), el personaje viaja con él.
 	Driver->AttachToComponent(Vehicle->GetDriverSeat(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);

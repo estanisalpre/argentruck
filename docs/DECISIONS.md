@@ -998,3 +998,28 @@ cámara con la rueda, a pie y en el camión.
 **Revisado con capturas** (`capture_waybill.py`, 8/8): hoja acercada legible, tabla a mitad de
 la entrada, cinta con datos y FOV 90° -> 67,4° con la rueda a fondo. Sin probar por script: el
 paneo con el mouse (necesita mover el mouse de verdad).
+
+## D-038 · Linterna del chofer (E) y limpieza 1.1b
+
+**Contexto**: pedido del usuario (2026-10-15): con la E prender una linterna, de día o de
+noche, que alumbre hacia donde se mira. En la misma tanda, la limpieza pendiente 1.1b.
+
+**Decisión (linterna)**:
+- `USpotLightComponent` "Flashlight" en `AArgenTruckCharacter`, pegado a la cámara de los ojos
+  (un poco a la derecha y abajo, como en la mano): sigue la mirada sin código extra.
+- Valores de una linterna LED común: 800 cd, 6.000 K, haz de 6°/26°, alcance 25 m, con sombras,
+  sin iluminar lo translúcido (como los faros, D-035). Editables en `BP_DriverCharacter`.
+- De día se baja a `FlashlightDaylightFactor` (5 %; 40 cd al mediodía) con la misma luz del día
+  que los faros: el sol del mundo es de 10 lux (no físico) y a pleno la linterna lavaría el piso.
+  Se puede prender siempre; de día se nota en la sombra o adentro.
+- E solo a pie (`IA_Flashlight` en `IMC_OnFoot`): en el camión la E es el motor. Al subir al
+  camión la linterna se apaga sola. No se guarda en la partida.
+
+**Decisión (1.1b)**: `cleanup_touch.py` saca `BPI_TouchInterface` de `BP_DriverCharacter` con
+`UVehicleSetupLibrary::RemoveBlueprintInterface` (Python no puede quitar interfaces), comprueba
+con el Asset Registry que nadie más use `Input/Touch/*` ni `IA_Jump` y los borra. Cierra la
+consecuencia pendiente de D-007.
+
+**Revisado con capturas** (`test_save.sh capture_flashlight.py FLASHCAP`, 4/4): de noche apagada
+y prendida (círculo de luz con borde suave en el piso y el camión), de día prendida (40 cd) y
+apagada al subir al camión. `verify_project.py`: VERIFY_OK.

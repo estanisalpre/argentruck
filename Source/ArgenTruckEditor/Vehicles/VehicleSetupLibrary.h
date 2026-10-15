@@ -13,6 +13,7 @@ class UPhysicsAsset;
 class USkeletalBodySetup;
 class UInputMappingContext;
 class UInputAction;
+class UBlueprint;
 
 UCLASS()
 class UVehicleSetupLibrary : public UBlueprintFunctionLibrary
@@ -51,4 +52,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Vehicle Setup")
 	static bool MapKeyNegated(UInputMappingContext* Context, UInputAction* Action, FName KeyName);
+
+	/**
+	 * Saca una interfaz de un Blueprint (y sus funciones) y lo compila. Python no puede hacerlo.
+	 * Ejemplo: remove_blueprint_interface(BP_DriverCharacter, BPI_TouchInterface) para limpiar
+	 * el soporte táctil heredado de la plantilla (etapa 1.1b).
+	 * Devuelve false si el Blueprint no implementaba esa interfaz.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Setup")
+	static bool RemoveBlueprintInterface(UBlueprint* Blueprint, UClass* Interface);
 };

@@ -69,6 +69,7 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/setup_weather.py --gui     # D
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_truck_mule_glass.py  # Vidrio del camión (con gotas de lluvia; después de setup_weather)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_weather.py --gui-tick   # Capturas de los 5 estados + chequeo de sol/temperatura
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_vehicle_lights.py --gui   # Luces de las mulas (DA_Lights_*), teclas L/K/B/P, M_VehicleLamp
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_flashlight.py --gui   # IA_Flashlight (E) en IMC_OnFoot y en BP_DriverCharacter
 Tools/Scripts/test_save.sh [prueba.py] [patrón]   # Prueba con Play real (guardado por defecto; respalda y restaura Partida.sav)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_needs.py --gui   # DA_DriverNeeds en el personaje + reimporta DT_ShopItems.csv
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui   # Rehace el Acopio del Sur (ruta extendida, garita, dársenas, caja)
@@ -117,7 +118,7 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   Core/                     AArgenTruckGameMode (carga y autoguardado), AArgenTruckPlayerController,
                             UZoomCameraModifier (zoom de la rueda en cualquier cámara),
                             USaveGameSubsystem + UArgenTruckSaveGame (partida en Saved/SaveGames/Partida.sav)
-  Characters/               AArgenTruckCharacter (conductor a pie, primera persona)
+  Characters/               AArgenTruckCharacter (conductor a pie, primera persona, linterna con E)
   Interaction/              IInteractable, UInteractionComponent (F)
   Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi),
                             UTruckMovementComponent (aplica el Spec de cualquier vehículo),
@@ -257,10 +258,10 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 
 ## Estado actual
 
-Fase 0 validada en el editor. En curso: Fase 1 — personaje en primera persona, sistema de
+Fase 0 validada en el editor. Fase 1 — personaje en primera persona, sistema de
 interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011). Etapas
-1.1 a 1.4 validadas en el editor (D-011 a D-013). Falta 1.1b (borrar assets táctiles e
-`IA_Jump`) y el chequeo final de criterios de la fase antes de pasar a `main`.
+1.1 a 1.4 validadas en el editor (D-011 a D-013); 1.1b (borrar soporte táctil e `IA_Jump`)
+hecha el 2026-10-15.
 Fase 2 en la rama `fase-2/vehiculo`: 2.1 (mula) y 2.2 (Chaos, `DA_Truck_Mule`, volante
 simulado, ruedas/cabina/volante animados; D-015 a D-018) validadas en el editor. En curso:
 motor con arranque (E), caja secuencial (Shift/Ctrl), `BP_TruckBase`, suspensión neumática
@@ -287,4 +288,6 @@ trabajo (de aceptar a cobrar), entra animada, rueda = acercar la hoja y mouse = 
 con los datos del chofer (ficticios: PENDIENTE tomarlos del perfil del jugador cuando exista
 "Nueva partida"). Rueda sin la tabla = zoom chico de la cámara (D-037). Revisado con capturas,
 pendiente de probar.
+Linterna del chofer (D-038, misma rama): E a pie, alumbra hacia donde se mira; revisada con
+capturas, pendiente de probar.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

@@ -6,7 +6,7 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | Fase | Tema | Estado |
 |---|---|---|
 | 0 | Preparación | Validada en editor (2026-10-14) |
-| 1 | Personaje e interacción | Validada (1.1–1.4); falta limpieza 1.1b |
+| 1 | Personaje e interacción | Validada (1.1–1.4); limpieza 1.1b hecha (2026-10-15) |
 | 2 | Vehículo (Chaos Vehicles, motor, caja secuencial) | Validada (2026-10-14); tablero, luces y freno de estacionamiento al final |
 | 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
@@ -50,9 +50,9 @@ Etapas, cada una se valida antes de pasar a la siguiente:
 1. ✅ **Cámara en primera persona a pie** (validada en editor, 2026-10-14). `FirstPersonCamera`
    a ~1,66 m, el cuerpo gira con el mouse, malla propia invisible (`OwnerNoSee`). Se quitó el
    salto (`JumpAction`, `DoJumpStart/End`) por decisión de diseño: por ahora no se salta.
-   1b. Soporte táctil: ya se quitó del PlayerController (junto con la etapa 1.4). Pendiente:
-       borrar `Input/Touch/*` (antes, sacar `BPI_TouchInterface` de `BP_DriverCharacter`) y el
-       mapeo sobrante `IA_Jump` de `IMC_OnFoot` (y el asset `IA_Jump`).
+   1b. ✅ Soporte táctil y salto eliminados (2026-10-15, `cleanup_touch.py`): se sacó
+       `BPI_TouchInterface` de `BP_DriverCharacter` y se borraron `Input/Touch/*` (UI_TouchSimple,
+       UI_Thumbstick, BPI_TouchInterface) e `IA_Jump`, sin usos según el Asset Registry.
 2. **Sistema de interacción.** `IInteractable` (interfaz C++, implementable en Blueprint) +
    `UInteractionComponent` en el personaje: traza desde la cámara, detecta el objeto enfocado,
    expone el texto de acción ("Subir al camión") y ejecuta con `IA_Interact` (tecla F).
@@ -227,3 +227,9 @@ pendiente de probar.
 **Pendiente a futuro**: los datos del chofer (nombre, DNI, empresa, CUIT, patente) hoy son
 ficticios en `UWaybillSettings`; tienen que salir del perfil del jugador (menú "Nueva partida",
 guardado en la partida).
+
+## Linterna del chofer (en `fase-6/clima`)
+
+Hecha y revisada con capturas, pendiente de probar (2026-10-15, D-038): **E** a pie prende y
+apaga una linterna que alumbra hacia donde se mira, de día (tenue) o de noche. Al subir al
+camión se apaga sola (ahí la E es el motor).

@@ -1,6 +1,6 @@
 // ArgenTruckCharacter.cpp
 // Implementación del camionero a pie en primera persona: crea la cámara de los ojos,
-// configura el movimiento y conecta el input (caminar y mirar).
+// configura el movimiento y conecta el input (caminar, mirar, interactuar y la linterna).
 
 #include "Characters/ArgenTruckCharacter.h"
 #include "Camera/CameraComponent.h"
@@ -13,6 +13,8 @@
 #include "Interaction/InteractionComponent.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "ArgenTruck.h"
+#include "Components/SpotLightComponent.h"
+#include "World/DayNightCycle.h"
 
 AArgenTruckCharacter::AArgenTruckCharacter()
 {
@@ -49,6 +51,26 @@ AArgenTruckCharacter::AArgenTruckCharacter()
 	// Necesidades del chofer (cansancio, hambre, sed). Los números van en DA_DriverNeeds.
 	Needs = CreateDefaultSubobject<UDriverNeedsComponent>(TEXT("Needs"));
 
+	// Linterna LED de mano: foco blanco frío pegado a la cámara (sigue la mirada), algo a la derecha
+	// y abajo de los ojos, como en la mano. Valores de una linterna común (~800 cd, haz de ~25°,
+	// alcance útil ~25 m), ajustables en BP_DriverCharacter. Arranca apagada.
+	Flashlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Flashlight"));
+	Flashlight->SetupAttachment(FirstPersonCamera);
+	Flashlight->SetRelativeLocation(FVector(15.f, 18.f, -22.f));
+	Flashlight->SetIntensityUnits(ELightUnits::Candelas);
+	Flashlight->SetIntensity(800.f);
+	Flashlight->SetInnerConeAngle(6.f);
+	Flashlight->SetOuterConeAngle(26.f);
+	Flashlight->SetAttenuationRadius(2500.f);
+	Flashlight->SetSourceRadius(2.f);
+	Flashlight->SetUseTemperature(true);
+	Flashlight->SetTemperature(6000.f);
+	Flashlight->SetCastShadows(true);
+	Flashlight->SetVolumetricScatteringIntensity(0.15f);
+	// Como los faros (D-035): que no ilumine lo translúcido (vidrios, lluvia) con la grilla gruesa.
+	Flashlight->SetAffectTranslucentLighting(false);
+	Flashlight->SetVisibility(false);
+
 	// Nota: la malla y el Animation Blueprint se asignan en BP_DriverCharacter
 	// para no escribir rutas de contenido en C++.
 }
@@ -66,6 +88,9 @@ void AArgenTruckCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 
 		// Interactuar (F): Started = una sola vez por pulsación.
 		EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &AArgenTruckCharacter::Interact);
+
+		// Linterna (E): Started = una vez por pulsación.
+		EnhancedInputComponent->BindAction(FlashlightAction, ETriggerEvent::Started, this, &AArgenTruckCharacter::ToggleFlashlight);
 	}
 	else
 	{
@@ -114,4 +139,30 @@ void AArgenTruckCharacter::DoLook(float Yaw, float Pitch)
 void AArgenTruckCharacter::Interact()
 {
 	InteractionComponent->TryInteract();
+}
+
+void AArgenTruckCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	FlashlightNightIntensity = Flashlight->Intensity;  // lo que quedó puesto en el BP
+}
+
+void AArgenTruckCharacter::SetFlashlightOn(bool bOn)
+{
+	bFlashlightOn = bOn;
+	Flashlight->SetVisibility(bOn);
+}
+
+void AArgenTruckCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bFlashlightOn)
+	{
+		return;
+	}
+	// Luz del día como en los faros: 0 con el sol 6° bajo el horizonte, 1 con el sol a 14°.
+	// Ejemplo: mediodía -> 800 cd x 0,05 = 40 cd; noche -> 800 cd.
+	const ADayNightCycle* Clock = ADayNightCycle::Get(this);
+	const float Daylight = Clock ? FMath::Clamp((Clock->GetSunElevation() + 6.f) / 20.f, 0.f, 1.f) : 0.f;
+	Flashlight->SetIntensity(FlashlightNightIntensity * FMath::Lerp(1.f, FlashlightDaylightFactor, Daylight));
 }

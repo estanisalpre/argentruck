@@ -6,6 +6,9 @@
 #include "PhysicsEngine/SkeletalBodySetup.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Engine/Blueprint.h"
+#include "Kismet2/BlueprintEditorUtils.h"
+#include "Kismet2/KismetEditorUtilities.h"
 
 bool UVehicleSetupLibrary::KeepOnlyBody(UPhysicsAsset* PhysicsAsset, FName BoneName)
 {
@@ -73,5 +76,25 @@ bool UVehicleSetupLibrary::MapKeyNegated(UInputMappingContext* Context, UInputAc
 	FEnhancedActionKeyMapping& Mapping = Context->MapKey(Action, Key);
 	Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
 	Context->MarkPackageDirty();
+	return true;
+}
+
+bool UVehicleSetupLibrary::RemoveBlueprintInterface(UBlueprint* Blueprint, UClass* Interface)
+{
+	if (!Blueprint || !Interface)
+	{
+		return false;
+	}
+	// ¿La implementa? Se busca en la lista de interfaces del Blueprint.
+	const bool bImplements = Blueprint->ImplementedInterfaces.ContainsByPredicate(
+		[Interface](const FBPInterfaceDescription& Description) { return Description.Interface == Interface; });
+	if (!bImplements)
+	{
+		return false;
+	}
+	Blueprint->Modify();
+	// Sin conservar las funciones: los eventos de la interfaz se borran del grafo.
+	FBlueprintEditorUtils::RemoveInterface(Blueprint, Interface->GetClassPathName(), false);
+	FKismetEditorUtilities::CompileBlueprint(Blueprint);
 	return true;
 }
