@@ -109,10 +109,11 @@ de la siguiente.
    con todos los números, reutilizable por cualquier camión (D-017), verificado por script;
    (b) ✅ volante simulado (D-017), ajustado por el usuario; (c) ✅ ruedas animadas, volante
    visible y suspensión de cabina (D-018), validados en editor (2026-10-14);
-   (d) suspensión neumática del chasis (D-019), medida con `simulate_truck_drive.py`;
-   (e) motor con arranque (E) y caja secuencial (Shift/Ctrl) (D-019). (d) y (e) verificados
-   por script, pendientes de probar en el editor. (f) Sonido de motor sintetizado y cambios
-   sin tirón (D-020), pendientes de probar.
+   (d) ✅ suspensión neumática del chasis (D-019); (e) ✅ motor con arranque (E) y caja
+   secuencial (Shift/Ctrl) (D-019); (f) ✅ sonido de motor sintetizado (provisorio, a
+   reemplazar por grabaciones) y cambios sin tirón (D-020). Validados en editor (2026-10-14).
+   Las etapas 3 (tren motriz), 4 (motor) y 5 (caja) quedan cubiertas en lo esencial con
+   Chaos + caja secuencial; el embrague se pospone hasta adaptar volantes/joysticks.
 3. **Prueba del tren motriz.** Decidir con números si alcanza la transmisión de Chaos o se
    escribe un modelo propio de motor/embrague/caja que entregue par a las ruedas.
 4. **Motor.** Arranque y apagado, ralentí, RPM, curva de par en `Curve_`.

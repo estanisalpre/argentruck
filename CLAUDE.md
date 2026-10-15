@@ -192,7 +192,7 @@ interacción y entrada/salida de un camión provisional (cámaras y teclas en D-
 `IA_Jump`) y el chequeo final de criterios de la fase antes de pasar a `main`.
 Fase 2 en la rama `fase-2/vehiculo`: 2.1 (mula) y 2.2 (Chaos, `DA_Truck_Mule`, volante
 simulado, ruedas/cabina/volante animados; D-015 a D-018) validadas en el editor. En curso:
-motor con arranque (E), caja secuencial (Shift/Ctrl), `BP_TruckBase` y suspensión neumática
-(D-019), sonido de motor sintetizado y cambios sin tirón (D-020); verificados por script,
-pendientes de probar.
+motor con arranque (E), caja secuencial (Shift/Ctrl), `BP_TruckBase`, suspensión neumática
+(D-019), sonido de motor sintetizado (provisorio) y cambios sin tirón (D-020): validados.
+Falta para cerrar la Fase 2: tablero en cabina y freno de estacionamiento real (etapa 6).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.
