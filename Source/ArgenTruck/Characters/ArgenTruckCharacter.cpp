@@ -11,6 +11,7 @@
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 #include "Interaction/InteractionComponent.h"
+#include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "ArgenTruck.h"
 
 AArgenTruckCharacter::AArgenTruckCharacter()
@@ -44,6 +45,9 @@ AArgenTruckCharacter::AArgenTruckCharacter()
 
 	// Detector de objetos usables (rayo desde los ojos; alcance ajustable en el BP).
 	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
+
+	// Necesidades del chofer (cansancio, hambre, sed). Los números van en DA_DriverNeeds.
+	Needs = CreateDefaultSubobject<UDriverNeedsComponent>(TEXT("Needs"));
 
 	// Nota: la malla y el Animation Blueprint se asignan en BP_DriverCharacter
 	// para no escribir rutas de contenido en C++.

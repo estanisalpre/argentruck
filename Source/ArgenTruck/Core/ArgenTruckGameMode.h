@@ -26,8 +26,14 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
-	/** Carga la partida (un cuadro después de empezar: ya existen el jugador y los semis). */
+	/**
+	 * Carga la partida cuando el jugador ya tiene su personaje (se reintenta cada 0,1 s). Sin
+	 * jugador ("Simulate in Editor"), después de 5 s se deja de intentar.
+	 */
 	void LoadSavedGame();
+
+	FTimerHandle LoadTimer;
+	float LoadWaited = 0.f;
 
 	/** Autoguardado. */
 	void Autosave();

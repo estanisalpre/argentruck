@@ -22,6 +22,7 @@
 #include "Vehicles/TruckEngineSoundComponent.h"
 #include "Vehicles/TrailerVehicle.h"
 #include "EngineUtils.h"
+#include "Curves/CurveFloat.h"
 #include "Engine/GameInstance.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
@@ -107,6 +108,12 @@ ATruckVehicle::ATruckVehicle(const FObjectInitializer& ObjectInitializer)
 void ATruckVehicle::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Tanque de una partida nueva (si se carga una partida guardada, después se pisa).
+	if (FuelLiters < 0.f)
+	{
+		FuelLiters = Spec ? FMath::Min(Spec->Fuel.StartingLiters, Spec->Fuel.TankLiters) : 0.f;
+	}
 
 	// Arranca estacionado y con el motor apagado: sin esto, un camión en pendiente se iría solo.
 	ApplyParkedState();
@@ -332,6 +339,11 @@ void ATruckVehicle::ToggleEngine()
 
 void ATruckVehicle::StartEngine()
 {
+	if (EngineState == ETruckEngineState::Off && FuelLiters <= 0.f)
+	{
+		ShowDriverMessage(NSLOCTEXT("TruckVehicle", "NoFuelStart", "Sin gasoil: el motor no arranca"));
+		return;
+	}
 	if (EngineState == ETruckEngineState::Off)
 	{
 		EngineState = ETruckEngineState::Starting;
@@ -387,6 +399,12 @@ void ATruckVehicle::UpdateEngine(float DeltaSeconds)
 		Movement->SetThrottleInput(bRunning ? ThrottleInput : 0.f);
 	}
 
+	UpdateFuel(DeltaSeconds);
+	if (EngineState != ETruckEngineState::Running && bRunning)
+	{
+		return;  // se quedó sin gasoil en este cuadro
+	}
+
 	// Par progresivo después de cada cambio (sin tirón al entrar la marcha).
 	if (bRunning)
 	{
@@ -431,6 +449,59 @@ void ATruckVehicle::UpdateEngine(float DeltaSeconds)
 		CabinCamera->ClearAdditiveOffset();
 		ApplyEngineTorque();
 	}
+}
+
+void ATruckVehicle::UpdateFuel(float DeltaSeconds)
+{
+	FuelFlowLitersPerHour = 0.f;
+	if (EngineState != ETruckEngineState::Running || !Spec)
+	{
+		return;
+	}
+	const FTruckFuelSpec& Fuel = Spec->Fuel;
+	UChaosWheeledVehicleMovementComponent* Movement = GetWheeledMovement();
+	if (!Movement)
+	{
+		return;
+	}
+
+	// Potencia = par x velocidad angular. Par = acelerador x par máximo x curva(rpm).
+	// Ejemplo: 1500 rpm, medio acelerador, curva 1 -> 0,5 x 2300 Nm x 157 rad/s = ~180 kW.
+	const float Rpm = Movement->GetEngineRotationSpeed();
+	const float CurveFactor = Spec->TorqueCurve ? Spec->TorqueCurve->GetFloatValue(Rpm) : 1.f;
+	const float TorqueNm = Movement->GetThrottleInput() * Spec->MaxTorque * CurveFactor * FMath::Max(AppliedTorqueFactor, 0.15f);
+	const float PowerKW = FMath::Max(TorqueNm * Rpm * 2.f * PI / 60.f / 1000.f, 0.f);
+	FuelFlowLitersPerHour = (Fuel.IdleLitersPerHour + PowerKW * Fuel.LitersPerKWh) * Fuel.ConsumptionScale;
+
+	FuelLiters = FMath::Max(FuelLiters - FuelFlowLitersPerHour * DeltaSeconds / 3600.f, 0.f);
+	if (FuelLiters <= 0.f)
+	{
+		UE_LOG(LogArgenTruck, Log, TEXT("%s se quedó sin gasoil"), *GetName());
+		StopEngine();
+		ShowDriverMessage(NSLOCTEXT("TruckVehicle", "OutOfFuel", "¡Te quedaste sin gasoil! El motor se apagó"));
+	}
+}
+
+float ATruckVehicle::GetFuelCapacity() const
+{
+	return Spec ? Spec->Fuel.TankLiters : 0.f;
+}
+
+bool ATruckVehicle::IsFuelInReserve() const
+{
+	return Spec && FuelLiters < Spec->Fuel.TankLiters * Spec->Fuel.ReserveFraction;
+}
+
+float ATruckVehicle::AddFuel(float Liters)
+{
+	const float Before = FMath::Max(FuelLiters, 0.f);
+	FuelLiters = FMath::Clamp(Before + FMath::Max(Liters, 0.f), 0.f, GetFuelCapacity());
+	return FuelLiters - Before;
+}
+
+void ATruckVehicle::SetFuelLiters(float Liters)
+{
+	FuelLiters = FMath::Clamp(Liters, 0.f, GetFuelCapacity());
 }
 
 float ATruckVehicle::UpdateShiftTorqueRamp(float DeltaSeconds)

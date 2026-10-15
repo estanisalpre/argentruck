@@ -169,11 +169,17 @@ Fuera de esta fase: documentación legal real (regla 7), combustible/peajes, gua
 Orden acordado con el usuario (2026-10-15): primero que la plata ganada se conserve y tenga
 en qué gastarse.
 
-0. **Guardado de partida** (hecho, verificado por script, pendiente de probar): plata, camión,
-   jugador y trabajo en curso; autoguardado cada 60 s, al cobrar y al salir (D-027).
-1. **Combustible y estación de servicio**: consumo según carga y régimen, medidor en el HUD,
-   motor que se apaga sin gasoil, carga pagando (cierra los "gastos" de la Fase 4).
-2. **Necesidades**: cansancio, hambre y sed en el HUD.
-3. **Mate y comida**.
-4. **Descanso** (dormir en cabina o parador) y reloj del día.
+0. ✅ **Guardado de partida** (validado en editor, 2026-10-15; la posición del jugador se
+   corrigió después y falta re-probarla): plata, camión, jugador y trabajo en curso;
+   autoguardado cada 60 s, al cobrar, al cargar gasoil y al salir (D-027).
+1. ✅ **Combustible y estación de servicio** (validado en editor, 2026-10-15):
+   consumo según la potencia del motor, medidor en el HUD, motor que se apaga sin gasoil,
+   estación a 1,5 km con playero que carga y cobra (D-028).
+2. ✅ **Necesidades** (validado en editor, 2026-10-15): cansancio, hambre y sed con barras en
+   el HUD, parpadeos y microsueños, minimercado en la estación (D-029).
+   2b. **Dormir** (hecho, verificado por script, pendiente de probar): cucheta con H (-50
+       puntos) u hotel pago (todo a 0), desde 80 % de cansancio; 3 cafés por descanso; las 8 h
+       corren para el plazo (D-030).
+3. **Mate** (la comida ya está en el minimercado, 5.2).
+4. **Reloj del día** (día y noche; reemplaza la escala provisoria de las necesidades).
 

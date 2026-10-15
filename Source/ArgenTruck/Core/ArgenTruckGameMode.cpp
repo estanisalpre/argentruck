@@ -16,12 +16,22 @@ AArgenTruckGameMode::AArgenTruckGameMode()
 void AArgenTruckGameMode::BeginPlay()
 {
 	Super::BeginPlay();
-	// Al cuadro siguiente: para entonces ya aparecieron el jugador y los semis del tablero.
-	GetWorldTimerManager().SetTimerForNextTick(this, &AArgenTruckGameMode::LoadSavedGame);
+	// Un poco después: tienen que existir el personaje del jugador y los semis del tablero.
+	GetWorldTimerManager().SetTimer(LoadTimer, this, &AArgenTruckGameMode::LoadSavedGame, 0.1f, true);
 }
 
 void AArgenTruckGameMode::LoadSavedGame()
 {
+	LoadWaited += 0.1f;
+	if (!USaveGameSubsystem::IsPlayerReady(GetWorld()))
+	{
+		if (LoadWaited >= 5.f)
+		{
+			GetWorldTimerManager().ClearTimer(LoadTimer);  // sin jugador: no se carga ni se guarda
+		}
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(LoadTimer);
 	if (USaveGameSubsystem* Saves = GetGameInstance()->GetSubsystem<USaveGameSubsystem>())
 	{
 		Saves->LoadGame(GetWorld());

@@ -100,6 +100,12 @@ public:
 	void RestoreJob(FName ContractId, const FCargoContract& Contract, ATrailerVehicle* Trailer, EJobStage Stage,
 		double SecondsLeft, ADeliveryBay* Bay, double NowSeconds);
 
+	/**
+	 * Pasa tiempo de golpe (p. ej. al dormir): el plazo del trabajo se consume. Un trabajo ya
+	 * entregado no cambia (su plazo quedó congelado). Ejemplo: dormir 8 h = 2880 s reales.
+	 */
+	void AdvanceTime(double RealSeconds);
+
 	/** Seguridad asigna la dársena donde descargar. Ejemplo: AssignBay(PuertaA5). */
 	void AssignBay(ADeliveryBay* Bay);
 

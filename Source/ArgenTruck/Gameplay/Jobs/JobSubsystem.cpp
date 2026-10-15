@@ -154,3 +154,11 @@ UJobSubsystem* UJobSubsystem::Get(const UObject* WorldContextObject)
 	return GI ? GI->GetSubsystem<UJobSubsystem>() : nullptr;
 }
 
+void UJobSubsystem::AdvanceTime(double RealSeconds)
+{
+	if (ActiveJob.Stage == EJobStage::PickUp || ActiveJob.Stage == EJobStage::InTransit)
+	{
+		ActiveJob.AcceptedTimeSeconds -= RealSeconds;  // como si se hubiera aceptado antes
+	}
+}
+

@@ -62,7 +62,9 @@ Tools/Scripts/rebuild_truck_mule.sh        # Regenera la mula del camión en Unr
 Tools/Scripts/rebuild_trailer_mule.sh      # Ídem para la mula del semirremolque
 Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimporta DT_Contracts.csv, lugares de los semis y tablero
-Tools/Scripts/test_save.sh                 # Prueba del guardado con Play real (respalda y restaura Partida.sav)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
+Tools/Scripts/test_save.sh [prueba.py] [patrón]   # Prueba con Play real (guardado por defecto; respalda y restaura Partida.sav)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_needs.py --gui   # DA_DriverNeeds en el personaje + reimporta DT_ShopItems.csv
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui   # Rehace el Acopio del Sur (ruta extendida, garita, dársenas, caja)
 Tools/Scripts/blender.sh Tools/Blender/make_truck_mule.py --renders <carpeta>   # Regenera la mula + renders
 ```
@@ -118,7 +120,10 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             AJobBoard (tablero F + un semi cargado por oferta en la playa),
                             AGateGuard (garita: asigna dársena), ADeliveryBay (dársena de descarga),
                             APayDesk (caja: cobra y cierra el trabajo)
-  Gameplay/Economy/         UWalletSubsystem (plata del jugador)
+  Gameplay/Economy/         UWalletSubsystem (plata del jugador), AFuelPump (surtidor con playero),
+                            AShopCounter + FShopItem (minimercado, DT_ShopItems)
+  Gameplay/Needs/           UDriverNeedsComponent (en el personaje) + UDriverNeedsSpec (DA_DriverNeeds),
+                            AHotelDesk (hotel); dormir en la cucheta (H) lo maneja el PlayerController
   UI/                       AArgenTruckHUD (HUD provisional en Canvas)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input)
@@ -128,7 +133,7 @@ Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (ter
 Tools/Scripts/              build.sh, editor_python.sh, blender.sh, gen_intellisense.sh, env.sh
 Tools/Blender/              Scripts de Blender (mule_common + make_truck_mule / make_trailer_mule)
 SourceArt/                  Archivos fuente de arte (FBX), fuera de Content/; Git LFS
-Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, setup_vehicle_input,
+Tools/EditorPython/         Scripts de editor (blockout_tools = funciones comunes de armado de lugares, verify_project, create_prototype_map, setup_vehicle_input,
                             import_truck_mule, check_truck_mule, setup_truck_mule,
                             check_truck_mule_physics, migraciones)
 docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTIONS
@@ -180,7 +185,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   10 cm/s). En semis está en 0 (si no, cargado no se puede arrastrar; D-024).
 - **Guardado (D-027)**: no se guarda sin jugador ni antes de cargar; el guardado al salir
   va en `AArgenTruckPlayerController::EndPlay` (en el `EndPlay` del GameMode el mundo ya no
-  tiene al controlador). Para empezar de cero: borrar `Saved/SaveGames/Partida.sav`.
+  tiene al controlador), y en ese momento el personaje ya está desarmado (posición 0,0,0): la
+  posición del jugador se anota en cada cuadro (`RememberPlayer`). La carga espera al personaje. Para empezar de cero: borrar `Saved/SaveGames/Partida.sav`.
 - **Python no ve `SubsystemBlueprintLibrary`**: para llegar a un subsistema desde Python,
   darle un `static Get(WorldContext)` BlueprintPure (como `UWalletSubsystem::Get`).
 - **Aparición diferida no evita la física**: los componentes (y Chaos) se crean antes de
@@ -197,7 +203,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   (acelera, frena y dobla solo; mide velocidad, cabina y animación de ruedas) y
   `simulate_coupling.py --gui-tick` (engancha, maneja, desengancha; mide el conjunto) y
   `simulate_jackknife.py --gui-tick` (retrocede doblado hasta la tijera) y
-  `simulate_delivery.py --gui-tick` (pone un semi en la Puerta A5 bien y mal estacionado).
+  `simulate_delivery.py --gui-tick` (pone un semi en la Puerta A5 bien y mal estacionado) y
+  `simulate_fuel.py --gui-tick` (consumo, quedarse sin gasoil y carga en el surtidor).
 - **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
@@ -232,6 +239,10 @@ puerta, dársenas sin marcas, brillo verde + J = entregado; D-025) validado. 4.4
 pago, descuento por demora, billetera en el HUD; D-026) validado: **Fase 4 validada
 (2026-10-15)** y mergeada a `main`. Pendientes de la fase según VISION: documentación (carta
 de porte, solo con fuentes argentinas verificadas) y gastos.
-Fase 5 (inmersión) en curso en `fase-5/inmersion`: 5.0 guardado de partida (D-027) hecho y
-verificado por script, pendiente de probar. Siguiente: 5.1 combustible y estación de servicio.
+Fase 5 (inmersión) en curso en `fase-5/inmersion`: 5.0 guardado de partida (D-027) y 5.1
+gasoil y estación de servicio con playero (D-028) validados; la posición del jugador al cargar
+se corrigió después (falta re-probarla). 5.2 necesidades (cansancio, hambre, sed, parpadeos y
+microsueños, minimercado; D-029) validado. 5.2b dormir (cucheta H / hotel, 3 cafés por
+descanso; D-030) hecho y verificado por script, pendiente de probar. Siguiente: 5.3 mate /
+5.4 reloj del día.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

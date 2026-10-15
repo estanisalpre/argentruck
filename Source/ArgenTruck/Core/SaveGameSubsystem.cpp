@@ -12,6 +12,7 @@
 #include "EngineUtils.h"
 #include "Gameplay/Economy/WalletSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
+#include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "Gameplay/Jobs/JobBoard.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
 #include "Kismet/GameplayStatics.h"
@@ -73,13 +74,28 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		Save->bHasTruck = true;
 		Save->TruckName = Truck->GetFName();
 		Save->TruckTransform = Truck->GetActorTransform();
+		Save->TruckFuelLiters = Truck->GetFuelLiters();
 	}
 
-	Save->bPlayerInTruck = PC->GetCurrentVehicle() != nullptr;
-	if (const APawn* Pawn = PC->GetPawn(); Pawn && !Save->bPlayerInTruck)
+	// Necesidades del chofer.
+	if (const UDriverNeedsComponent* Needs = PC->GetDriver() ? PC->GetDriver()->GetNeeds() : nullptr)
 	{
-		Save->PlayerTransform = Pawn->GetActorTransform();
-		Save->PlayerControlRotation = PC->GetControlRotation();
+		Save->DriverFatigue = Needs->GetFatigue();
+		Save->DriverHunger = Needs->GetHunger();
+		Save->DriverThirst = Needs->GetThirst();
+		Save->ConsumedSinceRest = Needs->GetConsumedSinceRestMap();
+	}
+
+	// Jugador: el último lugar anotado por RememberPlayer (al volante, o a pie donde estaba).
+	if (bHasLastPlayerState)
+	{
+		Save->bPlayerInTruck = bLastPlayerInTruck;
+		Save->PlayerTransform = LastPlayerTransform;
+		Save->PlayerControlRotation = LastPlayerControlRotation;
+	}
+	else
+	{
+		UE_LOG(LogArgenTruck, Warning, TEXT("Guardado sin posición del jugador (no hay personaje)"));
 	}
 
 	const UJobSubsystem* Jobs = GI->GetSubsystem<UJobSubsystem>();
@@ -107,8 +123,8 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		return false;
 	}
 	LastSaveTime = World->GetTimeSeconds();
-	UE_LOG(LogArgenTruck, Log, TEXT("Partida guardada: $%lld, trabajo %s, al volante %d"), Save->Money,
-		*Save->JobContractId.ToString(), Save->bPlayerInTruck ? 1 : 0);
+	UE_LOG(LogArgenTruck, Log, TEXT("Partida guardada: $%lld, trabajo %s, al volante %d, jugador en %s"), Save->Money,
+		*Save->JobContractId.ToString(), Save->bPlayerInTruck ? 1 : 0, *Save->PlayerTransform.GetLocation().ToCompactString());
 	return true;
 }
 
@@ -144,6 +160,10 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	if (Truck && Save->bHasTruck)
 	{
 		Truck->SetActorTransform(Save->TruckTransform, false, nullptr, ETeleportType::TeleportPhysics);
+		if (Save->TruckFuelLiters >= 0.f)
+		{
+			Truck->SetFuelLiters(Save->TruckFuelLiters);
+		}
 	}
 
 	// 3. Trabajo: el semi es el que el tablero estacionó para ese contrato; se lo lleva a donde
@@ -187,18 +207,65 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 		}
 	}
 
-	// 4. Jugador: al volante, o a pie donde estaba.
-	if (Save->bPlayerInTruck && Truck)
+	// 4. Necesidades del chofer.
+	if (UDriverNeedsComponent* Needs = PC->GetDriver() ? PC->GetDriver()->GetNeeds() : nullptr; Needs && Save->DriverFatigue >= 0.f)
 	{
-		PC->EnterVehicle(Truck);
-	}
-	else if (APawn* Pawn = PC->GetPawn())
-	{
-		Pawn->SetActorTransform(Save->PlayerTransform, false, nullptr, ETeleportType::TeleportPhysics);
-		PC->SetControlRotation(Save->PlayerControlRotation);
+		Needs->SetNeeds(Save->DriverFatigue, Save->DriverHunger, Save->DriverThirst);
+		Needs->SetConsumedSinceRest(Save->ConsumedSinceRest);
 	}
 
-	UE_LOG(LogArgenTruck, Log, TEXT("Partida cargada (v%d): $%lld, trabajo %s, al volante %d"), Save->Version, Save->Money,
-		*Save->JobContractId.ToString(), Save->bPlayerInTruck ? 1 : 0);
+	// 5. Jugador: al volante, o a pie donde estaba. (La carga espera a que exista el personaje:
+	//    ver IsPlayerReady.)
+	bool bPlayerPlaced = false;
+	if (Save->bPlayerInTruck && Truck)
+	{
+		bPlayerPlaced = PC->EnterVehicle(Truck);
+	}
+	else if (APawn* Pawn = PC->GetPawn(); Pawn && !Save->PlayerTransform.Equals(FTransform::Identity))
+	{
+		bPlayerPlaced = Pawn->TeleportTo(Save->PlayerTransform.GetLocation(), Save->PlayerTransform.Rotator(), false, true);
+		PC->SetControlRotation(Save->PlayerControlRotation);
+	}
+	if (!bPlayerPlaced && Truck)
+	{
+		// Sin un lugar válido guardado (p. ej. partidas viejas): aparece bajando del camión, al
+		// lado de la puerta. Si no hay lugar para bajar, queda al volante.
+		bPlayerPlaced = PC->EnterVehicle(Truck);
+		if (bPlayerPlaced)
+		{
+			PC->ExitVehicle();
+		}
+		UE_LOG(LogArgenTruck, Log, TEXT("Sin lugar guardado del jugador: aparece junto al camión"));
+	}
+	bHasLastPlayerState = bPlayerPlaced;
+	bLastPlayerInTruck = Save->bPlayerInTruck;
+	LastPlayerTransform = Save->PlayerTransform;
+	LastPlayerControlRotation = Save->PlayerControlRotation;
+
+	UE_LOG(LogArgenTruck, Log, TEXT("Partida cargada (v%d): $%lld, trabajo %s, al volante %d, jugador en %s"), Save->Version, Save->Money,
+		*Save->JobContractId.ToString(), Save->bPlayerInTruck ? 1 : 0, *Save->PlayerTransform.GetLocation().ToCompactString());
 	return true;
 }
+
+void USaveGameSubsystem::RememberPlayer(const AArgenTruckPlayerController* PC)
+{
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn || Pawn->IsActorBeingDestroyed() || !bLoadAttempted)
+	{
+		return;  // antes de cargar no: se pisaría el lugar guardado con el del inicio
+	}
+	bHasLastPlayerState = true;
+	bLastPlayerInTruck = PC->GetCurrentVehicle() != nullptr;
+	if (!bLastPlayerInTruck)
+	{
+		LastPlayerTransform = Pawn->GetActorTransform();
+		LastPlayerControlRotation = PC->GetControlRotation();
+	}
+}
+
+bool USaveGameSubsystem::IsPlayerReady(UWorld* World)
+{
+	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	return PC && PC->GetPawn();
+}
+

@@ -1,6 +1,6 @@
 // ArgenTruckSaveGame.h
 // Lo que se guarda de una partida (archivo Saved/SaveGames/Partida.sav): la plata, dónde quedó
-// el camión, dónde estaba el jugador (a pie o al volante) y el trabajo en curso.
+// el camión y su gasoil, dónde estaba el jugador (a pie o al volante) y el trabajo en curso.
 // Ejemplo: se cierra el juego con $1.050.000, el semi de cemento enganchado a mitad de camino
 // y 12 minutos de plazo -> al volver, todo aparece igual.
 // Si se agregan campos, subir Version (para saber de qué versión es un archivo viejo).
@@ -18,9 +18,10 @@ class UArgenTruckSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	/** Versión del formato. 1 = plata, camión, jugador y trabajo (Fase 5.0). */
+	/** Versión del formato. 1 = plata, camión, jugador y trabajo (5.0); 2 = + gasoil (5.1);
+	 *  3 = + necesidades del chofer (5.2); 4 = + consumos con límite desde el último descanso. */
 	UPROPERTY()
-	int32 Version = 1;
+	int32 Version = 4;
 
 	// --- Plata ---
 	UPROPERTY()
@@ -37,6 +38,10 @@ public:
 	UPROPERTY()
 	FTransform TruckTransform;
 
+	/** Gasoil en el tanque, litros (-1 = archivo viejo, sin el dato: queda el de partida nueva). */
+	UPROPERTY()
+	float TruckFuelLiters = -1.f;
+
 	// --- Jugador ---
 	/** true = estaba al volante; false = a pie en PlayerTransform. */
 	UPROPERTY()
@@ -47,6 +52,20 @@ public:
 
 	UPROPERTY()
 	FRotator PlayerControlRotation = FRotator::ZeroRotator;
+
+	/** Cansancio, hambre y sed del chofer, % (-1 = archivo viejo: quedan los de partida nueva). */
+	UPROPERTY()
+	float DriverFatigue = -1.f;
+
+	UPROPERTY()
+	float DriverHunger = -1.f;
+
+	UPROPERTY()
+	float DriverThirst = -1.f;
+
+	/** Productos con límite consumidos desde el último descanso. Ejemplo: {"Cafe": 2}. */
+	UPROPERTY()
+	TMap<FName, int32> ConsumedSinceRest;
 
 	// --- Trabajo en curso ---
 	UPROPERTY()

@@ -29,6 +29,18 @@ private:
 	 */
 	void DrawTargetArrow(const FVector& Target, const FText& Label, float X, float Y);
 
+	/** Cansancio, hambre y sed: tres barras abajo a la izquierda. */
+	void DrawNeeds();
+
+	/** Pantalla oscura cuando los ojos se cierran (parpadeos, microsueños). */
+	void DrawEyesClosed();
+
+	/** Menú del minimercado, al centro. */
+	void DrawShopMenu();
+
+	/** Necesidades del chofer (a pie o al volante), o nullptr. */
+	const class UDriverNeedsComponent* GetDriverNeeds() const;
+
 	/** El subsistema de trabajos (o nullptr). */
 	const class UJobSubsystem* Jobs() const;
 

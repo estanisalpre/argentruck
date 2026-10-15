@@ -4,8 +4,11 @@ porque sin jugador no se guarda).
   Partida 1: espera a que cargue, se suma $12.345 a la billetera, toma el contrato "Cemento",
              lleva el camión hasta su semi y lo engancha; para el Play -> debe guardarse al
              salir ("Partida guardada" en el log).
+             Además mueve al jugador (a pie) 8 m.
   Partida 2: al empezar debe cargar: la misma plata, el camión donde quedó, el trabajo en
-             viaje (InTransit) con el semi enganchado y el plazo casi igual.
+             viaje (InTransit) con el semi enganchado, el plazo casi igual y el jugador donde
+             quedó a pie. Después lo sube al camión y para el Play.
+  Partida 3: el jugador tiene que aparecer al volante.
 Salida: SAVETEST ... y SAVETEST_RESULT OK / FALLA.
 
 OJO: usa el archivo real Saved/SaveGames/Partida.sav. El script de shell que lo llama lo
@@ -71,12 +74,15 @@ def step(delta):
         kingpin = trailer.get_editor_property("kingpin_point").get_world_location()
         tr.set_actor_location(tr.get_actor_location() + unreal.Vector(kingpin.x - fifth.x + 10.0, kingpin.y - fifth.y, 0.0), False, True)
         st["coupled1"] = tr.couple_trailer(trailer)
+        pawn = unreal.GameplayStatics.get_player_controller(w, 0).get_controlled_pawn()
+        pawn.set_actor_location(pawn.get_actor_location() + unreal.Vector(800.0, 0.0, 0.0), False, True)
         st["money1"] = wallet.get_money()
         unreal.log(f"SAVETEST partida 1: plata {st['money1']}, enganchó {st['coupled1']}, etapa {unreal.JobSubsystem.get(w).get_stage()}")
         st["phase"], st["t"] = "settle1", 0.0
     elif p == "settle1" and st["t"] > 2.0:
         st["truck1"] = truck(w).get_actor_location()   # donde quedó al asentarse
         st["left1"] = unreal.JobSubsystem.get(w).get_seconds_left(unreal.GameplayStatics.get_time_seconds(w))
+        st["player1"] = unreal.GameplayStatics.get_player_controller(w, 0).get_controlled_pawn().get_actor_location()
         level_editor.editor_request_end_play()
         st["phase"], st["t"] = "start2", 0.0
     elif p == "start2" and w is None and st["t"] > 2.0:
@@ -91,12 +97,30 @@ def step(delta):
         stage = jobs.get_stage()
         coupled = tr.get_coupled_trailer() is not None
         left2 = jobs.get_seconds_left(unreal.GameplayStatics.get_time_seconds(w))
+        pc = unreal.GameplayStatics.get_player_controller(w, 0)
+        p2 = pc.get_controlled_pawn().get_actor_location()
+        player_dist = ((p2.x - st["player1"].x) ** 2 + (p2.y - st["player1"].y) ** 2) ** 0.5
         # El plazo sigue desde lo guardado: en la partida 2 pasaron ~3 s más.
-        ok = (money2 == st["money1"] and dist < 100.0 and stage == unreal.JobStage.IN_TRANSIT and coupled
-              and 0.0 <= st["left1"] - left2 <= 10.0)
-        st["result"] = (f"SAVETEST_RESULT plata {st['money1']} -> {money2}, camión a {dist:.0f} cm de donde quedó, "
-                        f"etapa {stage}, semi enganchado {coupled}, plazo {st['left1']:.0f} -> {left2:.0f} s "
-                        f"-> {'OK' if ok else 'FALLA'}")
+        st["ok2"] = (money2 == st["money1"] and dist < 100.0 and stage == unreal.JobStage.IN_TRANSIT and coupled
+                     and 0.0 <= st["left1"] - left2 <= 10.0 and player_dist < 100.0)
+        st["result"] = (f"plata {st['money1']} -> {money2}, camión a {dist:.0f} cm de donde quedó, "
+                        f"etapa {stage}, semi enganchado {coupled}, plazo {st['left1']:.0f} -> {left2:.0f} s, "
+                        f"jugador a pie a {player_dist:.0f} cm de donde quedó")
+        unreal.log("SAVETEST partida 2: " + st["result"])
+        st["entered"] = pc.enter_vehicle(tr)
+        st["phase"], st["t"] = "settle2", 0.0
+    elif p == "settle2" and st["t"] > 1.0:
+        level_editor.editor_request_end_play()
+        st["phase"], st["t"] = "start3", 0.0
+    elif p == "start3" and w is None and st["t"] > 2.0:
+        level_editor.editor_request_begin_play()
+        st["phase"], st["t"] = "play3", 0.0
+    elif p == "play3" and w is not None and st["t"] > 3.0:
+        pawn = unreal.GameplayStatics.get_player_controller(w, 0).get_controlled_pawn()
+        in_truck = pawn is not None and pawn.get_class().get_name() == "BP_TruckMule_C"
+        unreal.log(f"SAVETEST partida 3: subió en la partida 2 {st['entered']}, aparece al volante {in_truck}")
+        ok = st["ok2"] and st["entered"] and in_truck
+        st["result"] = f"SAVETEST_RESULT {st['result']}, aparece al volante {in_truck} -> {'OK' if ok else 'FALLA'}"
         level_editor.editor_request_end_play()
         st["phase"], st["t"] = "end", 0.0
     elif p == "end" and st["t"] > 2.0:

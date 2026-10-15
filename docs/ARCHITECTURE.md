@@ -57,6 +57,10 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `UVehicleSpec` / `UTrailerSpec` (`Vehicles/`) | Base común de especificaciones y la del semi (D-021) | — |
 | `AGateGuard` / `ADeliveryBay` / `APayDesk` (`Gameplay/Jobs/`) | Garita que asigna dársena, dársena que comprueba el semi bien estacionado y caja donde se cobra (D-025, D-026) | — |
 | `UWalletSubsystem` (`Gameplay/Economy/`) | Plata del jugador (pesos) y formato "$1.150.000" (D-026) | — |
+| `AFuelPump` (`Gameplay/Economy/`) | Surtidor con playero: carga el tanque del camión y cobra (D-028) | — |
+| `AShopCounter` / `FShopItem` (`Gameplay/Economy/`) | Minimercado: productos de DT_ShopItems que calman necesidades (D-029) | — |
+| `UDriverNeedsComponent` / `UDriverNeedsSpec` (`Gameplay/Needs/`) | Cansancio, hambre y sed del chofer, parpadeos, microsueños y efecto de dormir (D-029, D-030) | 5.4: el reloj del día reemplaza la escala provisoria. |
+| `AHotelDesk` (`Gameplay/Needs/`) | Recepción del hotel: cobra y hace dormir (D-030); la cucheta (H) la maneja el PlayerController | — |
 | `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida: plata, camión, jugador y trabajo (D-027) | Más datos (combustible, necesidades) en próximas versiones. |
 | `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024) | — |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |

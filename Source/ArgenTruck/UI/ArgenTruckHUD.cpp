@@ -19,6 +19,9 @@
 #include "Gameplay/Jobs/GateGuard.h"
 #include "Gameplay/Jobs/PayDesk.h"
 #include "Gameplay/Economy/WalletSubsystem.h"
+#include "Gameplay/Economy/FuelPump.h"
+#include "Gameplay/Economy/ShopCounter.h"
+#include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Camera/PlayerCameraManager.h"
@@ -34,6 +37,22 @@ void AArgenTruckHUD::DrawHUD()
 	const float CenterX = Canvas->ClipX * 0.5f;
 	const float CenterY = Canvas->ClipY * 0.5f;
 	APawn* Pawn = GetOwningPawn();
+
+	// Ojos que se cierran por cansancio: primero, así el resto del HUD queda encima.
+	DrawEyesClosed();
+
+	// Durmiendo: pantalla negra con el avance de la noche, y nada más.
+	// Ejemplo: "Durmiendo en la cucheta...  5 h".
+	if (const AArgenTruckPlayerController* SleepPC = Cast<AArgenTruckPlayerController>(PlayerOwner); SleepPC && SleepPC->IsSleeping())
+	{
+		DrawRect(FLinearColor::Black, 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+		const UDriverNeedsComponent* Needs = GetDriverNeeds();
+		const float Hours = (Needs ? Needs->GetSleepHours() : 8.f) * SleepPC->GetSleepProgress();
+		DrawCenteredText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "Sleeping", "Durmiendo {0}...   {1} h"),
+			SleepPC->IsSleepingAtHotel() ? NSLOCTEXT("ArgenTruckHUD", "SleepHotel", "en el hotel") : NSLOCTEXT("ArgenTruckHUD", "SleepBunk", "en la cucheta"),
+			FText::AsNumber(FMath::FloorToInt(Hours))), CenterY, FLinearColor(1.f, 1.f, 1.f, 0.8f));
+		return;
+	}
 
 	// A pie: punto de mira (para apuntar a la puerta) y, si hay algo usable, "[F] ...".
 	if (const AArgenTruckCharacter* Character = Cast<AArgenTruckCharacter>(Pawn))
@@ -65,6 +84,14 @@ void AArgenTruckHUD::DrawHUD()
 				FText::AsNumber(FMath::RoundToInt(Truck->GetSteeringWheelAngle())));
 			DrawCenteredText(Telemetry, Canvas->ClipY - 100.f, FLinearColor::White);
 
+			// Gasoil. Ejemplo: "Gasoil 152 / 400 L   (46 L/h)"; en reserva, naranja y "RESERVA".
+			const bool bReserve = Truck->IsFuelInReserve();
+			const FText Fuel = FText::Format(NSLOCTEXT("ArgenTruckHUD", "Fuel", "Gasoil {0} / {1} L   ({2} L/h){3}"),
+				FText::AsNumber(FMath::RoundToInt(Truck->GetFuelLiters())), FText::AsNumber(FMath::RoundToInt(Truck->GetFuelCapacity())),
+				FText::AsNumber(FMath::RoundToInt(Truck->GetFuelFlowLitersPerHour())),
+				bReserve ? NSLOCTEXT("ArgenTruckHUD", "FuelReserve", "   RESERVA") : FText::GetEmpty());
+			DrawCenteredText(Fuel, Canvas->ClipY - 80.f, bReserve ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(1.f, 1.f, 1.f, 0.8f));
+
 			// Estado del motor cuando no está en marcha. Ejemplo: "Motor apagado - [E] Arrancar".
 			if (Truck->GetEngineState() == ETruckEngineState::Off)
 			{
@@ -93,11 +120,27 @@ void AArgenTruckHUD::DrawHUD()
 				Canvas->ClipY - 180.f, FLinearColor(0.7f, 0.9f, 1.f, 0.8f));
 		}
 
-		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[E] Motor   [W/S] Acelerar / Frenar   [A/D] Doblar   [Shift/Ctrl] Marchas   [Espacio] Freno de mano   [J] Enganche   [F] Bajar   [C] Cámara"),
+		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[E] Motor   [W/S] Acelerar / Frenar   [A/D] Doblar   [Shift/Ctrl] Marchas   [Espacio] Freno de mano   [J] Enganche   [H] Dormir   [F] Bajar   [C] Cámara"),
 			Canvas->ClipY - 60.f, FLinearColor(1.f, 1.f, 1.f, 0.7f));
 	}
 
 	DrawJobInfo();
+	DrawNeeds();
+	DrawShopMenu();
+
+	// Carga de gasoil en curso (se ve a pie, al lado del surtidor).
+	// Ejemplo: "Cargando gasoil: 245 / 400 L   +125 L   $187.500".
+	for (TActorIterator<AFuelPump> It(GetWorld()); It; ++It)
+	{
+		const ATruckVehicle* Filling = It->GetFillingTruck();
+		if (It->IsFilling() && Filling)
+		{
+			DrawCenteredText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "Refueling", "Cargando gasoil: {0} / {1} L   +{2} L   {3}"),
+				FText::AsNumber(FMath::RoundToInt(Filling->GetFuelLiters())), FText::AsNumber(FMath::RoundToInt(Filling->GetFuelCapacity())),
+				FText::AsNumber(FMath::RoundToInt(It->GetFilledLiters())), UWalletSubsystem::FormatPesos(It->GetCharged())),
+				Canvas->ClipY - 120.f, FLinearColor(1.f, 0.85f, 0.2f));
+		}
+	}
 
 	// Avisos breves (p. ej. "No hay lugar para bajar"), en amarillo.
 	if (const AArgenTruckPlayerController* PC = Cast<AArgenTruckPlayerController>(PlayerOwner))
@@ -287,5 +330,90 @@ void AArgenTruckHUD::DrawJobInfo()
 		Y += LineHeight * 2.f;
 	}
 	DrawText(NSLOCTEXT("ArgenTruckHUD", "BoardHelp", "[1-3] Aceptar     [Retroceso] Cerrar").ToString(), FLinearColor(1.f, 1.f, 1.f, 0.6f), Left + 20.f, Y + 6.f, Font);
+}
+
+const UDriverNeedsComponent* AArgenTruckHUD::GetDriverNeeds() const
+{
+	const AArgenTruckPlayerController* PC = Cast<AArgenTruckPlayerController>(PlayerOwner);
+	const AArgenTruckCharacter* Driver = PC ? PC->GetDriver() : nullptr;
+	return Driver ? Driver->GetNeeds() : nullptr;
+}
+
+void AArgenTruckHUD::DrawEyesClosed()
+{
+	// Negro sobre toda la pantalla, tan opaco como cerrados estén los ojos.
+	// Ejemplo: parpadeo -> 0..0,85 en 0,6 s; microsueño -> negro total 1 a 2,5 s.
+	const UDriverNeedsComponent* Needs = GetDriverNeeds();
+	if (Needs && Needs->GetEyesClosed() > 0.f)
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, Needs->GetEyesClosed()), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	}
+}
+
+void AArgenTruckHUD::DrawNeeds()
+{
+	// Tres barras abajo a la izquierda: "Cansancio [####----] 45 %". Blanca, naranja desde el
+	// aviso (75 %), roja al límite (95 %).
+	const UDriverNeedsComponent* Needs = GetDriverNeeds();
+	if (!Needs)
+	{
+		return;
+	}
+	UFont* Font = GEngine->GetSmallFont();
+	const float Warning = Needs->GetWarningLevel();
+	const TPair<FText, float> Rows[] = {
+		{NSLOCTEXT("ArgenTruckHUD", "NeedFatigue", "Cansancio"), Needs->GetFatigue()},
+		{NSLOCTEXT("ArgenTruckHUD", "NeedHunger", "Hambre"), Needs->GetHunger()},
+		{NSLOCTEXT("ArgenTruckHUD", "NeedThirst", "Sed"), Needs->GetThirst()},
+	};
+	float Y = Canvas->ClipY - 150.f;
+	for (const TPair<FText, float>& Row : Rows)
+	{
+		const float Value = Row.Value;
+		const FLinearColor Color = Value >= 95.f ? FLinearColor(1.f, 0.25f, 0.2f)
+			: Value >= Warning ? FLinearColor(1.f, 0.6f, 0.15f) : FLinearColor(0.9f, 0.9f, 0.9f);
+		DrawText(Row.Key.ToString(), Color, 30.f, Y, Font);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), 110.f, Y + 3.f, 120.f, 10.f);
+		DrawRect(Color, 110.f, Y + 3.f, 120.f * Value / 100.f, 10.f);
+		DrawText(FString::Printf(TEXT("%d %%"), FMath::RoundToInt(Value)), Color, 240.f, Y, Font);
+		Y += 20.f;
+	}
+}
+
+void AArgenTruckHUD::DrawShopMenu()
+{
+	// Ejemplo de renglón: "1) Agua mineral 500 ml  -  $1.200   (sed -35)".
+	const AArgenTruckPlayerController* PC = Cast<AArgenTruckPlayerController>(PlayerOwner);
+	const AShopCounter* Shop = PC ? PC->GetOpenShop() : nullptr;
+	if (!Shop)
+	{
+		return;
+	}
+	TArray<FShopItem> Items;
+	Shop->GetItems(Items);
+	UFont* Font = GEngine->GetMediumFont();
+	const float Width = 760.f;
+	const float LineHeight = 28.f;
+	const float Height = 90.f + LineHeight * Items.Num();
+	const float Left = (Canvas->ClipX - Width) * 0.5f;
+	const float Top = (Canvas->ClipY - Height) * 0.5f;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), Left, Top, Width, Height);
+	DrawText(NSLOCTEXT("ArgenTruckHUD", "ShopTitle", "MINIMERCADO").ToString(), FLinearColor(1.f, 0.85f, 0.2f), Left + 20.f, Top + 15.f, Font);
+	float Y = Top + 50.f;
+	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	{
+		const FShopItem& Item = Items[Index];
+		// Efectos legibles. Ejemplo: "(sed -35, cansancio -12)".
+		TArray<FString> Effects;
+		if (Item.Thirst != 0.f) { Effects.Add(FString::Printf(TEXT("sed %+d"), FMath::RoundToInt(Item.Thirst))); }
+		if (Item.Hunger != 0.f) { Effects.Add(FString::Printf(TEXT("hambre %+d"), FMath::RoundToInt(Item.Hunger))); }
+		if (Item.Fatigue != 0.f) { Effects.Add(FString::Printf(TEXT("cansancio %+d"), FMath::RoundToInt(Item.Fatigue))); }
+		DrawText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "ShopItem", "{0}) {1}  -  {2}   ({3})"), FText::AsNumber(Index + 1), Item.Name,
+			UWalletSubsystem::FormatPesos(Item.PriceARS), FText::FromString(FString::Join(Effects, TEXT(", ")))).ToString(),
+			FLinearColor::White, Left + 20.f, Y, Font);
+		Y += LineHeight;
+	}
+	DrawText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "ShopHelp", "[1-{0}] Comprar     [Retroceso] Cerrar"), FText::AsNumber(Items.Num())).ToString(),
+		FLinearColor(1.f, 1.f, 1.f, 0.6f), Left + 20.f, Y + 6.f, Font);
 }
 

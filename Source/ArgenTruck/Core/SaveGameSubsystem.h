@@ -29,6 +29,15 @@ public:
 	 */
 	bool LoadGame(UWorld* World);
 
+	/**
+	 * Anota dónde está el jugador (lo llama el PlayerController en cada cuadro). Al salir del
+	 * juego el personaje ya está desarmado (su posición da 0,0,0), así que se guarda esto.
+	 */
+	void RememberPlayer(const class AArgenTruckPlayerController* PC);
+
+	/** ¿Ya está el jugador con su personaje? (la carga espera a esto) */
+	static bool IsPlayerReady(UWorld* World);
+
 	/** Segundos de juego del último guardado (-1 = nunca). Para el aviso del HUD. */
 	double GetLastSaveTime() const { return LastSaveTime; }
 
@@ -37,6 +46,15 @@ private:
 	static const FString SlotName;
 
 	double LastSaveTime = -1.0;
+
+	/**
+	 * Último lugar conocido del jugador (de un guardado con personaje, o de la carga). Al salir
+	 * del juego el personaje puede ya no estar: entonces se guarda este.
+	 */
+	bool bHasLastPlayerState = false;
+	bool bLastPlayerInTruck = false;
+	FTransform LastPlayerTransform;
+	FRotator LastPlayerControlRotation = FRotator::ZeroRotator;
 
 	/** No se guarda hasta haber intentado cargar: si no, se pisaría la partida con el mapa recién abierto. */
 	bool bLoadAttempted = false;

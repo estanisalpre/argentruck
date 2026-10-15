@@ -579,5 +579,104 @@ viaje -> garita -> dársena -> caja -> plata en el HUD).
 **Medido (`Tools/Scripts/test_save.sh`, Play real automático; respalda y restaura la partida
 real):** partida 1 con $12.345 y el semi de Cemento enganchado -> partida 2: misma plata,
 camión a 0 cm, trabajo en viaje con el semi enganchado, plazo 1498 -> 1495 s. Sin probar por
-script: volver al volante y un trabajo ya entregado.
+script: un trabajo ya entregado.
+
+**Corrección tras probarlo (2026-10-15):** el jugador aparecía siempre en el inicio.
+(1) Al parar el Play el personaje ya está desarmado y su posición da (0,0,0): ahora el
+PlayerController anota en cada cuadro dónde está el jugador (`RememberPlayer`) y el guardado
+usa eso. (2) La carga espera a que exista el personaje (`IsPlayerReady`, reintenta cada 0,1 s;
+sin jugador abandona a los 5 s). `test_save.sh` ahora hace 3 partidas: jugador a pie a 0 cm de
+donde quedó y, tras subirlo al camión, aparece al volante. (3) Si la partida no tiene un
+lugar válido del jugador (archivos de antes de la corrección), aparece **bajando del camión**,
+al lado de la puerta (a pedido del usuario: había quedado lejos).
+
+**Validado en editor** (2026-10-15), salvo la posición del jugador (corregida después).
+
+## D-028 · Gasoil y estación de servicio con playero (Fase 5.1)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Consumo físico**, sin tablas por velocidad: litros/hora = ralentí + potencia (kW) x
+  litros por kWh, con potencia = acelerador x `MaxTorque` x curva de par(rpm) x rpm. Con carga
+  se acelera más y en marchas más bajas: gasta más solo. Valores en `UTruckSpec::Fuel`
+  (`FTruckFuelSpec`): tanque 400 L, partida nueva con 150 L, ralentí 2,5 L/h, 0,24 L/kWh
+  (diésel ~200 g/kWh), `ConsumptionScale` (1 = real; para pruebas o dificultad), reserva 10 %.
+- **Sin gasoil** el motor se apaga ("¡Te quedaste sin gasoil!") y no arranca.
+- HUD en el camión: "Gasoil 152 / 400 L (46 L/h)"; naranja con "RESERVA" bajo el 10 %.
+- **Estación de servicio** a mitad de camino (x = 1,5 km, lado norte), armada por
+  `setup_service_station.py`: playón, 2 islas con surtidor y **playero** (`AFuelPump`,
+  `BP_FuelPump`, en `Gameplay/Economy/`), techo, minimercado y cartel de precio. Como en
+  Argentina, carga el playero: se estaciona al lado (a menos de 12 m), **motor apagado**, se
+  baja y se le habla (F). Llena de a 2,5 L/s (real ~1,3; se acelera para no esperar tanto) y
+  cobra lo cargado de la billetera; se corta si el camión arranca o se mueve, o si no alcanza la
+  plata. Al terminar avisa los litros y el total, y guarda la partida.
+- Precio **de prueba**: $1.500 el litro (en `BP_FuelPump`), no un precio real.
+- La partida guarda el gasoil (`UArgenTruckSaveGame` versión 2).
+- `blockout_tools.py`: funciones comunes de armado de lugares (las usan el acopio y la
+  estación).
+
+**Medido (`simulate_fuel.py`, sin jugar):** ralentí 2,5 L/h; acelerando (0,7) ~54 L/h; con
+0,02 L el motor se apaga y no vuelve a arrancar; surtidor: 10 L en 4 s, cobró $15.039
+(= litros x precio). **Validado en editor** (2026-10-15). Con el consumo real, un viaje al acopio y vuelta gasta pocos litros: para
+probar la reserva, subir `ConsumptionScale` en `DA_Truck_Mule`.
+
+## D-029 · Necesidades del chofer y minimercado (Fase 5.2)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Cansancio, hambre y sed** (0 = bien, 100 = al límite) en `UDriverNeedsComponent`, en el
+  personaje (sigue corriendo al volante: el personaje viaja sentado en la cabina). Números en
+  `DA_DriverNeeds` (`UDriverNeedsSpec`, `Data/Needs/`), **por hora de juego**: cansancio 6,25
+  %/h (16 h despierto), x1,5 manejando (> 5 km/h); hambre 12,5 %/h (8 h); sed 20 %/h (5 h);
+  con hambre o sed al 100 %, el cansancio sube al doble.
+- **Escala de tiempo provisoria** en el Spec: 1 s real = 10 s de juego (1 minuto real = 10 de
+  juego), hasta que el reloj del día (5.4) tome ese papel. Así, la sed se llena en ~30 min
+  reales, el hambre en ~48 y el cansancio en ~1,5 h (o ~1 h manejando).
+- **Efectos de cansancio** (dibujados por el HUD como pantalla negra): desde 75 %, parpadeos
+  lentos cada 20-40 s (0,6 s, hasta 85 % de oscuridad); desde 95 %, **microsueños**: negro
+  total 1 a 2,5 s cada 15-30 s.
+- HUD: tres barras abajo a la izquierda; naranja desde 75 %, roja desde 95 %.
+- **Minimercado** de la estación: mostrador con vendedor (`AShopCounter`, `BP_ShopCounter`,
+  `Gameplay/Economy/`). F abre el menú; 1..5 compra y se consume en el acto. Productos en
+  `DT_ShopItems` desde `SourceArt/Data/Shop/DT_ShopItems.csv` (`FShopItem`: nombre, precio,
+  cambio en cada necesidad). **Precios de prueba**: agua $1.200 (sed -35), gaseosa $2.000,
+  sándwich de milanesa $6.500 (hambre -45), alfajor $1.500, café $2.500 (cansancio -12).
+- El menú usa las mismas teclas que el tablero (ahora 1..5 y Retroceso); el controlador manda
+  la tecla al menú abierto.
+- **Dormir** (lo que baja el cansancio de verdad) queda para la 5.4, junto con el reloj.
+- La partida guarda las necesidades (`UArgenTruckSaveGame` versión 3).
+- `Tools/Scripts/test_save.sh` acepta otra prueba de Play real y respalda la partida.
+
+**Medido (`test_save.sh simulate_needs.py NEEDS`, Play real):** el personaje tiene
+DA_DriverNeeds y arranca en 10/20/20; la sed sube 0,56 puntos en 10 s (lo esperado); con 96 %
+de cansancio llega un microsueño de 2 s (pantalla negra total); el mostrador tiene los 5
+productos. **Validado en editor** (2026-10-15).
+
+## D-030 · Dormir: cucheta (H) u hotel, y límite de café
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión (pedido del usuario tras probar la 5.2):**
+- **Ritmo del cansancio:** 100 % en **2 horas reales manejando** (`FatiguePerHour` 3,33 x1,5
+  manejando = 5 %/h de juego, con la escala de 10). A pie o detenido, ~3 h.
+- **Café:** cansancio -5 (antes -12) y **3 por descanso**: columna `MaxPerRest` en
+  `DT_ShopItems.csv` (0 = sin límite; sirve para cualquier producto). El contador se reinicia
+  al dormir y se guarda en la partida (versión 4). Al pasarse: "Ya tomaste 3 de Café: lo que
+  necesitás es dormir".
+- **Dormir exige cansancio >= 80 %** (`SleepMinFatigue`); si no, en amarillo: "Aún podés
+  seguir conduciendo, no estás tan cansado" (texto del usuario, pasado a voseo).
+- **Cucheta** (tecla **H**, al volante, en cualquier lado, camión detenido; apaga el motor):
+  8 h de juego (`SleepHours`); el cansancio baja 50 puntos (`BunkFatigueRecovery`: 80 -> 30,
+  100 -> 50). Hambre y sed suben más lento durmiendo (2 y 3 %/h: +16 y +24 en la noche).
+- **Hotel de ruta** junto a la estación (`AHotelDesk`, `BP_HotelDesk`, `Gameplay/Needs/`):
+  recepción con F; con cansancio >= 80 % (se comprueba **antes** de cobrar) cobra la noche
+  ($45.000, **valor de prueba**) y se duerme 8 h: cansancio, hambre y sed a **0** (cama y
+  desayuno).
+- Mientras duerme: pantalla negra "Durmiendo en la cucheta... N h" (4 s reales,
+  `SleepScreenSeconds`), sin control. Al despertar avisa y guarda la partida.
+- **Las 8 horas corren para el plazo del trabajo** (`UJobSubsystem::AdvanceTime`: 8 h de juego
+  = 2880 s reales con la escala de 10). Un trabajo ya entregado no se ve afectado.
+
+**Medido (`test_save.sh simulate_sleep.py SLEEP`, Play real):** 3,333 %/h; 4 cafés -> se venden
+3; cucheta rechaza con 50 % y duerme con 90/40/40 -> 40/56/64, plazo -2885 s, cafés a 0;
+hotel con 85/50/50 -> 0/0/0 y cobra $45.000.
 
