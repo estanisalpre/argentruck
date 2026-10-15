@@ -19,6 +19,11 @@
 #include "Gameplay/Jobs/JobBoard.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Core/SaveGameSubsystem.h"
+#include "Gameplay/Economy/ShopCounter.h"
+#include "Gameplay/Economy/WalletSubsystem.h"
+#include "Gameplay/Needs/DriverNeedsComponent.h"
+#include "World/DayNightCycle.h"
 
 void AArgenTruckPlayerController::SetupInputComponent()
 {
@@ -34,8 +39,21 @@ void AArgenTruckPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption1);
 	InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption2);
 	InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption3);
+	InputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption4);
+	InputComponent->BindKey(EKeys::Five, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption5);
 	// (No Esc: en el editor, Esc corta el Play.)
 	InputComponent->BindKey(EKeys::BackSpace, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuClose);
+	// Dormir en la cucheta (provisorio: tecla fija; solo hace algo al volante).
+	InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AArgenTruckPlayerController::OnSleepKey);
+}
+
+void AArgenTruckPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (USaveGameSubsystem* Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveGameSubsystem>() : nullptr)
+	{
+		Saves->SaveGame(GetWorld(), this);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AArgenTruckPlayerController::SwapMappingContexts(const TArray<TObjectPtr<UInputMappingContext>>& ToRemove,
@@ -202,6 +220,7 @@ bool AArgenTruckPlayerController::GetActiveMessage(FText& OutMessage) const
 
 void AArgenTruckPlayerController::OpenJobBoard(AJobBoard* Board)
 {
+	CloseShop();
 	OpenBoard = Board;
 }
 
@@ -240,18 +259,209 @@ void AArgenTruckPlayerController::SelectJobOffer(int32 OptionNumber)
 	CloseJobBoard();
 }
 
+void AArgenTruckPlayerController::OnMenuOption(int32 OptionNumber)
+{
+	// La tecla va al menú que esté abierto (si no hay ninguno, no hace nada).
+	if (OpenBoard.IsValid())
+	{
+		SelectJobOffer(OptionNumber);
+	}
+	else if (OpenShopCounter.IsValid())
+	{
+		BuyShopItem(OptionNumber);
+	}
+}
+
+// --- Minimercado ----------------------------------------------------------------------------
+
+void AArgenTruckPlayerController::OpenShop(AShopCounter* Shop)
+{
+	CloseJobBoard();
+	OpenShopCounter = Shop;
+}
+
+void AArgenTruckPlayerController::CloseShop()
+{
+	OpenShopCounter = nullptr;
+}
+
+AArgenTruckCharacter* AArgenTruckPlayerController::GetDriver() const
+{
+	if (AArgenTruckCharacter* OnFoot = Cast<AArgenTruckCharacter>(GetPawn()))
+	{
+		return OnFoot;
+	}
+	return SeatedCharacter;
+}
+
+bool AArgenTruckPlayerController::BuyShopItem(int32 OptionNumber)
+{
+	const AShopCounter* Shop = OpenShopCounter.Get();
+	if (!Shop)
+	{
+		return false;
+	}
+	TArray<FShopItem> Items;
+	TArray<FName> Ids;
+	Shop->GetItems(Items, &Ids);
+	if (!Items.IsValidIndex(OptionNumber - 1))
+	{
+		return false;
+	}
+	const FShopItem& Item = Items[OptionNumber - 1];
+	const FName ItemId = Ids[OptionNumber - 1];
+	UWalletSubsystem* Wallet = UWalletSubsystem::Get(this);
+	UDriverNeedsComponent* Needs = GetDriver() ? GetDriver()->GetNeeds() : nullptr;
+	if (!Wallet || !Needs)
+	{
+		return false;
+	}
+	// Límite por descanso. Ejemplo: el cuarto café -> "Ya tomaste 3 de Café: lo que necesitás es dormir".
+	if (Item.MaxPerRest > 0 && Needs->GetConsumedSinceRest(ItemId) >= Item.MaxPerRest)
+	{
+		ShowMessage(FText::Format(NSLOCTEXT("ArgenTruckPC", "ShopLimit", "Ya tomaste {0} de {1}: lo que necesitás es dormir"),
+			FText::AsNumber(Item.MaxPerRest), Item.Name), 3.f);
+		return false;
+	}
+	if (Wallet->GetMoney() < Item.PriceARS)
+	{
+		ShowMessage(FText::Format(NSLOCTEXT("ArgenTruckPC", "ShopNoMoney", "No te alcanza para {0}"), Item.Name));
+		return false;
+	}
+	// Se paga y se consume en el acto. Ejemplo: "Compraste Agua mineral 500 ml ($1.200)".
+	Wallet->AddMoney(-Item.PriceARS);
+	Needs->ChangeNeeds(Item.Fatigue, Item.Hunger, Item.Thirst);
+	if (Item.MaxPerRest > 0)
+	{
+		Needs->NoteConsumed(ItemId);
+	}
+	ShowMessage(FText::Format(NSLOCTEXT("ArgenTruckPC", "ShopBought", "Compraste {0} ({1})"), Item.Name,
+		UWalletSubsystem::FormatPesos(Item.PriceARS)), 3.f);
+	return true;
+}
+
+// --- Dormir -----------------------------------------------------------------------------------
+
+bool AArgenTruckPlayerController::SleepInBunk()
+{
+	ATruckVehicle* Truck = CurrentVehicle;
+	const UDriverNeedsComponent* Needs = GetDriver() ? GetDriver()->GetNeeds() : nullptr;
+	if (!Truck || !Needs || bSleeping)
+	{
+		return false;  // la cucheta es del camión: hay que estar al volante
+	}
+	if (!Truck->IsSlowEnoughToExit())
+	{
+		ShowMessage(NSLOCTEXT("ArgenTruckPC", "SleepMoving", "Detené el camión para dormir"));
+		return false;
+	}
+	if (!Needs->IsTiredEnoughToSleep())
+	{
+		ShowMessage(NSLOCTEXT("ArgenTruckPC", "NotTired", "Aún podés seguir conduciendo, no estás tan cansado"), 3.f);
+		return false;
+	}
+	Truck->StopEngine();
+	return StartSleep(false);
+}
+
+bool AArgenTruckPlayerController::StartSleep(bool bHotel)
+{
+	UDriverNeedsComponent* Needs = GetDriver() ? GetDriver()->GetNeeds() : nullptr;
+	if (!Needs || bSleeping)
+	{
+		return false;
+	}
+	bSleeping = true;
+	bSleepingAtHotel = bHotel;
+	SleepElapsed = 0.f;
+	SleepScreenSeconds = Needs->GetSleepScreenSeconds();
+	Needs->SetAsleep(true);
+	CloseJobBoard();
+	CloseShop();
+	// Sin control mientras duerme (ni caminar ni manejar ni mirar).
+	if (APawn* MyPawn = GetPawn())
+	{
+		MyPawn->DisableInput(this);
+	}
+	SetIgnoreLookInput(true);
+	SetIgnoreMoveInput(true);
+	return true;
+}
+
+float AArgenTruckPlayerController::GetSleepProgress() const
+{
+	return bSleeping ? FMath::Clamp(SleepElapsed / FMath::Max(SleepScreenSeconds, 0.1f), 0.f, 1.f) : 0.f;
+}
+
+void AArgenTruckPlayerController::WakeUp()
+{
+	UDriverNeedsComponent* Needs = GetDriver() ? GetDriver()->GetNeeds() : nullptr;
+	bSleeping = false;
+	if (APawn* MyPawn = GetPawn())
+	{
+		MyPawn->EnableInput(this);
+	}
+	SetIgnoreLookInput(false);
+	SetIgnoreMoveInput(false);
+	if (!Needs)
+	{
+		return;
+	}
+	Needs->SetAsleep(false);
+	Needs->ApplySleep(bSleepingAtHotel);
+	// Las horas dormidas pasan en el reloj (se despierta 8 horas después) y en el plazo del trabajo.
+	if (ADayNightCycle* Clock = ADayNightCycle::Get(this))
+	{
+		Clock->AdvanceHours(Needs->GetSleepHours());
+	}
+	if (UJobSubsystem* Jobs = UJobSubsystem::Get(this))
+	{
+		Jobs->AdvanceTime(Needs->GetSleepRealSeconds());
+	}
+	// Ejemplo: "Dormiste 8 horas en la cucheta. Cansancio 30 %".
+	ShowMessage(FText::Format(NSLOCTEXT("ArgenTruckPC", "WokeUp", "Dormiste {0} horas {1}. Cansancio {2} %"),
+		FText::AsNumber(FMath::RoundToInt(Needs->GetSleepHours())),
+		bSleepingAtHotel ? NSLOCTEXT("ArgenTruckPC", "AtHotel", "en el hotel (con desayuno)") : NSLOCTEXT("ArgenTruckPC", "InBunk", "en la cucheta"),
+		FText::AsNumber(FMath::RoundToInt(Needs->GetFatigue()))), 5.f);
+	if (USaveGameSubsystem* Saves = GetGameInstance()->GetSubsystem<USaveGameSubsystem>())
+	{
+		Saves->SaveGame(GetWorld(), this);
+	}
+}
+
 void AArgenTruckPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 
-	// El menú se cierra solo si el jugador se aleja del tablero o ya no está a pie.
-	if (const AJobBoard* Board = OpenBoard.Get())
+	// Durmiendo: cuando termina la pantalla de "Durmiendo...", se despierta.
+	if (bSleeping)
 	{
-		const APawn* MyPawn = GetPawn();
-		if (!Cast<AArgenTruckCharacter>(MyPawn) || FVector::Dist(MyPawn->GetActorLocation(), Board->GetActorLocation()) > JobBoardMaxDistance)
+		SleepElapsed += DeltaTime;
+		if (SleepElapsed >= SleepScreenSeconds)
 		{
-			CloseJobBoard();
+			WakeUp();
 		}
+	}
+
+	// Para el guardado: dónde está el jugador (al salir del juego ya no se puede preguntar).
+	if (USaveGameSubsystem* Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveGameSubsystem>() : nullptr)
+	{
+		Saves->RememberPlayer(this);
+	}
+
+	// Los menús se cierran solos si el jugador se aleja o ya no está a pie.
+	const APawn* MyPawn = GetPawn();
+	auto TooFar = [MyPawn, this](const AActor* MenuActor)
+	{
+		return !Cast<AArgenTruckCharacter>(MyPawn) || FVector::Dist(MyPawn->GetActorLocation(), MenuActor->GetActorLocation()) > JobBoardMaxDistance;
+	};
+	if (const AJobBoard* Board = OpenBoard.Get(); Board && TooFar(Board))
+	{
+		CloseJobBoard();
+	}
+	if (const AShopCounter* Shop = OpenShopCounter.Get(); Shop && TooFar(Shop))
+	{
+		CloseShop();
 	}
 }
 

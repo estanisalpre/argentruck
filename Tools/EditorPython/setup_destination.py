@@ -16,26 +16,25 @@ lo vuelve a armar. Los Blueprints se actualizan (no se duplican).
 
 Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui
 """
+import os
+import sys
+
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from blockout_tools import (CUBE, CYLINDER, MAT_BUILDING, MAT_DARK, MAT_GROUND, MAT_PERSON, PLANE,  # noqa: E402
+                            ROAD_WIDTH, SHOULDER_WIDTH, SPHERE, M, box, get_or_create_bp, remove_folders,
+                            save_bp, set_mesh, text)
 
 MAP_PATH = "/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot"
 JOBS_DIR = "/Game/ArgenTruck/Gameplay/Jobs"
 MAT_DIR = "/Game/ArgenTruck/Materials"
-CUBE = "/Engine/BasicShapes/Cube.Cube"
-PLANE = "/Engine/BasicShapes/Plane.Plane"
-CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"
-SPHERE = "/Engine/BasicShapes/Sphere.Sphere"
-MAT_GROUND = "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray.MI_PrototypeGrid_Gray"
-MAT_DARK = "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_TopDark.MI_PrototypeGrid_TopDark"
-MAT_BUILDING = "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray_02.MI_PrototypeGrid_Gray_02"
-MAT_PERSON = "/Game/LevelPrototyping/Materials/MI_DefaultColorway.MI_DefaultColorway"
 TRAILER_SKM = "/Game/ArgenTruck/Vehicles/Trailers/Mule/SKM_TrailerMule.SKM_TrailerMule"
 
 ZONE_ID = "Acopio_Dock"           # = DestinationZone en DT_Contracts.csv
 PLACE_NAME = "ACOPIO DEL SUR"
 
 # --- Medidas (metros; Unreal usa cm: M()) ---------------------------------------------------
-ROAD_WIDTH, SHOULDER_WIDTH = 7.3, 2.5     # igual que create_prototype_map.py
 EXT_FROM, EXT_TO = 1000.0, 3100.0         # extensión de la ruta (x)
 X0 = 2900.0                               # centro del acopio (x)
 YARD = {"center": (X0, -60.0), "size": (100.0, 70.0)}            # playa: y de -25 a -95
@@ -52,10 +51,6 @@ GATE = (X0 + 10.0, -22.0)                 # garita, a la derecha del acceso entr
 PAY_DESK = (X0 - 40.0, -32.0)             # caja, a la izquierda entrando a la playa
 
 
-def M(meters):
-    return meters * 100.0
-
-
 eal = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -67,51 +62,6 @@ def fail(msg):
     unreal.log_error("DESTSETUP_ABORT: " + msg)
     unreal.SystemLibrary.quit_editor()
     raise SystemExit(1)
-
-
-def box(label, folder, center_m, size_m, material, z_base=0.0, yaw=0.0):
-    """Bloque de cubo. Ejemplo: box("Yard", "Acopio", (2900, -60), (100, 70, 1), MAT_DARK, -0.98)."""
-    x, y = center_m
-    sx, sy, sz = size_m
-    actor = actors.spawn_actor_from_object(eal.load_asset(CUBE), unreal.Vector(M(x), M(y), M(z_base + sz / 2.0)),
-                                           unreal.Rotator(0.0, 0.0, yaw))
-    actor.set_actor_scale3d(unreal.Vector(sx, sy, sz))
-    actor.set_actor_label(label)
-    actor.set_folder_path(folder)
-    smc = actor.static_mesh_component
-    smc.set_material(0, eal.load_asset(material))
-    smc.set_mobility(unreal.ComponentMobility.STATIC)
-    return actor
-
-
-def text(label, folder, words, location_m, size_cm, color, yaw=90.0):
-    """Texto en el mundo (lee de frente quien mira hacia -Y con yaw 90)."""
-    actor = actors.spawn_actor_from_class(unreal.TextRenderActor, unreal.Vector(*[M(v) for v in location_m]),
-                                          unreal.Rotator(0.0, 0.0, yaw))
-    actor.set_actor_label(label)
-    actor.set_folder_path(folder)
-    comp = actor.text_render
-    comp.set_text(words)
-    comp.set_world_size(size_cm)
-    comp.set_text_render_color(color)
-    comp.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
-    return actor
-
-
-def get_or_create_bp(name, parent):
-    bp = eal.load_asset(f"{JOBS_DIR}/{name}")
-    if bp is None:
-        f = unreal.BlueprintFactory()
-        f.set_editor_property("parent_class", unreal.load_class(None, f"/Script/ArgenTruck.{parent}"))
-        bp = tools.create_asset(name, JOBS_DIR, unreal.Blueprint, f)
-    return bp
-
-
-def set_mesh(comp, mesh, location, scale, material):
-    comp.set_editor_property("static_mesh", eal.load_asset(mesh))
-    comp.set_editor_property("relative_location", unreal.Vector(*location))
-    comp.set_editor_property("relative_scale3d", unreal.Vector(*scale))
-    comp.set_material(0, eal.load_asset(material))
 
 
 # --- 5. Material del brillo -----------------------------------------------------------------
@@ -168,7 +118,7 @@ eal.save_loaded_asset(glow, only_if_is_dirty=False)
 unreal.log("DESTSETUP: M_BayGlow rectangular")
 
 # --- Blueprints -------------------------------------------------------------------------------
-bay_bp = get_or_create_bp("BP_DeliveryBay", "DeliveryBay")
+bay_bp = get_or_create_bp(JOBS_DIR, "BP_DeliveryBay", "DeliveryBay")
 cdo = unreal.get_default_object(bay_bp.generated_class())
 area = cdo.get_editor_property("area")
 area.set_editor_property("box_extent", unreal.Vector(*BAY_EXTENT))
@@ -176,41 +126,30 @@ glow_comp = cdo.get_editor_property("glow")
 # Plano de 1 x 1 m -> tamaño del rectángulo; 3 cm sobre el piso.
 set_mesh(glow_comp, PLANE, (0.0, 0.0, 3.0), (BAY_EXTENT[0] * 2 / 100.0, BAY_EXTENT[1] * 2 / 100.0, 1.0), glow_path)
 cdo.set_editor_property("zone_id", ZONE_ID)
-bay_bp.modify()
-unreal.BlueprintEditorLibrary.compile_blueprint(bay_bp)
-eal.save_loaded_asset(bay_bp, only_if_is_dirty=False)
+save_bp(bay_bp)
 
-guard_bp = get_or_create_bp("BP_GateGuard", "GateGuard")
+guard_bp = get_or_create_bp(JOBS_DIR, "BP_GateGuard", "GateGuard")
 cdo = unreal.get_default_object(guard_bp.generated_class())
 # Casilla de 3 x 3 x 2,8 m; el guardia (1,7 m) parado 2,2 m al costado, del lado del camino.
 set_mesh(cdo.get_editor_property("booth"), CUBE, (0.0, 0.0, 140.0), (3.0, 3.0, 2.8), MAT_BUILDING)
 set_mesh(cdo.get_editor_property("guard_body"), CYLINDER, (-220.0, 0.0, 75.0), (0.5, 0.5, 1.5), MAT_PERSON)
 set_mesh(cdo.get_editor_property("guard_head"), SPHERE, (-220.0, 0.0, 165.0), (0.25, 0.25, 0.25), MAT_PERSON)
 cdo.set_editor_property("zone_id", ZONE_ID)
-guard_bp.modify()
-unreal.BlueprintEditorLibrary.compile_blueprint(guard_bp)
-eal.save_loaded_asset(guard_bp, only_if_is_dirty=False)
+save_bp(guard_bp)
 
-pay_bp = get_or_create_bp("BP_PayDesk", "PayDesk")
+pay_bp = get_or_create_bp(JOBS_DIR, "BP_PayDesk", "PayDesk")
 cdo = unreal.get_default_object(pay_bp.generated_class())
 # Igual que la garita, con el cajero del lado de la playa (+X).
 set_mesh(cdo.get_editor_property("booth"), CUBE, (0.0, 0.0, 140.0), (3.0, 3.0, 2.8), MAT_BUILDING)
 set_mesh(cdo.get_editor_property("cashier_body"), CYLINDER, (220.0, 0.0, 75.0), (0.5, 0.5, 1.5), MAT_PERSON)
 set_mesh(cdo.get_editor_property("cashier_head"), SPHERE, (220.0, 0.0, 165.0), (0.25, 0.25, 0.25), MAT_PERSON)
 cdo.set_editor_property("zone_id", ZONE_ID)
-pay_bp.modify()
-unreal.BlueprintEditorLibrary.compile_blueprint(pay_bp)
-eal.save_loaded_asset(pay_bp, only_if_is_dirty=False)
+save_bp(pay_bp)
 
 # --- Mapa ------------------------------------------------------------------------------------
 if not level_editor.load_level(MAP_PATH):
     fail("no se pudo abrir el mapa")
-removed = 0
-for actor in actors.get_all_level_actors():
-    folder = str(actor.get_folder_path())
-    if folder.startswith("Acopio") or folder.startswith("Environment/RoadExt"):
-        actors.destroy_actor(actor)
-        removed += 1
+removed = remove_folders(["Acopio", "Environment/RoadExt"])
 unreal.log(f"DESTSETUP: borrados {removed} actores de una versión anterior")
 
 # 1. Ruta y terreno hasta x = 3,1 km.

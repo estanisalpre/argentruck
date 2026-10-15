@@ -11,6 +11,7 @@
 
 class UCameraComponent;
 class UInteractionComponent;
+class UDriverNeedsComponent;
 class UInputAction;
 struct FInputActionValue;
 
@@ -33,6 +34,10 @@ class AArgenTruckCharacter : public ACharacter
 	/** Detecta qué objeto usable está mirando el jugador (p. ej. la puerta del camión). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UInteractionComponent> InteractionComponent;
+
+	/** Cansancio, hambre y sed del chofer (siguen corriendo al volante). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UDriverNeedsComponent> Needs;
 
 protected:
 	/** Acción de movimiento (W/A/S/D) o stick izquierdo */
@@ -60,6 +65,9 @@ public:
 
 	/** Devuelve el detector de interacción (el HUD lo usa para mostrar "[F] ..."). */
 	FORCEINLINE UInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
+
+	/** Necesidades del chofer (HUD, minimercado, guardado). */
+	FORCEINLINE UDriverNeedsComponent* GetNeeds() const { return Needs; }
 
 protected:
 	/** Conecta cada acción de input con su función.*/

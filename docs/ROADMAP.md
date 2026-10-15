@@ -10,7 +10,7 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | 2 | Vehículo (Chaos Vehicles, motor, caja secuencial) | Validada (2026-10-14); tablero, luces y freno de estacionamiento al final |
 | 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
-| 5 | Inmersión (necesidades, mate, descanso) | — |
+| 5 | Inmersión (guardado, combustible, necesidades, mate, descanso) | En curso (`fase-5/inmersion`) |
 | 6 | Mundo argentino (primera región) | — |
 | 7 | Simulación ampliada | — |
 
@@ -161,5 +161,27 @@ viajar, entregar y cobrar. Pesos argentinos (valores de prueba).
    en el acopio, se cobra una sola vez con descuento por demora, plata en el HUD; el semi
    descargado se retira y el tablero repone otro (D-026). La plata aún no se guarda al cerrar.
 
-Fuera de esta fase: documentación legal real (regla 7), combustible/peajes, guardado de partida.
+Fuera de esta fase: documentación legal real (regla 7), combustible/peajes, guardado de partida
+(este último pasó a la 5.0).
+
+## Fase 5 — Inmersión (rama `fase-5/inmersion`)
+
+Orden acordado con el usuario (2026-10-15): primero que la plata ganada se conserve y tenga
+en qué gastarse.
+
+0. ✅ **Guardado de partida** (validado en editor, 2026-10-15; la posición del jugador se
+   corrigió después y falta re-probarla): plata, camión, jugador y trabajo en curso;
+   autoguardado cada 60 s, al cobrar, al cargar gasoil y al salir (D-027).
+1. ✅ **Combustible y estación de servicio** (validado en editor, 2026-10-15):
+   consumo según la potencia del motor, medidor en el HUD, motor que se apaga sin gasoil,
+   estación a 1,5 km con playero que carga y cobra (D-028).
+2. ✅ **Necesidades** (validado en editor, 2026-10-15): cansancio, hambre y sed con barras en
+   el HUD, parpadeos y microsueños, minimercado en la estación (D-029).
+   2b. ✅ **Dormir** (validado en editor, 2026-10-15): cucheta con H (-50
+       puntos) u hotel pago (todo a 0), desde 80 % de cansancio; 3 cafés por descanso; las 8 h
+       corren para el plazo (D-030).
+3. **Reloj del día** (hecho, revisado con capturas, pendiente de probar): amanecer, día,
+   atardecer y noche con sol argentino (al norte a mediodía), luna, exposición y niebla;
+   hora en el HUD; dormir adelanta el reloj (D-031).
+4. **Mate** (al final de la fase, pedido del usuario; la comida ya está en el minimercado).
 

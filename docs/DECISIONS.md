@@ -553,3 +553,163 @@ y 40 cm corrido: estacionado; 1 m corrido, girado 8° o 2 m afuera: no. 5/5.
 **Validado en editor** (2026-10-15): circuito completo de la Fase 4 (tablero -> semi ->
 viaje -> garita -> dársena -> caja -> plata en el HUD).
 
+## D-027 · Guardado de partida (Fase 5.0)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- Un solo lugar de guardado, **"Partida"** (`Saved/SaveGames/Partida.sav`), con
+  `UArgenTruckSaveGame` (versión 1): plata, camión (transformación), jugador (al volante, o a
+  pie con posición y mirada) y trabajo en curso (contrato, etapa, plazo restante, dársena
+  asignada por su nombre, posición del semi y si iba enganchado).
+- `USaveGameSubsystem` (`Core/`, GameInstance) guarda y carga:
+  - **Carga** un cuadro después de empezar (`AArgenTruckGameMode::BeginPlay`, ya existen el
+    jugador y los semis del tablero). Orden: plata -> camión -> trabajo (el semi es el que el
+    tablero estacionó para ese contrato: se lo lleva a donde quedó y se lo re-engancha) ->
+    jugador (sube al camión con `EnterVehicle` o aparece a pie). El plazo sigue desde lo que
+    quedaba (se corre la hora de aceptación).
+  - **Guarda:** autoguardado cada `AutosaveIntervalSeconds` (60 s, en el GameMode), al cobrar
+    en la caja y al salir (`AArgenTruckPlayerController::EndPlay`: el GameMode no sirve para
+    esto, al parar el Play el mundo ya soltó al controlador). HUD: "Partida guardada" 2 s.
+  - **No guarda** antes de haber intentado cargar (pisaría la partida con el mapa recién
+    abierto) ni sin jugador (las simulaciones con "Simulate in Editor" no tocan la partida).
+- Para empezar de cero: borrar `Saved/SaveGames/Partida.sav` con el juego cerrado.
+- `UWalletSubsystem::Get` / `UJobSubsystem::Get` (y `GetStage`): acceso desde Blueprint y
+  Python.
+
+**Medido (`Tools/Scripts/test_save.sh`, Play real automático; respalda y restaura la partida
+real):** partida 1 con $12.345 y el semi de Cemento enganchado -> partida 2: misma plata,
+camión a 0 cm, trabajo en viaje con el semi enganchado, plazo 1498 -> 1495 s. Sin probar por
+script: un trabajo ya entregado.
+
+**Corrección tras probarlo (2026-10-15):** el jugador aparecía siempre en el inicio.
+(1) Al parar el Play el personaje ya está desarmado y su posición da (0,0,0): ahora el
+PlayerController anota en cada cuadro dónde está el jugador (`RememberPlayer`) y el guardado
+usa eso. (2) La carga espera a que exista el personaje (`IsPlayerReady`, reintenta cada 0,1 s;
+sin jugador abandona a los 5 s). `test_save.sh` ahora hace 3 partidas: jugador a pie a 0 cm de
+donde quedó y, tras subirlo al camión, aparece al volante. (3) Si la partida no tiene un
+lugar válido del jugador (archivos de antes de la corrección), aparece **bajando del camión**,
+al lado de la puerta (a pedido del usuario: había quedado lejos).
+
+**Validado en editor** (2026-10-15), salvo la posición del jugador (corregida después).
+
+## D-028 · Gasoil y estación de servicio con playero (Fase 5.1)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Consumo físico**, sin tablas por velocidad: litros/hora = ralentí + potencia (kW) x
+  litros por kWh, con potencia = acelerador x `MaxTorque` x curva de par(rpm) x rpm. Con carga
+  se acelera más y en marchas más bajas: gasta más solo. Valores en `UTruckSpec::Fuel`
+  (`FTruckFuelSpec`): tanque 400 L, partida nueva con 150 L, ralentí 2,5 L/h, 0,24 L/kWh
+  (diésel ~200 g/kWh), `ConsumptionScale` (1 = real; para pruebas o dificultad), reserva 10 %.
+- **Sin gasoil** el motor se apaga ("¡Te quedaste sin gasoil!") y no arranca.
+- HUD en el camión: "Gasoil 152 / 400 L (46 L/h)"; naranja con "RESERVA" bajo el 10 %.
+- **Estación de servicio** a mitad de camino (x = 1,5 km, lado norte), armada por
+  `setup_service_station.py`: playón, 2 islas con surtidor y **playero** (`AFuelPump`,
+  `BP_FuelPump`, en `Gameplay/Economy/`), techo, minimercado y cartel de precio. Como en
+  Argentina, carga el playero: se estaciona al lado (a menos de 12 m), **motor apagado**, se
+  baja y se le habla (F). Llena de a 2,5 L/s (real ~1,3; se acelera para no esperar tanto) y
+  cobra lo cargado de la billetera; se corta si el camión arranca o se mueve, o si no alcanza la
+  plata. Al terminar avisa los litros y el total, y guarda la partida.
+- Precio **de prueba**: $1.500 el litro (en `BP_FuelPump`), no un precio real.
+- La partida guarda el gasoil (`UArgenTruckSaveGame` versión 2).
+- `blockout_tools.py`: funciones comunes de armado de lugares (las usan el acopio y la
+  estación).
+
+**Medido (`simulate_fuel.py`, sin jugar):** ralentí 2,5 L/h; acelerando (0,7) ~54 L/h; con
+0,02 L el motor se apaga y no vuelve a arrancar; surtidor: 10 L en 4 s, cobró $15.039
+(= litros x precio). **Validado en editor** (2026-10-15). Con el consumo real, un viaje al acopio y vuelta gasta pocos litros: para
+probar la reserva, subir `ConsumptionScale` en `DA_Truck_Mule`.
+
+## D-029 · Necesidades del chofer y minimercado (Fase 5.2)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Cansancio, hambre y sed** (0 = bien, 100 = al límite) en `UDriverNeedsComponent`, en el
+  personaje (sigue corriendo al volante: el personaje viaja sentado en la cabina). Números en
+  `DA_DriverNeeds` (`UDriverNeedsSpec`, `Data/Needs/`), **por hora de juego**: cansancio 6,25
+  %/h (16 h despierto), x1,5 manejando (> 5 km/h); hambre 12,5 %/h (8 h); sed 20 %/h (5 h);
+  con hambre o sed al 100 %, el cansancio sube al doble.
+- **Escala de tiempo provisoria** en el Spec: 1 s real = 10 s de juego (1 minuto real = 10 de
+  juego), hasta que el reloj del día (5.4) tome ese papel. Así, la sed se llena en ~30 min
+  reales, el hambre en ~48 y el cansancio en ~1,5 h (o ~1 h manejando).
+- **Efectos de cansancio** (dibujados por el HUD como pantalla negra): desde 75 %, parpadeos
+  lentos cada 20-40 s (0,6 s, hasta 85 % de oscuridad); desde 95 %, **microsueños**: negro
+  total 1 a 2,5 s cada 15-30 s.
+- HUD: tres barras abajo a la izquierda; naranja desde 75 %, roja desde 95 %.
+- **Minimercado** de la estación: mostrador con vendedor (`AShopCounter`, `BP_ShopCounter`,
+  `Gameplay/Economy/`). F abre el menú; 1..5 compra y se consume en el acto. Productos en
+  `DT_ShopItems` desde `SourceArt/Data/Shop/DT_ShopItems.csv` (`FShopItem`: nombre, precio,
+  cambio en cada necesidad). **Precios de prueba**: agua $1.200 (sed -35), gaseosa $2.000,
+  sándwich de milanesa $6.500 (hambre -45), alfajor $1.500, café $2.500 (cansancio -12).
+- El menú usa las mismas teclas que el tablero (ahora 1..5 y Retroceso); el controlador manda
+  la tecla al menú abierto.
+- **Dormir** (lo que baja el cansancio de verdad) queda para la 5.4, junto con el reloj.
+- La partida guarda las necesidades (`UArgenTruckSaveGame` versión 3).
+- `Tools/Scripts/test_save.sh` acepta otra prueba de Play real y respalda la partida.
+
+**Medido (`test_save.sh simulate_needs.py NEEDS`, Play real):** el personaje tiene
+DA_DriverNeeds y arranca en 10/20/20; la sed sube 0,56 puntos en 10 s (lo esperado); con 96 %
+de cansancio llega un microsueño de 2 s (pantalla negra total); el mostrador tiene los 5
+productos. **Validado en editor** (2026-10-15).
+
+## D-030 · Dormir: cucheta (H) u hotel, y límite de café
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión (pedido del usuario tras probar la 5.2):**
+- **Ritmo del cansancio:** 100 % en **2 horas reales manejando** (`FatiguePerHour` 3,33 x1,5
+  manejando = 5 %/h de juego, con la escala de 10). A pie o detenido, ~3 h.
+- **Café:** cansancio -5 (antes -12) y **3 por descanso**: columna `MaxPerRest` en
+  `DT_ShopItems.csv` (0 = sin límite; sirve para cualquier producto). El contador se reinicia
+  al dormir y se guarda en la partida (versión 4). Al pasarse: "Ya tomaste 3 de Café: lo que
+  necesitás es dormir".
+- **Dormir exige cansancio >= 80 %** (`SleepMinFatigue`); si no, en amarillo: "Aún podés
+  seguir conduciendo, no estás tan cansado" (texto del usuario, pasado a voseo).
+- **Cucheta** (tecla **H**, al volante, en cualquier lado, camión detenido; apaga el motor):
+  8 h de juego (`SleepHours`); el cansancio baja 50 puntos (`BunkFatigueRecovery`: 80 -> 30,
+  100 -> 50). Hambre y sed suben más lento durmiendo (2 y 3 %/h: +16 y +24 en la noche).
+- **Hotel de ruta** junto a la estación (`AHotelDesk`, `BP_HotelDesk`, `Gameplay/Needs/`):
+  recepción con F; con cansancio >= 80 % (se comprueba **antes** de cobrar) cobra la noche
+  ($45.000, **valor de prueba**) y se duerme 8 h: cansancio, hambre y sed a **0** (cama y
+  desayuno).
+- Mientras duerme: pantalla negra "Durmiendo en la cucheta... N h" (4 s reales,
+  `SleepScreenSeconds`), sin control. Al despertar avisa y guarda la partida.
+- **Las 8 horas corren para el plazo del trabajo** (`UJobSubsystem::AdvanceTime`: 8 h de juego
+  = 2880 s reales con la escala de 10). Un trabajo ya entregado no se ve afectado.
+
+**Medido (`test_save.sh simulate_sleep.py SLEEP`, Play real):** 3,333 %/h; 4 cafés -> se venden
+3; cucheta rechaza con 50 % y duerme con 90/40/40 -> 40/56/64, plazo -2885 s, cafés a 0;
+hotel con 85/50/50 -> 0/0/0 y cobra $45.000. **Validado en editor** (2026-10-15). El mate
+queda para el final de la fase (pedido del usuario).
+
+## D-031 · Reloj del día: amanecer, día, atardecer y noche (Fase 5.4)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **`ADayNightCycle`** (`World/`), uno por mapa (`setup_day_night.py`, carpeta Lighting): lleva
+  el día y la hora y es **el reloj del juego** (`Get()`): las necesidades toman su escala
+  (`TimeScale` 10: 1 minuto real = 10 de juego; la del Spec de necesidades queda solo para
+  mapas sin reloj), dormir lo adelanta 8 h y la partida guarda día y hora (versión 5). Partida
+  nueva: día 1, 08:00.
+- **Sol de Argentina:** sale por el este (06:30), a mediodía está al **norte** (+Y del mapa) a
+  65° y se pone por el oeste (19:30); de noche sigue por el sur bajo el horizonte (35° a
+  medianoche). El cielo (SkyAtmosphere, ya en el mapa) se colorea solo según la altura del sol.
+- El sol mantiene su intensidad hasta -1° y se apaga a -8°: el cielo toma de él el color del
+  amanecer y del atardecer (la primera versión lo apagaba en el horizonte y no había color).
+- **Luna**: luz direccional propia del reloj (segunda luz del cielo), azulada, 0,08 lux, opuesta
+  al sol; se prende entre +2° y -6° de sol, así el crepúsculo no queda más oscuro que la noche.
+- **Exposición** (post-proceso del reloj, en todo el mapa): EV100 mínimo 1, máximo 16. Sin el
+  mínimo, la cámara "aclaraba" la noche hasta parecer de día.
+- **Niebla**: su brillo baja de noche al 2 % (si no, brilla en la oscuridad).
+- HUD: "Día 2 - 19:40 - Atardecer" debajo de la plata. Amanecer y atardecer = una hora antes y
+  después de la salida y la puesta.
+- Todo ajustable en el actor DayNightCycle del mapa (horas, alturas, intensidades, exposición).
+- **Comandos de consola** para probar con el juego andando (consola del juego o campo "Cmd"
+  del Output Log): `ArgenTruck.Hora 19:30` (o `19.5`) y `ArgenTruck.Escala 300` (10 = normal).
+  Verificados en Simulate (19:30 -> 19,50 h; escala 300).
+
+**Revisado con capturas** (`capture_day_night.py`, Simulate in Editor, 8 horas x este/oeste en
+`Saved/Screenshots/DayNight/`): 05:30 y 06:30 nubes rosadas al este; 13:00 cielo azul con
+nubes; 18:30 sol bajo al oeste y luz cálida; 19:30 nubes rojizas y cielo apagándose; 20:30 casi
+negro; 23:00 noche azulada con luna. `test_save.sh`: el reloj vuelve en el día 3 a las 21:00.
+Pendiente: las luces del camión (pospuestas por el usuario) hacen falta para manejar de noche.
+

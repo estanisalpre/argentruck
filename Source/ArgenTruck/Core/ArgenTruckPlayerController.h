@@ -15,6 +15,7 @@ class UInputMappingContext;
 class AArgenTruckCharacter;
 class ATruckVehicle;
 class AJobBoard;
+class AShopCounter;
 
 UCLASS(abstract)
 class AArgenTruckPlayerController : public APlayerController
@@ -26,6 +27,7 @@ public:
 	 * Sube al personaje actual al camión. Devuelve false si no se pudo (p. ej. no se está a pie).
 	 * Ejemplo: lo llama el camión cuando el jugador aprieta F mirando la puerta.
 	 */
+	UFUNCTION(BlueprintCallable, Category="Vehicle")
 	bool EnterVehicle(ATruckVehicle* Vehicle);
 
 	/**
@@ -33,6 +35,9 @@ public:
 	 * camión en movimiento, o sin lugar libre / sin piso en el punto de bajada.
 	 */
 	bool ExitVehicle();
+
+	/** Camión que se está manejando ahora (o nulo si se va a pie). */
+	ATruckVehicle* GetCurrentVehicle() const { return CurrentVehicle; }
 
 	/** Muestra un aviso breve en pantalla. Ejemplo: "No hay lugar para bajar". */
 	void ShowMessage(const FText& Message, float Seconds = 2.5f);
@@ -56,6 +61,41 @@ public:
 	 */
 	void SelectJobOffer(int32 OptionNumber);
 
+	/**
+	 * Menú del minimercado: el HUD muestra los productos, 1..5 compra uno (se consume en el acto),
+	 * Retroceso cierra. Ejemplo: BuyShopItem(1) compra el primero de la lista.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Shop")
+	void OpenShop(AShopCounter* Shop);
+	void CloseShop();
+	AShopCounter* GetOpenShop() const { return OpenShopCounter.Get(); }
+	/** Devuelve true si compró. Productos con límite (p. ej. 3 cafés) avisan al pasarse. */
+	UFUNCTION(BlueprintCallable, Category="Shop")
+	bool BuyShopItem(int32 OptionNumber);
+
+	/**
+	 * Dormir en la cucheta (tecla H, al volante): camión detenido y cansancio >= 80 %. Apaga el
+	 * motor, pasan 8 horas y el cansancio baja 50 puntos. Devuelve false (y avisa) si no se puede.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Sleep")
+	bool SleepInBunk();
+
+	/**
+	 * Empieza a dormir (pantalla negra "Durmiendo...", sin control) y al terminar aplica la
+	 * noche (cucheta u hotel) y descuenta las horas del plazo del trabajo. Lo usan SleepInBunk y
+	 * el hotel, que antes comprueban el cansancio. Devuelve false si ya estaba durmiendo.
+	 */
+	bool StartSleep(bool bHotel);
+
+	/** Para el HUD: ¿durmiendo?, ¿en el hotel? y avance (0..1). */
+	UFUNCTION(BlueprintPure, Category="Sleep")
+	bool IsSleeping() const { return bSleeping; }
+	bool IsSleepingAtHotel() const { return bSleepingAtHotel; }
+	float GetSleepProgress() const;
+
+	/** El chofer: el personaje a pie, o el que va sentado en el camión. */
+	AArgenTruckCharacter* GetDriver() const;
+
 protected:
 	/** Controles a pie. Ejemplo: IMC_OnFoot (caminar, F) + IMC_MouseLook (mirar). */
 	UPROPERTY(EditAnywhere, Category="Input|Input Mappings")
@@ -70,6 +110,9 @@ protected:
 	float ExitGroundCheckDistance = 50.f;
 
 	virtual void SetupInputComponent() override;
+
+	/** Al salir (cerrar el juego o parar Play): último guardado de la partida. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** Cada cuadro: cierra el tablero si el jugador se alejó o subió a un vehículo. */
 	virtual void PlayerTick(float DeltaTime) override;
@@ -97,13 +140,26 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<ATruckVehicle> CurrentVehicle;
 
-	/** Teclas del menú del tablero (provisorio: teclas fijas, sin Input Action). */
-	void OnMenuOption1() { SelectJobOffer(1); }
-	void OnMenuOption2() { SelectJobOffer(2); }
-	void OnMenuOption3() { SelectJobOffer(3); }
-	void OnMenuClose() { CloseJobBoard(); }
+	/** Teclas de los menús (tablero, minimercado). Provisorio: teclas fijas, sin Input Action. */
+	void OnMenuOption(int32 OptionNumber);
+	void OnMenuOption1() { OnMenuOption(1); }
+	void OnMenuOption2() { OnMenuOption(2); }
+	void OnMenuOption3() { OnMenuOption(3); }
+	void OnMenuOption4() { OnMenuOption(4); }
+	void OnMenuOption5() { OnMenuOption(5); }
+	void OnMenuClose() { CloseJobBoard(); CloseShop(); }
+	void OnSleepKey() { SleepInBunk(); }
+
+	/** Despierta: aplica la noche, devuelve el control y avisa. */
+	void WakeUp();
+
+	bool bSleeping = false;
+	bool bSleepingAtHotel = false;
+	float SleepElapsed = 0.f;
+	float SleepScreenSeconds = 4.f;
 
 	TWeakObjectPtr<AJobBoard> OpenBoard;
+	TWeakObjectPtr<AShopCounter> OpenShopCounter;
 
 	FText ActiveMessage;
 	double MessageEndTime = 0.0;

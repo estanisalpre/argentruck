@@ -143,6 +143,42 @@ struct FTruckEngineSoundSpec
 };
 
 /**
+ * Combustible (gasoil). El consumo sale de la potencia que entrega el motor:
+ *   litros/hora = ralentí + potencia (kW) x litros por kWh.
+ * Ejemplo: a 1500 rpm con medio acelerador (~180 kW) -> 2,5 + 180 x 0,24 = ~46 L/h. Con carga
+ * se acelera más (y en marchas más bajas), así que gasta más sin reglas aparte.
+ */
+USTRUCT(BlueprintType)
+struct FTruckFuelSpec
+{
+	GENERATED_BODY()
+
+	/** Capacidad del tanque, litros. Tractores de ruta: 300 a 700 L. */
+	UPROPERTY(EditAnywhere, Category="Combustible", meta=(ClampMin="1"))
+	float TankLiters = 400.f;
+
+	/** Litros con que arranca una partida nueva. */
+	UPROPERTY(EditAnywhere, Category="Combustible", meta=(ClampMin="0"))
+	float StartingLiters = 150.f;
+
+	/** Consumo en ralentí (motor en marcha, sin acelerar), litros por hora. */
+	UPROPERTY(EditAnywhere, Category="Combustible", meta=(ClampMin="0"))
+	float IdleLitersPerHour = 2.5f;
+
+	/** Litros por kWh entregado. Diésel moderno: ~200 g/kWh / 0,84 kg/L = ~0,24. */
+	UPROPERTY(EditAnywhere, Category="Combustible", meta=(ClampMin="0"))
+	float LitersPerKWh = 0.24f;
+
+	/** Multiplica todo el consumo (pruebas o dificultad). 1 = real. Ejemplo: 20 = 20 veces más. */
+	UPROPERTY(EditAnywhere, Category="Combustible", meta=(ClampMin="0"))
+	float ConsumptionScale = 1.f;
+
+	/** Debajo de esta fracción del tanque, el HUD avisa "Reserva". Ejemplo: 0,1 = 10 %. */
+	UPROPERTY(EditAnywhere, Category="Combustible", meta=(ClampMin="0", ClampMax="1"))
+	float ReserveFraction = 0.1f;
+};
+
+/**
  * Enganche de semirremolque (quinta rueda). Ejemplo: con 35 cm, el cartel "[J] Enganchar"
  * aparece cuando el perno rey del semi está a menos de 35 cm (en planta) de la quinta rueda.
  */
@@ -336,6 +372,9 @@ public:
 
 	UPROPERTY(EditAnywhere, Category="Enganche")
 	FTruckCouplingSpec Coupling;
+
+	UPROPERTY(EditAnywhere, Category="Combustible")
+	FTruckFuelSpec Fuel;
 
 	UPROPERTY(EditAnywhere, Category="Cámara")
 	FTruckCameraSpec Camera;

@@ -124,3 +124,41 @@ int64 UJobSubsystem::CompleteJob(int32& OutLateMinutes, int32& OutDiscountPercen
 	return Paid;
 }
 
+void UJobSubsystem::RestoreJob(FName ContractId, const FCargoContract& Contract, ATrailerVehicle* Trailer, EJobStage Stage,
+	double SecondsLeft, ADeliveryBay* Bay, double NowSeconds)
+{
+	ActiveJob = FActiveJob();
+	ActiveJob.ContractId = ContractId;
+	ActiveJob.Contract = Contract;
+	ActiveJob.Stage = Stage;
+	ActiveJob.Trailer = Trailer;
+	ActiveJob.AssignedBay = Bay;
+	// Se "corre" la hora de aceptación para que el plazo restante sea el guardado.
+	// Ejemplo: plazo 25 min, quedaban 12 -> aceptado hace 13 min.
+	ActiveJob.AcceptedTimeSeconds = NowSeconds - (Contract.TimeLimitMinutes * 60.0 - SecondsLeft);
+	if (Stage == EJobStage::Delivered)
+	{
+		ActiveJob.DeliveredTimeSeconds = NowSeconds;  // plazo congelado en lo que quedaba
+		if (Bay)
+		{
+			Bay->SetOccupied(true);
+		}
+	}
+	UE_LOG(LogArgenTruck, Log, TEXT("Trabajo %s restaurado (etapa %d, %.0f s de plazo)"), *ContractId.ToString(), (int32)Stage, SecondsLeft);
+}
+
+UJobSubsystem* UJobSubsystem::Get(const UObject* WorldContextObject)
+{
+	const UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UJobSubsystem>() : nullptr;
+}
+
+void UJobSubsystem::AdvanceTime(double RealSeconds)
+{
+	if (ActiveJob.Stage == EJobStage::PickUp || ActiveJob.Stage == EJobStage::InTransit)
+	{
+		ActiveJob.AcceptedTimeSeconds -= RealSeconds;  // como si se hubiera aceptado antes
+	}
+}
+

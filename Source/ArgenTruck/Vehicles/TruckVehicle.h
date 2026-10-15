@@ -207,6 +207,30 @@ public:
 	UFUNCTION(BlueprintPure, Category="Truck|Engine")
 	float GetDisplayedRPM() const;
 
+	/** Gasoil en el tanque, litros. */
+	UFUNCTION(BlueprintPure, Category="Truck|Fuel")
+	float GetFuelLiters() const { return FuelLiters; }
+
+	/** Capacidad del tanque, litros (del Spec). */
+	UFUNCTION(BlueprintPure, Category="Truck|Fuel")
+	float GetFuelCapacity() const;
+
+	/** ¿Está en reserva? (menos de Spec->Fuel.ReserveFraction del tanque) */
+	UFUNCTION(BlueprintPure, Category="Truck|Fuel")
+	bool IsFuelInReserve() const;
+
+	/** Consumo de este momento, litros por hora (0 con el motor apagado). Para el HUD y pruebas. */
+	UFUNCTION(BlueprintPure, Category="Truck|Fuel")
+	float GetFuelFlowLitersPerHour() const { return FuelFlowLitersPerHour; }
+
+	/** Carga gasoil hasta llenar. Devuelve lo que entró. Ejemplo: tanque 390/400, AddFuel(50) -> 10. */
+	UFUNCTION(BlueprintCallable, Category="Truck|Fuel")
+	float AddFuel(float Liters);
+
+	/** Pone el tanque en un valor (al cargar la partida o en pruebas). */
+	UFUNCTION(BlueprintCallable, Category="Truck|Fuel")
+	void SetFuelLiters(float Liters);
+
 	/** Caja secuencial: sube/baja una marcha (... 2 -> 1 -> N -> R). Sin efecto en automática. */
 	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
 	void ShiftUp();
@@ -319,6 +343,13 @@ private:
 
 	/** Segundos desde que empezó el arranque. */
 	float StartElapsed = 0.f;
+
+	/** Gasoil en el tanque, litros (-1 = todavía no se inicializó con el Spec). */
+	float FuelLiters = -1.f;
+	float FuelFlowLitersPerHour = 0.f;
+
+	/** Consume gasoil según la potencia; sin gasoil apaga el motor. */
+	void UpdateFuel(float DeltaSeconds);
 
 	/**
 	 * Par progresivo después de cada cambio: al entrar una marcha el par sube de 15 % a 100 % en
