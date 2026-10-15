@@ -34,6 +34,9 @@ public:
 	 */
 	bool ExitVehicle();
 
+	/** Camión que se está manejando ahora (o nulo si se va a pie). */
+	ATruckVehicle* GetCurrentVehicle() const { return CurrentVehicle; }
+
 	/** Muestra un aviso breve en pantalla. Ejemplo: "No hay lugar para bajar". */
 	void ShowMessage(const FText& Message, float Seconds = 2.5f);
 
@@ -70,6 +73,9 @@ protected:
 	float ExitGroundCheckDistance = 50.f;
 
 	virtual void SetupInputComponent() override;
+
+	/** Al salir (cerrar el juego o parar Play): último guardado de la partida. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** Cada cuadro: cierra el tablero si el jugador se alejó o subió a un vehículo. */
 	virtual void PlayerTick(float DeltaTime) override;

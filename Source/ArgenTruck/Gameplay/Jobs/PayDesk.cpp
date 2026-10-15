@@ -9,6 +9,7 @@
 #include "GameFramework/Pawn.h"
 #include "Gameplay/Economy/WalletSubsystem.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
+#include "Core/SaveGameSubsystem.h"
 
 APayDesk::APayDesk()
 {
@@ -63,6 +64,11 @@ void APayDesk::Interact_Implementation(APawn* InstigatorPawn, UPrimitiveComponen
 	int32 LateMinutes = 0;
 	int32 DiscountPercent = 0;
 	const int64 Paid = Jobs->CompleteJob(LateMinutes, DiscountPercent);
+	// La plata recién cobrada se guarda en el acto (no espera al autoguardado).
+	if (USaveGameSubsystem* Saves = GetGameInstance()->GetSubsystem<USaveGameSubsystem>())
+	{
+		Saves->SaveGame(GetWorld());
+	}
 	if (LateMinutes > 0)
 	{
 		// Ejemplo: "Cajero: Cemento en bolsas. Llegaste 3 min tarde: -6 %. Son $987.000".

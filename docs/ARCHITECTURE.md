@@ -56,7 +56,8 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `UJobSubsystem` / `AJobBoard` (`Gameplay/Jobs/`) | Trabajo en curso y tablero de contratos; el tablero estaciona un semi cargado por oferta y el subsistema decide cuál se puede enganchar (D-023, D-024) | 4.3–4.4: entrega, pago. |
 | `UVehicleSpec` / `UTrailerSpec` (`Vehicles/`) | Base común de especificaciones y la del semi (D-021) | — |
 | `AGateGuard` / `ADeliveryBay` / `APayDesk` (`Gameplay/Jobs/`) | Garita que asigna dársena, dársena que comprueba el semi bien estacionado y caja donde se cobra (D-025, D-026) | — |
-| `UWalletSubsystem` (`Gameplay/Economy/`) | Plata del jugador (pesos) y formato "$1.150.000" (D-026) | Guardado de partida. |
+| `UWalletSubsystem` (`Gameplay/Economy/`) | Plata del jugador (pesos) y formato "$1.150.000" (D-026) | — |
+| `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida: plata, camión, jugador y trabajo (D-027) | Más datos (combustible, necesidades) en próximas versiones. |
 | `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024) | — |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
 | `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |

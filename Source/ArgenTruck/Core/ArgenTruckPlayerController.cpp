@@ -19,6 +19,7 @@
 #include "Gameplay/Jobs/JobBoard.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Core/SaveGameSubsystem.h"
 
 void AArgenTruckPlayerController::SetupInputComponent()
 {
@@ -36,6 +37,15 @@ void AArgenTruckPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption3);
 	// (No Esc: en el editor, Esc corta el Play.)
 	InputComponent->BindKey(EKeys::BackSpace, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuClose);
+}
+
+void AArgenTruckPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (USaveGameSubsystem* Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveGameSubsystem>() : nullptr)
+	{
+		Saves->SaveGame(GetWorld(), this);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AArgenTruckPlayerController::SwapMappingContexts(const TArray<TObjectPtr<UInputMappingContext>>& ToRemove,

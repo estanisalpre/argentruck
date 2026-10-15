@@ -553,3 +553,31 @@ y 40 cm corrido: estacionado; 1 m corrido, girado 8° o 2 m afuera: no. 5/5.
 **Validado en editor** (2026-10-15): circuito completo de la Fase 4 (tablero -> semi ->
 viaje -> garita -> dársena -> caja -> plata en el HUD).
 
+## D-027 · Guardado de partida (Fase 5.0)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- Un solo lugar de guardado, **"Partida"** (`Saved/SaveGames/Partida.sav`), con
+  `UArgenTruckSaveGame` (versión 1): plata, camión (transformación), jugador (al volante, o a
+  pie con posición y mirada) y trabajo en curso (contrato, etapa, plazo restante, dársena
+  asignada por su nombre, posición del semi y si iba enganchado).
+- `USaveGameSubsystem` (`Core/`, GameInstance) guarda y carga:
+  - **Carga** un cuadro después de empezar (`AArgenTruckGameMode::BeginPlay`, ya existen el
+    jugador y los semis del tablero). Orden: plata -> camión -> trabajo (el semi es el que el
+    tablero estacionó para ese contrato: se lo lleva a donde quedó y se lo re-engancha) ->
+    jugador (sube al camión con `EnterVehicle` o aparece a pie). El plazo sigue desde lo que
+    quedaba (se corre la hora de aceptación).
+  - **Guarda:** autoguardado cada `AutosaveIntervalSeconds` (60 s, en el GameMode), al cobrar
+    en la caja y al salir (`AArgenTruckPlayerController::EndPlay`: el GameMode no sirve para
+    esto, al parar el Play el mundo ya soltó al controlador). HUD: "Partida guardada" 2 s.
+  - **No guarda** antes de haber intentado cargar (pisaría la partida con el mapa recién
+    abierto) ni sin jugador (las simulaciones con "Simulate in Editor" no tocan la partida).
+- Para empezar de cero: borrar `Saved/SaveGames/Partida.sav` con el juego cerrado.
+- `UWalletSubsystem::Get` / `UJobSubsystem::Get` (y `GetStage`): acceso desde Blueprint y
+  Python.
+
+**Medido (`Tools/Scripts/test_save.sh`, Play real automático; respalda y restaura la partida
+real):** partida 1 con $12.345 y el semi de Cemento enganchado -> partida 2: misma plata,
+camión a 0 cm, trabajo en viaje con el semi enganchado, plazo 1498 -> 1495 s. Sin probar por
+script: volver al volante y un trabajo ya entregado.
+

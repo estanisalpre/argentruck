@@ -10,7 +10,7 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | 2 | Vehículo (Chaos Vehicles, motor, caja secuencial) | Validada (2026-10-14); tablero, luces y freno de estacionamiento al final |
 | 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
-| 5 | Inmersión (necesidades, mate, descanso) | — |
+| 5 | Inmersión (guardado, combustible, necesidades, mate, descanso) | En curso (`fase-5/inmersion`) |
 | 6 | Mundo argentino (primera región) | — |
 | 7 | Simulación ampliada | — |
 
@@ -161,5 +161,19 @@ viajar, entregar y cobrar. Pesos argentinos (valores de prueba).
    en el acopio, se cobra una sola vez con descuento por demora, plata en el HUD; el semi
    descargado se retira y el tablero repone otro (D-026). La plata aún no se guarda al cerrar.
 
-Fuera de esta fase: documentación legal real (regla 7), combustible/peajes, guardado de partida.
+Fuera de esta fase: documentación legal real (regla 7), combustible/peajes, guardado de partida
+(este último pasó a la 5.0).
+
+## Fase 5 — Inmersión (rama `fase-5/inmersion`)
+
+Orden acordado con el usuario (2026-10-15): primero que la plata ganada se conserve y tenga
+en qué gastarse.
+
+0. **Guardado de partida** (hecho, verificado por script, pendiente de probar): plata, camión,
+   jugador y trabajo en curso; autoguardado cada 60 s, al cobrar y al salir (D-027).
+1. **Combustible y estación de servicio**: consumo según carga y régimen, medidor en el HUD,
+   motor que se apaga sin gasoil, carga pagando (cierra los "gastos" de la Fase 4).
+2. **Necesidades**: cansancio, hambre y sed en el HUD.
+3. **Mate y comida**.
+4. **Descanso** (dormir en cabina o parador) y reloj del día.
 

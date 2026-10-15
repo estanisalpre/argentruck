@@ -19,6 +19,7 @@
 #include "Gameplay/Jobs/GateGuard.h"
 #include "Gameplay/Jobs/PayDesk.h"
 #include "Gameplay/Economy/WalletSubsystem.h"
+#include "Core/SaveGameSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Camera/PlayerCameraManager.h"
 
@@ -183,6 +184,19 @@ void AArgenTruckHUD::DrawJobInfo()
 		float Width = 0.f, Height = 0.f;
 		GetTextSize(Money, Width, Height, GEngine->GetMediumFont());
 		DrawText(Money, FLinearColor(0.4f, 1.f, 0.5f), Canvas->ClipX - Width - 30.f, 30.f, GEngine->GetMediumFont());
+	}
+
+	// "Partida guardada" debajo de la plata, durante 2 s después de cada guardado.
+	if (const USaveGameSubsystem* Saves = GetGameInstance()->GetSubsystem<USaveGameSubsystem>())
+	{
+		const double SavedAt = Saves->GetLastSaveTime();
+		if (SavedAt >= 0.0 && GetWorld()->GetTimeSeconds() - SavedAt < 2.0)
+		{
+			const FString Saved = NSLOCTEXT("ArgenTruckHUD", "Saved", "Partida guardada").ToString();
+			float Width = 0.f, Height = 0.f;
+			GetTextSize(Saved, Width, Height, GEngine->GetMediumFont());
+			DrawText(Saved, FLinearColor(1.f, 1.f, 1.f, 0.6f), Canvas->ClipX - Width - 30.f, 56.f, GEngine->GetMediumFont());
+		}
 	}
 	UFont* Font = GEngine->GetMediumFont();
 	const double Now = GetWorld()->GetTimeSeconds();

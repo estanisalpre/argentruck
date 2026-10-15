@@ -15,6 +15,10 @@ class UWalletSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	/** La billetera desde cualquier lugar con mundo (Blueprint, Python). Ejemplo: Get(this)->GetMoney(). */
+	UFUNCTION(BlueprintPure, Category="Economy", meta=(WorldContext="WorldContextObject"))
+	static UWalletSubsystem* Get(const UObject* WorldContextObject);
+
 	/** Plata actual. Ejemplo: 2100000 = $2.100.000. */
 	UFUNCTION(BlueprintPure, Category="Economy")
 	int64 GetMoney() const { return Money; }
@@ -22,6 +26,9 @@ public:
 	/** Suma (o resta, si es negativo) plata. Ejemplo: AddMoney(-50000) paga un gasto. */
 	UFUNCTION(BlueprintCallable, Category="Economy")
 	void AddMoney(int64 Amount);
+
+	/** Pone la plata en un valor exacto (al cargar la partida). Ejemplo: SetMoney(2100000). */
+	void SetMoney(int64 Amount) { Money = Amount; }
 
 	/** Pesos con separador de miles. Ejemplo: 1150000 -> "$1.150.000"; -500 -> "-$500". */
 	static FText FormatPesos(int64 Amount);

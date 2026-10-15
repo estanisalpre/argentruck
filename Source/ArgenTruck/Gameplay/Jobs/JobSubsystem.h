@@ -66,6 +66,14 @@ class UJobSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	/** El subsistema desde cualquier lugar con mundo (Blueprint, Python). */
+	UFUNCTION(BlueprintPure, Category="Jobs", meta=(WorldContext="WorldContextObject"))
+	static UJobSubsystem* Get(const UObject* WorldContextObject);
+
+	/** Etapa del trabajo en curso (None = sin trabajo). */
+	UFUNCTION(BlueprintPure, Category="Jobs")
+	EJobStage GetStage() const { return ActiveJob.Stage; }
+
 	/**
 	 * Toma un contrato. Devuelve false si ya hay uno en curso (se hace de a uno).
 	 * Ejemplo: AcceptContract("Cemento", Fila, Semi, 120.0) -> etapa PickUp (buscar ese semi).
@@ -84,6 +92,13 @@ public:
 	 * se ENTREGA (devuelve true). Si se soltó en otro lado, hay que volver a buscarlo.
 	 */
 	bool OnTrailerUncoupled(ATrailerVehicle* Trailer);
+
+	/**
+	 * Vuelve a poner un trabajo guardado (al cargar la partida). El plazo sigue desde lo que
+	 * quedaba. Ejemplo: Cemento, en viaje, quedaban 12 min -> sigue en viaje con 12 min.
+	 */
+	void RestoreJob(FName ContractId, const FCargoContract& Contract, ATrailerVehicle* Trailer, EJobStage Stage,
+		double SecondsLeft, ADeliveryBay* Bay, double NowSeconds);
 
 	/** Seguridad asigna la dársena donde descargar. Ejemplo: AssignBay(PuertaA5). */
 	void AssignBay(ADeliveryBay* Bay);
