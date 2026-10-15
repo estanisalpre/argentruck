@@ -19,7 +19,9 @@ public class ArgenTruck : ModuleRules
 			// Física de vehículos (Fase 2): AWheeledVehiclePawn, ruedas, motor y caja de Chaos.
 			"ChaosVehicles",
 			"ChaosVehiclesCore",
-			"PhysicsCore"
+			"PhysicsCore",
+			// Sonido de motor sintetizado (USynthComponent).
+			"AudioMixer"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

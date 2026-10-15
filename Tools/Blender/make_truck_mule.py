@@ -2,8 +2,9 @@
 
 Qué produce:
   - SourceArt/Vehicles/Trucks/Mule/SKM_TruckMule.fbx: malla esquelética con un hueso raíz
-    ("root") y un hueso por rueda ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr").
-    Cada rueda (cubierta + llanta) está pegada 100 % a su hueso; el resto, a "root".
+    ("root"), uno por rueda ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"), la cabina ("cab",
+    con suspensión propia) y el volante ("steering_wheel", cuelga de la cabina).
+    Cada pieza está pegada 100 % a su hueso; chasis, tanque, escalones, etc., a "root".
   - Opcional (--renders <carpeta>): imágenes de control desde varios ángulos, con una
     persona de 1,75 m como referencia de escala.
 
@@ -49,6 +50,14 @@ CAB_WIDTH = 2.48
 CAB_FLOOR = 1.25            # altura de la parte baja de la cabina
 CAB_ROOF = 3.55
 DEFLECTOR_TOP = 3.90        # altura total con deflector de techo
+
+# Cabina con suspensión propia (hueso "cab"): pivota en el piso de la cabina.
+CAB_PIVOT = (2.10, 0.0, CAB_FLOOR)
+# Volante (hueso "steering_wheel", cuelga de "cab"): frente al asiento del conductor (+Y en
+# Blender = izquierda), columna inclinada 60° sobre la horizontal apuntando al conductor.
+STEERING_WHEEL_CENTER = (2.88, 0.62, 2.42)
+STEERING_WHEEL_RADIUS = 0.22      # aro de 44 cm
+STEERING_COLUMN_TILT = 30.0       # grados del eje respecto de la vertical (hacia atrás)
 
 FRONT_X = WHEELBASE / 2 + FRONT_OVERHANG
 REAR_X = -(WHEELBASE / 2 + REAR_OVERHANG)
@@ -174,19 +183,19 @@ def build_body(m):
     # Cabina (cab-over: el eje delantero queda debajo) y deflector de techo.
     cab_x0 = FRONT_X - CAB_LENGTH
     half_w = CAB_WIDTH / 2
-    box("Cab", cab_x0, FRONT_X - 0.05, -half_w, half_w, CAB_FLOOR, CAB_ROOF, m["M_Body"], bevel=0.08)
+    box("Cab", cab_x0, FRONT_X - 0.05, -half_w, half_w, CAB_FLOOR, CAB_ROOF, m["M_Body"], "cab", bevel=0.08)
     box("RoofDeflector", cab_x0 + 0.30, FRONT_X - 0.40, -half_w + 0.10, half_w - 0.10, CAB_ROOF, DEFLECTOR_TOP,
-        m["M_Body"], bevel=0.10)
+        m["M_Body"], "cab", bevel=0.10)
 
     # Parabrisas, ventanillas, parrilla y faros.
-    box("Windshield", FRONT_X - 0.07, FRONT_X - 0.03, -half_w + 0.12, half_w - 0.12, 2.35, 3.30, m["M_Glass"])
+    box("Windshield", FRONT_X - 0.07, FRONT_X - 0.03, -half_w + 0.12, half_w - 0.12, 2.35, 3.30, m["M_Glass"], "cab")
     for side in (1, -1):
         y = side * (half_w + 0.005)
         box(f"SideWindow_{'L' if side > 0 else 'R'}", FRONT_X - 0.95, FRONT_X - 0.25, y - 0.01, y + 0.01,
-            2.40, 3.20, m["M_Glass"])
+            2.40, 3.20, m["M_Glass"], "cab")
         box(f"Headlight_{'L' if side > 0 else 'R'}", FRONT_X - 0.07, FRONT_X - 0.02, side * (half_w - 0.45),
-            side * (half_w - 0.12), 1.40, 1.58, m["M_Light"])
-    box("Grille", FRONT_X - 0.08, FRONT_X - 0.02, -0.80, 0.80, 1.45, 2.20, m["M_Chassis"])
+            side * (half_w - 0.12), 1.40, 1.58, m["M_Light"], "cab")
+    box("Grille", FRONT_X - 0.08, FRONT_X - 0.02, -0.80, 0.80, 1.45, 2.20, m["M_Chassis"], "cab")
     box("Bumper", FRONT_X - 0.20, FRONT_X + 0.05, -half_w + 0.02, half_w - 0.02, 0.55, 1.00, m["M_Chassis"], bevel=0.04)
 
     # Escalones de ambas puertas y espejos.
@@ -196,9 +205,9 @@ def build_body(m):
             box(f"Step_{s}{j}", FRONT_X - 0.85, FRONT_X - 0.40, side * (half_w - 0.30), side * (half_w - 0.02),
                 z - 0.03, z + 0.03, m["M_Chassis"])
         box(f"MirrorArm_{s}", FRONT_X - 0.35, FRONT_X - 0.30, side * half_w, side * (half_w + 0.25), 2.95, 3.00,
-            m["M_Chassis"])
+            m["M_Chassis"], "cab")
         box(f"Mirror_{s}", FRONT_X - 0.36, FRONT_X - 0.29, side * (half_w + 0.20), side * (half_w + 0.32), 2.55, 3.05,
-            m["M_Chassis"])
+            m["M_Chassis"], "cab")
 
     # Tanque de combustible (lado conductor), caja de baterías/tanques de aire y escape.
     cylinder("FuelTank", (0.20, rail_y + 0.40, 0.72), 0.33, 1.20, "X", m["M_Rim"], verts=32)
@@ -220,6 +229,39 @@ def build_body(m):
     for side in (1, -1):
         box(f"TailLight_{'L' if side > 0 else 'R'}", REAR_X - 0.07, REAR_X - 0.04, side * 0.70, side * 0.95,
             0.65, 0.75, m["M_Light"])
+
+
+def build_steering_wheel(m):
+    """Volante: aro, 3 rayos (3, 9 y 6 en punto), marca clara a las 12 y "logo" central con una
+    barra descentrada (para que se note el giro). Se arma acostado (eje Z) y después se inclina
+    y se ubica frente al asiento. Todo va al hueso "steering_wheel"."""
+    g = "steering_wheel"
+    parts = []
+    bpy.ops.mesh.primitive_torus_add(major_radius=STEERING_WHEEL_RADIUS, minor_radius=0.02,
+                                     major_segments=48, minor_segments=12, location=(0.0, 0.0, 0.0))
+    parts.append(finish_part(bpy.context.active_object, "SW_Rim", m["M_Chassis"], g, smooth=True))
+    parts.append(cylinder("SW_Hub", (0.0, 0.0, 0.0), 0.055, 0.06, "Z", m["M_Rim"], g))
+    r = STEERING_WHEEL_RADIUS
+    spokes = ((0.0, r * 0.6, 0.035, r * 0.8), (0.0, -r * 0.6, 0.035, r * 0.8), (-r * 0.6, 0.0, r * 0.8, 0.035))
+    for i, (x, y, sx, sy) in enumerate(spokes):
+        parts.append(box(f"SW_Spoke{i}", x - sx / 2, x + sx / 2, y - sy / 2, y + sy / 2, -0.0075, 0.0075, m["M_Chassis"], g))
+    # Local +X = "arriba" del volante (las 12) una vez inclinado hacia el conductor.
+    parts.append(box("SW_TopMark", r - 0.025, r + 0.025, -0.025, 0.025, -0.025, 0.025, m["M_Light"], g))
+    parts.append(cylinder("SW_Logo", (0.0, 0.0, 0.035), 0.04, 0.012, "Z", m["M_Light"], g))
+    parts.append(box("SW_LogoBar", 0.0, 0.035, -0.008, 0.008, 0.041, 0.046, m["M_Chassis"], g))
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    wheel = bpy.context.active_object
+    wheel.name = "SteeringWheel"
+    # Rotar en Y lleva el eje Z hacia atrás (-X): el volante "mira" al conductor.
+    wheel.rotation_euler = (0.0, math.radians(-STEERING_COLUMN_TILT), 0.0)
+    wheel.location = STEERING_WHEEL_CENTER
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    wheel.select_set(False)
 
 
 def build_armature():
@@ -248,6 +290,17 @@ def build_armature():
         b.tail = (x, y + 0.3, R)
         b.roll = 0.0
         b.parent = root
+    # Cabina (cuelga de root) y volante (cuelga de la cabina: se inclina con ella).
+    cab = bones.new("cab")
+    cab.head = CAB_PIVOT
+    cab.tail = (CAB_PIVOT[0], CAB_PIVOT[1] + 0.3, CAB_PIVOT[2])
+    cab.roll = 0.0
+    cab.parent = root
+    sw = bones.new("steering_wheel")
+    sw.head = STEERING_WHEEL_CENTER
+    sw.tail = (STEERING_WHEEL_CENTER[0], STEERING_WHEEL_CENTER[1] + 0.3, STEERING_WHEEL_CENTER[2])
+    sw.roll = 0.0
+    sw.parent = cab
     bpy.ops.object.mode_set(mode="OBJECT")
     return arm_obj
 
@@ -375,6 +428,7 @@ def main():
     build_body(mats)
     for name, (x, y) in WHEELS.items():
         wheel(name, x, y, mats, dual=name.startswith("wheel_r"))
+    build_steering_wheel(mats)
     arm_obj = build_armature()
     mesh = join_and_skin(arm_obj)
     report(mesh)

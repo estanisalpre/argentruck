@@ -48,7 +48,9 @@ SPEC = {
     "max_rpm": 2200.0,
     "idle_rpm": 600.0,
     "engine_brake_effect": 0.3,
-    "automatic": True,                       # caja manual con embrague: etapa 2.5
+    "engine_rev_up_moi": 20.0,               # diésel pesado: sube de vueltas despacio
+    "engine_rev_down_rate": 400.0,
+    "automatic": False,                      # secuencial: Shift sube, Ctrl baja (embrague: más adelante)
     "forward_gear_ratios": [12.3, 8.6, 6.1, 4.3, 3.1, 2.2, 1.6, 1.25, 1.0],
     "reverse_gear_ratios": [11.0],
     "final_ratio": 3.4,
@@ -56,18 +58,20 @@ SPEC = {
     "change_down_rpm": 1100.0,
     "gear_change_time": 0.6,
 }
-# Resortes en N/cm (Chaos multiplica por 100 y usa cm). Objetivo: ~5 cm de hundimiento quieto
-# dentro de los 10 cm de recorrido (si hace tope, Chaos aplica fuerzas enormes y vuelca).
-# Carga por rueda: adelante ~27.000 N (65 % del peso), atrás ~14.600 N -> 5000 y 3000 N/cm.
-AXLE_COMMON = {"spring_preload": 0.0, "damping_ratio": 0.5, "max_raise": 10.0, "max_drop": 10.0,
-               "rollbar_scaling": 0.15, "cornering_stiffness": 5000.0, "friction_multiplier": 3.0,
+# Suspensión NEUMÁTICA (camión de ruta moderno, ~1 oscilación por segundo): resortes en N/cm
+# (Chaos multiplica por 100 y usa cm). Carga por rueda: adelante ~27.000 N, atrás ~14.600 N ->
+# hundimiento quieto ~15 cm, dentro de los 20 cm de recorrido (si hace tope, Chaos aplica
+# fuerzas enormes y vuelca). Amortiguación alta para que vuelva lento y casi sin mecerse.
+# Medido con simulate_truck_drive.py: chasis 2° de cabeceo al frenar y 3,7° en curva.
+AXLE_COMMON = {"spring_preload": 0.0, "damping_ratio": 1.2, "max_raise": 20.0, "max_drop": 15.0,
+               "rollbar_scaling": 0.1, "cornering_stiffness": 5000.0, "friction_multiplier": 3.0,
                "max_brake_torque": 8000.0}
-FRONT_AXLE = dict(AXLE_COMMON, spring_rate=5000.0, max_handbrake_torque=0.0, max_steer_angle=35.0)
-REAR_AXLE = dict(AXLE_COMMON, spring_rate=3000.0, max_handbrake_torque=16000.0, max_steer_angle=0.0)
-# Volante simulado (ver FTruckSteeringSpec): 2 vueltas por lado.
-STEERING = {"steering_wheel_max_angle": 720.0, "turn_rate_low_speed": 360.0, "turn_rate_high_speed": 90.0,
-            "high_speed_kmh": 80.0, "return_rate_stopped": 15.0, "return_rate_moving": 240.0,
-            "return_full_speed_kmh": 40.0}
+FRONT_AXLE = dict(AXLE_COMMON, spring_rate=1800.0, max_handbrake_torque=0.0, max_steer_angle=50.0)  # real: 45–50°
+REAR_AXLE = dict(AXLE_COMMON, spring_rate=1000.0, max_handbrake_torque=16000.0, max_steer_angle=0.0)
+# Volante simulado (ver FTruckSteeringSpec): valores ajustados por el usuario (2026-10-14).
+STEERING = {"steering_wheel_max_angle": 900.0, "turn_rate_low_speed": 360.0, "turn_rate_high_speed": 720.0,
+            "high_speed_kmh": 20.0, "return_rate_stopped": 100.0, "return_rate_moving": 900.0,
+            "return_full_speed_kmh": 20.0}
 
 # Geometría de cada rueda (va con la malla, no con el Spec): radio, ancho, masa, tracción.
 WHEEL_FRONT = {"wheel_radius": 52.2, "wheel_width": 29.5, "wheel_mass": 100.0,   # 295/80 R22.5
@@ -82,6 +86,7 @@ DOOR_HALF_SIZE = (42.0, 8.0, 95.0)
 DRIVER_SEAT = (250.0, -62.0, 225.0)
 CABIN_CAMERA = (10.0, 0.0, 60.0)       # relativa al asiento: ojos a ~2,85 m del piso
 EXIT_POINT = (265.0, -200.0, 0.0)      # pies del personaje al bajar
+ENGINE_SOUND = (210.0, 0.0, 100.0)     # motor: debajo de la cabina, entre los largueros
 EXTERIOR_ARM = (0.0, 0.0, 300.0)
 EXTERIOR_ARM_LENGTH = 1400.0
 
@@ -178,12 +183,17 @@ ia_throttle = get_or_create_action("IA_Throttle", AXIS)
 ia_brake = get_or_create_action("IA_Brake", AXIS)
 ia_steering = get_or_create_action("IA_Steering", AXIS)
 ia_handbrake = get_or_create_action("IA_Handbrake", unreal.InputActionValueType.BOOLEAN)
+ia_engine = get_or_create_action("IA_EngineToggle", unreal.InputActionValueType.BOOLEAN)
+ia_shift_up = get_or_create_action("IA_ShiftUp", unreal.InputActionValueType.BOOLEAN)
+ia_shift_down = get_or_create_action("IA_ShiftDown", unreal.InputActionValueType.BOOLEAN)
 
 imc = eal.load_asset(f"{CONTEXTS}/IMC_Vehicle")
 wanted = [(ia_throttle, "W", False), (ia_brake, "S", False), (ia_steering, "D", False),
           (ia_steering, "A", True), (ia_handbrake, "SpaceBar", False),
           (ia_throttle, "Gamepad_RightTriggerAxis", False), (ia_brake, "Gamepad_LeftTriggerAxis", False),
-          (ia_steering, "Gamepad_LeftX", False)]
+          (ia_steering, "Gamepad_LeftX", False),
+          (ia_engine, "E", False), (ia_shift_up, "LeftShift", False), (ia_shift_down, "LeftControl", False),
+          (ia_shift_up, "Gamepad_RightShoulder", False), (ia_shift_down, "Gamepad_LeftShoulder", False)]
 existing = {(m.get_editor_property("action").get_name() if m.get_editor_property("action") else None,
              str(m.get_editor_property("key").get_editor_property("key_name")))
             for m in imc.get_editor_property("default_key_mappings").get_editor_property("mappings")}
@@ -257,24 +267,48 @@ if torque is None:
 
 # Data Asset DA_Truck_Mule: todos los números del camión.
 spec_path = f"{SPEC_DIR}/DA_Truck_Mule"
+# Si ya existe NO se pisa: el Data Asset es la fuente de verdad y el usuario lo ajusta en el
+# editor. Los valores de arriba son solo los iniciales para crearlo desde cero.
 spec = eal.load_asset(spec_path)
 if spec is None:
     da_factory = unreal.DataAssetFactory()
     da_factory.set_editor_property("data_asset_class", unreal.TruckSpec)
     spec = tools.create_asset("DA_Truck_Mule", SPEC_DIR, unreal.TruckSpec, da_factory)
-for name, value in SPEC.items():
-    spec.set_editor_property(name, vec(value) if name == "center_of_mass" else value)
-spec.set_editor_property("torque_curve", torque)
-for prop, data, struct in (("front_axle", FRONT_AXLE, unreal.TruckAxleSpec),
-                           ("rear_axle", REAR_AXLE, unreal.TruckAxleSpec),
-                           ("steering", STEERING, unreal.TruckSteeringSpec)):
-    value = struct()
-    apply_props(value, data)
-    spec.set_editor_property(prop, value)
+    for name, value in SPEC.items():
+        spec.set_editor_property(name, vec(value) if name == "center_of_mass" else value)
+    for prop, data, struct in (("front_axle", FRONT_AXLE, unreal.TruckAxleSpec),
+                               ("rear_axle", REAR_AXLE, unreal.TruckAxleSpec),
+                               ("steering", STEERING, unreal.TruckSteeringSpec)):
+        value = struct()
+        apply_props(value, data)
+        spec.set_editor_property(prop, value)
+else:
+    unreal.log("TRUCKSETUP: DA_Truck_Mule ya existe: se respetan sus valores")
+if spec.get_editor_property("torque_curve") is None:
+    spec.set_editor_property("torque_curve", torque)
 spec.modify()
 eal.save_loaded_asset(spec, only_if_is_dirty=False)
 
-bp, cdo = new_blueprint("BP_TruckMule", MULE, unreal.load_class(None, "/Script/ArgenTruck.TruckVehicle"))
+# BP_TruckBase: padre común de TODOS los camiones, con los controles ya asignados. Un camión
+# nuevo hereda de él y solo agrega malla, Spec, ruedas y puntos de puerta/asiento.
+BASE_DIR = "/Game/ArgenTruck/Vehicles/Base"
+base_bp = eal.load_asset(f"{BASE_DIR}/BP_TruckBase")
+if base_bp is None:
+    base_bp, base_cdo = new_blueprint("BP_TruckBase", BASE_DIR, unreal.load_class(None, "/Script/ArgenTruck.TruckVehicle"))
+else:
+    base_cdo = unreal.get_default_object(base_bp.generated_class())
+for prop, path in (("mouse_look_action", "IA_MouseLook"), ("look_action", "IA_Look"),
+                   ("exit_action", "IA_ExitVehicle"), ("toggle_camera_action", "IA_ToggleCamera"),
+                   ("throttle_action", "IA_Throttle"), ("brake_action", "IA_Brake"),
+                   ("steering_action", "IA_Steering"), ("handbrake_action", "IA_Handbrake"),
+                   ("engine_action", "IA_EngineToggle"), ("shift_up_action", "IA_ShiftUp"),
+                   ("shift_down_action", "IA_ShiftDown")):
+    base_cdo.set_editor_property(prop, eal.load_asset(f"{ACTIONS}/{path}"))
+base_bp.modify()
+unreal.BlueprintEditorLibrary.compile_blueprint(base_bp)
+eal.save_loaded_asset(base_bp, only_if_is_dirty=False)
+
+bp, cdo = new_blueprint("BP_TruckMule", MULE, base_bp.generated_class())
 cdo.get_editor_property("mesh").set_editor_property("skeletal_mesh_asset", skm)
 cdo.set_editor_property("spec", spec)
 
@@ -304,16 +338,12 @@ door.set_editor_property("box_extent", vec(DOOR_HALF_SIZE))
 cdo.get_editor_property("driver_seat").set_editor_property("relative_location", vec(DRIVER_SEAT))
 cdo.get_editor_property("cabin_camera").set_editor_property("relative_location", vec(CABIN_CAMERA))
 cdo.get_editor_property("exit_point").set_editor_property("relative_location", vec(EXIT_POINT))
+cdo.get_editor_property("engine_sound").set_editor_property("relative_location", vec(ENGINE_SOUND))
 arm = cdo.get_editor_property("exterior_spring_arm")
 arm.set_editor_property("relative_location", vec(EXTERIOR_ARM))
 arm.set_editor_property("target_arm_length", EXTERIOR_ARM_LENGTH)
 
-for prop, path in (("mouse_look_action", "IA_MouseLook"), ("look_action", "IA_Look"),
-                   ("exit_action", "IA_ExitVehicle"), ("toggle_camera_action", "IA_ToggleCamera"),
-                   ("throttle_action", "IA_Throttle"), ("brake_action", "IA_Brake"),
-                   ("steering_action", "IA_Steering"), ("handbrake_action", "IA_Handbrake")):
-    cdo.set_editor_property(prop, eal.load_asset(f"{ACTIONS}/{path}"))
-
+# Los controles los hereda de BP_TruckBase.
 bp.modify()
 unreal.BlueprintEditorLibrary.compile_blueprint(bp)
 

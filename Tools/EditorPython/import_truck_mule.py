@@ -30,6 +30,8 @@ EXPECTED_BONES = {
     "wheel_fr": (185.0, 102.5, 52.2),
     "wheel_rl": (-185.0, -91.0, 52.2),
     "wheel_rr": (-185.0, 91.0, 52.2),
+    "cab": (210.0, 0.0, 125.0),                 # pivote de la suspensión de cabina
+    "steering_wheel": (288.0, -62.0, 242.0),    # volante, frente al conductor (-Y)
 }
 TOLERANCE = 1.0  # cm
 

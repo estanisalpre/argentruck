@@ -96,7 +96,7 @@ de la siguiente.
    5 huesos en su lugar, lado conductor en -Y, esqueleto conectado y colores (verificado desde
    disco con `check_truck_mule.py`).
    El Physics Asset no se generó en la importación: se arma a medida en la etapa 2.2.
-2. **Chaos Vehicles básico** (armado y verificado por script, pendiente de probar manejando).
+2. ✅ **Chaos Vehicles básico** (validado en editor, 2026-10-14).
    `ATruckVehicle` hereda de `AWheeledVehiclePawn`. `BP_TruckMule` (8,5 t, motor 2300 Nm,
    caja automática de 9 marchas, tracción trasera) reemplaza al camión de cajas en la playa;
    armado por `setup_truck_mule.py`, verificado con `check_truck_mule_physics.py` (D-016).
@@ -107,9 +107,12 @@ de la siguiente.
    Blueprint con el nodo Wheel Controller).
    **Ajuste de manejo (en curso, pedido del usuario):** (a) ✅ `UTruckSpec` / `DA_Truck_Mule`
    con todos los números, reutilizable por cualquier camión (D-017), verificado por script;
-   (b) volante simulado (D-017), pendiente de probar; (c) suspensión más suave (inclinación en
-   curvas y cabeceo al frenar con retorno lento), con maniobras automáticas para medir;
-   (d) balanceo de cabina (cámara) estilo ETS2.
+   (b) ✅ volante simulado (D-017), ajustado por el usuario; (c) ✅ ruedas animadas, volante
+   visible y suspensión de cabina (D-018), validados en editor (2026-10-14);
+   (d) suspensión neumática del chasis (D-019), medida con `simulate_truck_drive.py`;
+   (e) motor con arranque (E) y caja secuencial (Shift/Ctrl) (D-019). (d) y (e) verificados
+   por script, pendientes de probar en el editor. (f) Sonido de motor sintetizado y cambios
+   sin tirón (D-020), pendientes de probar.
 3. **Prueba del tren motriz.** Decidir con números si alcanza la transmisión de Chaos o se
    escribe un modelo propio de motor/embrague/caja que entregue par a las ruedas.
 4. **Motor.** Arranque y apagado, ralentí, RPM, curva de par en `Curve_`.

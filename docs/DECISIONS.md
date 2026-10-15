@@ -291,3 +291,73 @@ todos los camiones y un volante "tipo Euro Truck Simulator".
   (15°/s detenido → 240°/s desde 40 km/h). 720° por lado = ruedas a 35°. Las ruedas siguen
   al volante; el retardo propio de Chaos en la dirección se anula. Al bajarse, el volante
   queda donde estaba. HUD y diagnóstico muestran el ángulo del volante.
+
+## D-018 · Animación del camión en C++, suspensión de cabina y volante visible
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Decisión:**
+- `UTruckAnimInstance` (C++, sin Animation Blueprint): `ATruckVehicle` la asigna sola a su
+  malla. Mueve los huesos de las ruedas con el giro, la dirección y la suspensión que calcula
+  Chaos (misma convención que el nodo Wheel Controller de Epic), el hueso `cab` con la
+  suspensión de cabina y `steering_wheel` con el volante simulado. Cualquier camión con huesos
+  así nombrados la usa sin hacer nada (nombres y eje de la columna configurables en el BP).
+- **Suspensión de cabina** (`FCabSuspension`, C++ puro): resorte-amortiguador por eje que
+  sigue la aceleración del chasis. Frenar = nariz abajo, acelerar = atrás, curva = hacia
+  afuera. Parámetros en `UTruckSpec.Cab` (inclinación por g, topes, frecuencia, rebote).
+  El asiento, la cámara de cabina y el conductor van montados en el hueso `cab`.
+- **Mula:** hueso `cab` (pivote en el piso de la cabina, con cabina, deflector, vidrios,
+  faros, parrilla y espejos) y `steering_wheel` (hijo de `cab`; aro de 44 cm, 3 rayos, marca
+  a las 12 y "logo" con barra descentrada; columna a 60° sobre la horizontal).
+- Ruedas delanteras a 50° (real 45–50°). El volante quedó como lo ajustó el usuario
+  (900° por lado y retornos rápidos).
+- `EngineRevUpMOI` / `EngineRevDownRate` en el Spec (20 / 400): con la inercia de motor de
+  auto de Chaos, el motor en punto muerto se aceleraba tanto que la caja automática "cazaba"
+  marchas y el camión no pasaba de ~12 km/h. Con 20 sube de 1ª a 4ª normalmente.
+- `setup_truck_mule.py` ya no pisa un `DA_Truck_Mule` existente.
+
+Corrección validada en editor: el volante gira con ángulo POSITIVO alrededor del eje de la
+columna (Unreal es "mano izquierda"); con el signo negativo, D lo giraba a la izquierda.
+
+**Verificación automática:** `simulate_truck_drive.py` (acelera, frena y dobla solo): cabina
++3,1° al acelerar, −3,6° al frenar, 2° en curva; ruedas animadas; 37 km/h en 5 s.
+
+## D-019 · Motor con arranque, caja secuencial, BP_TruckBase y suspensión neumática
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Decisión:**
+- **Motor** (`ETruckEngineState`: Off / Starting / Running) en `ATruckVehicle`. El camión
+  empieza apagado; **E** (solo en los controles de vehículo, o sea, adentro) arranca: dura
+  `StartDuration` (1,2 s) con vibración de la cámara de **cabina** (en tercera persona no) y
+  queda en ralentí. E de nuevo lo apaga, aun andando. Apagado: sin par (`SetMaxEngineTorque(0)`),
+  rpm 0 en el HUD y **dirección dura** (`EngineOffRateStopped` 5°/s, `EngineOffRateMoving`
+  15°/s). Valores en el Spec.
+- **Caja secuencial** (`bAutomatic = false` en `DA_Truck_Mule`): **Shift** sube, **Ctrl**
+  baja (… 1 → N → R). En secuencial, S es solo freno (`bReverseAsBrake = bAutomatic`).
+  Embrague: más adelante, junto con volantes/joysticks. HUD muestra R / N / número.
+- **`BP_TruckBase`** (`Vehicles/Base/`): padre de todos los camiones con los controles ya
+  asignados (`IA_EngineToggle` E, `IA_ShiftUp` Shift / RB, `IA_ShiftDown` Ctrl / LB y los
+  anteriores). `BP_TruckMule` hereda de él.
+- **Suspensión neumática** en la mula: resortes 1800 / 1000 N/cm, amortiguación 1,2, barra
+  0,1, recorrido 20 / 15 cm. Medido: chasis 2° de cabeceo al frenar y 3,7° en curva (antes
+  0,8° y 1,1°, y volvía en 0,07 s).
+- `apply_truck_spec.py` saltea camiones base sin Spec.
+
+**Sonido:** se evaluaron opciones (sintetizado en C++, grabaciones con licencia libre, paquete
+pago o grabación propia). Recomendado: sintetizado como provisorio; reemplazo con grabaciones
+para el juego final.
+
+## D-020 · Sonido de motor sintetizado y cambios sin tirón
+**Fecha:** 2026-10-14 · **Estado:** vigente (sonido provisorio)
+
+**Decisión:**
+- `UTruckEngineSoundComponent` (subclase de `USynthComponent`, módulo AudioMixer): diésel
+  sintetizado en C++, sin grabaciones. Un "golpe" por explosión (cilindros/2 por vuelta),
+  ruido de combustión que crece con la carga, filtro que se abre al acelerar, burro de
+  arranque (~180 rpm + zumbido) y desvanecimiento al apagar. Sonido 3D, ubicado en el motor
+  (en la mula: 210, 0, 100). Parámetros en `UTruckSpec.EngineSound` (cilindros, volumen,
+  volumen en ralentí, timbre sordo/abierto, burro, distancia). Se reemplazará por grabaciones
+  con licencia (o propias) para el juego final, sin cambiar la lógica.
+- **Cambios sin tirón:** después de entrar cada marcha el par sube de 15 % a 100 % en
+  `ShiftTorqueRampTime` (0,6 s), como soltar el embrague con suavidad; y el acelerador sube
+  a `ThrottleRiseRate` (2/s = de 0 a fondo en 0,5 s) y baja a `ThrottleFallRate` (4/s).
+  El par máximo (2300 Nm) no se tocó: el problema era cómo llegaba a las ruedas.

@@ -20,6 +20,10 @@ count = 0
 for path in eal.list_assets("/Game/ArgenTruck/Vehicles", recursive=True):
     asset = eal.load_asset(path)
     if isinstance(asset, unreal.Blueprint) and unreal.MathLibrary.class_is_child_of(asset.generated_class(), truck_class):
+        # Los camiones "base" (p. ej. BP_TruckBase, que solo trae los controles) no tienen Spec.
+        if unreal.get_default_object(asset.generated_class()).get_editor_property("spec") is None:
+            unreal.log(f"APPLYSPEC: {asset.get_name()}: sin Spec (camión base), se saltea")
+            continue
         for line in apply_spec_to_truck(asset):
             unreal.log(f"APPLYSPEC: {asset.get_name()}: {line}")
         count += 1

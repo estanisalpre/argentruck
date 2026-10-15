@@ -11,6 +11,7 @@
 #include "CoreMinimal.h"
 #include "WheeledVehiclePawn.h"
 #include "Interaction/Interactable.h"
+#include "Vehicles/CabSuspension.h"
 #include "TruckVehicle.generated.h"
 
 class UBoxComponent;
@@ -19,7 +20,17 @@ class USpringArmComponent;
 class UInputAction;
 class UChaosWheeledVehicleMovementComponent;
 class UTruckSpec;
+class UTruckEngineSoundComponent;
 struct FInputActionValue;
+
+/** Estado del motor. Ejemplo: Off -> (E) -> Starting 1,2 s -> Running -> (E) -> Off. */
+UENUM(BlueprintType)
+enum class ETruckEngineState : uint8
+{
+	Off,
+	Starting,
+	Running
+};
 
 /**
  * Camión base. La raíz es la malla esquelética del vehículo (heredada de AWheeledVehiclePawn);
@@ -63,6 +74,10 @@ class ATruckVehicle : public AWheeledVehiclePawn, public IInteractable
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<UCameraComponent> ExteriorCamera;
 
+	/** Sonido del motor (sintetizado). Ubicarlo donde está el motor en el BP del camión. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UTruckEngineSoundComponent> EngineSound;
+
 protected:
 	/**
 	 * Especificación del modelo (masa, motor, caja, ejes, volante). Ver UTruckSpec.
@@ -70,6 +85,21 @@ protected:
 	 */
 	UPROPERTY(EditDefaultsOnly, Category="Truck")
 	TObjectPtr<UTruckSpec> Spec;
+
+	/** Hueso de la cabina (se inclina con su suspensión; el asiento va montado en él). */
+	UPROPERTY(EditDefaultsOnly, Category="Truck|Visual")
+	FName CabBoneName = TEXT("cab");
+
+	/** Hueso del volante de la cabina (gira según el volante simulado). */
+	UPROPERTY(EditDefaultsOnly, Category="Truck|Visual")
+	FName SteeringWheelBoneName = TEXT("steering_wheel");
+
+	/**
+	 * Eje de la columna de dirección, en el espacio de la cabina, apuntando HACIA el conductor.
+	 * Ejemplo: (-0.5, 0, 0.87) = columna inclinada 60° sobre la horizontal (volante "acostado").
+	 */
+	UPROPERTY(EditDefaultsOnly, Category="Truck|Visual")
+	FVector SteeringWheelAxis = FVector(-0.5f, 0.f, 0.866f);
 
 	/** Texto que se muestra al mirar la puerta. Ejemplo: "[F] Subir al camión". */
 	UPROPERTY(EditDefaultsOnly, Category="Truck|Entry")
@@ -111,6 +141,17 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> HandbrakeAction;
 
+	/** Arrancar / apagar el motor (E). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> EngineAction;
+
+	/** Caja secuencial: subir marcha (Shift) y bajar marcha (Ctrl). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> ShiftUpAction;
+
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> ShiftDownAction;
+
 public:
 	/** Crea los componentes. Sus posiciones reales y la física se cargan en el Blueprint hijo. */
 	ATruckVehicle(const FObjectInitializer& ObjectInitializer);
@@ -131,7 +172,41 @@ public:
 	UFUNCTION(BlueprintPure, Category="Truck|Steering")
 	float GetSteeringWheelAngle() const { return SteeringWheelAngle; }
 
-	/** Avanza el volante simulado (ver UpdateSteering) mientras hay conductor. */
+	/** Motor: E alterna. Arrancar tarda Spec->StartDuration (con vibración en la cabina). */
+	UFUNCTION(BlueprintCallable, Category="Truck|Engine")
+	void ToggleEngine();
+
+	UFUNCTION(BlueprintCallable, Category="Truck|Engine")
+	void StartEngine();
+
+	/** Apaga el motor: sin aceleración y sin dirección asistida (volante duro). */
+	UFUNCTION(BlueprintCallable, Category="Truck|Engine")
+	void StopEngine();
+
+	UFUNCTION(BlueprintPure, Category="Truck|Engine")
+	ETruckEngineState GetEngineState() const { return EngineState; }
+
+	/** Rpm para mostrar: 0 apagado, subiendo al arrancar, las de Chaos en marcha. */
+	UFUNCTION(BlueprintPure, Category="Truck|Engine")
+	float GetDisplayedRPM() const;
+
+	/** Caja secuencial: sube/baja una marcha (... 2 -> 1 -> N -> R). Sin efecto en automática. */
+	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
+	void ShiftUp();
+
+	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
+	void ShiftDown();
+
+	/** Datos para la animación (UTruckAnimInstance). */
+	FORCEINLINE FName GetCabBoneName() const { return CabBoneName; }
+	FORCEINLINE FName GetSteeringWheelBoneName() const { return SteeringWheelBoneName; }
+	FORCEINLINE FVector GetSteeringWheelAxis() const { return SteeringWheelAxis; }
+
+	/** Inclinación actual de la cabina (pitch = adelante/atrás, roll = costado), grados. */
+	UFUNCTION(BlueprintPure, Category="Truck|Cab")
+	FRotator GetCabRotation() const { return CabSuspension.GetRotation(); }
+
+	/** Cada cuadro: volante simulado (con conductor) y suspensión de la cabina (siempre). */
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Pasa de cabina a exterior o al revés. Ejemplo: en cabina, C → vista de afuera. */
@@ -186,8 +261,47 @@ private:
 	/** Hacia dónde se empuja el volante: -1 (A), 0 (nada), 1 (D) o intermedio con joystick. */
 	float SteeringInput = 0.f;
 
+	/**
+	 * Motor: aplica el acelerador solo si está en marcha y avanza el arranque. Mientras arranca,
+	 * si se ve desde la cabina, la cámara vibra (en tercera persona, no).
+	 */
+	void UpdateEngine(float DeltaSeconds);
+
+	/** Le da o le quita el par al motor de Chaos según el estado (apagado = 0 Nm). */
+	void ApplyEngineTorque();
+
+	/** Lo que pide el pie en el acelerador (se aplica en UpdateEngine). */
+	float ThrottleInput = 0.f;
+
+	ETruckEngineState EngineState = ETruckEngineState::Off;
+
+	/** Segundos desde que empezó el arranque. */
+	float StartElapsed = 0.f;
+
+	/**
+	 * Par progresivo después de cada cambio: al entrar una marcha el par sube de 15 % a 100 % en
+	 * Spec->ShiftTorqueRampTime (como soltar el embrague con suavidad). Devuelve la fracción
+	 * actual. Ejemplo: 0,3 s después de pasar a 3ª, con 0,6 s de rampa, ~55 %.
+	 */
+	float UpdateShiftTorqueRamp(float DeltaSeconds);
+
+	int32 LastGear = 0;
+	float ShiftRampElapsed = 100.f;
+	float AppliedTorqueFactor = -1.f;
+
 	/** Ángulo actual del volante, grados. */
 	float SteeringWheelAngle = 0.f;
+
+	/**
+	 * Suspensión de la cabina: mide la aceleración del chasis (cambio de velocidad) y la pasa
+	 * al simulador. Ejemplo: frenar de 60 a 0 en 4 s ≈ -0,42 g -> la cabina se va adelante.
+	 */
+	void UpdateCab(float DeltaSeconds);
+
+	FCabSuspension CabSuspension;
+	FVector LastVelocity = FVector::ZeroVector;
+	FVector SmoothedAcceleration = FVector::ZeroVector;
+	bool bHasLastVelocity = false;
 
 	/** Deja el camión quieto y frenado (sin conductor). */
 	void ApplyParkedState();

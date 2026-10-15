@@ -38,6 +38,8 @@ void UTruckMovementComponent::ApplySpec(const UTruckSpec& Spec)
 	EngineSetup.MaxRPM = Spec.MaxRPM;
 	EngineSetup.EngineIdleRPM = Spec.IdleRPM;
 	EngineSetup.EngineBrakeEffect = Spec.EngineBrakeEffect;
+	EngineSetup.EngineRevUpMOI = Spec.EngineRevUpMOI;
+	EngineSetup.EngineRevDownRate = Spec.EngineRevDownRate;
 	if (Spec.TorqueCurve)
 	{
 		EngineSetup.TorqueCurve.ExternalCurve = Spec.TorqueCurve;
@@ -52,10 +54,18 @@ void UTruckMovementComponent::ApplySpec(const UTruckSpec& Spec)
 	TransmissionSetup.ChangeDownRPM = Spec.ChangeDownRPM;
 	TransmissionSetup.GearChangeTime = Spec.GearChangeTime;
 
+	// Automática: S frena y, detenido, da marcha atrás. Secuencial: S es SOLO freno (la reversa
+	// se elige con la caja, Ctrl hasta R).
+	bReverseAsBrake = Spec.bAutomatic;
+
 	// La suavidad de la dirección la da el volante simulado (ATruckVehicle): Chaos tiene que
 	// seguirlo sin agregar su propio retraso.
 	SteeringInputRate.RiseRate = 100.f;
 	SteeringInputRate.FallRate = 100.f;
+
+	// Acelerador progresivo (evita el tirón con la W, que es todo o nada).
+	ThrottleInputRate.RiseRate = Spec.ThrottleRiseRate;
+	ThrottleInputRate.FallRate = Spec.ThrottleFallRate;
 }
 
 void UTruckMovementComponent::WarnIfWheelsDifferFromSpec(const UTruckSpec& Spec) const

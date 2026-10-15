@@ -54,6 +54,9 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `AArgenTruckPlayerController` | Contextos de input a pie / vehículo; `EnterVehicle` / `ExitVehicle` (posesión, ocultar y sentar al personaje, bajada segura); avisos breves para el HUD | Sin soporte táctil. |
 | `AArgenTruckCharacter` | Conductor a pie en primera persona (`FirstPersonCamera`, sin salto) | Fase 1: suma la interacción. |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
+| `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |
+| `UTruckEngineSoundComponent` (`Vehicles/`) | Sonido de motor diésel sintetizado (D-020) | Reemplazar por grabaciones para el juego final. |
+| `FCabSuspension` (`Vehicles/`) | Simulador C++ puro de la suspensión de cabina (D-018) | — |
 | `UTruckMovementComponent` (`Vehicles/`) | Movimiento de Chaos que aplica el Spec antes de crear la física | Fase 2: motor/caja propios (2.3–2.5). |
 | `ATruckVehicle` (`Vehicles/`) | Hereda de `AWheeledVehiclePawn` (Chaos). Puerta, asiento, bajada y dos cámaras colgados de la malla; controles de manejo; estacionado (`SetParked`) sin conductor. Física y medidas en el BP hijo | Fase 2: motor y caja manual propios (2.3–2.5). |
 

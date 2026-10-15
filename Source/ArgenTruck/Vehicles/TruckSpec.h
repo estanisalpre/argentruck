@@ -106,6 +106,89 @@ struct FTruckSteeringSpec
 	/** Velocidad a partir de la cual el retorno es ReturnRateMoving, km/h. */
 	UPROPERTY(EditAnywhere, Category="Volante", meta=(ClampMin="1"))
 	float ReturnFullSpeedKmh = 40.f;
+
+	/**
+	 * Con el motor APAGADO no hay dirección asistida: el volante gira (y vuelve) mucho más lento.
+	 * Detenido, °/s. Ejemplo: 5 = un cuarto de vuelta tarda 18 s.
+	 */
+	UPROPERTY(EditAnywhere, Category="Volante", meta=(ClampMin="0"))
+	float EngineOffRateStopped = 5.f;
+
+	/** Con el motor apagado, andando (desde ReturnFullSpeedKmh), °/s. */
+	UPROPERTY(EditAnywhere, Category="Volante", meta=(ClampMin="0"))
+	float EngineOffRateMoving = 15.f;
+};
+
+/**
+ * Suspensión de la cabina: la cabina va montada sobre resortes encima del chasis.
+ * Al frenar se va hacia adelante, al acelerar hacia atrás y en las curvas hacia afuera; después
+ * vuelve meciéndose. Ejemplo: frenando a 0,5 g con PitchPerG = 4 -> la cabina se inclina 2°.
+ */
+USTRUCT(BlueprintType)
+struct FTruckCabSpec
+{
+	GENERATED_BODY()
+
+	/** Inclinación adelante/atrás por cada g de aceleración o frenado, grados. */
+	UPROPERTY(EditAnywhere, Category="Cabina", meta=(Units="Degrees", ClampMin="0"))
+	float PitchPerG = 4.f;
+
+	/** Inclinación hacia los costados por cada g de fuerza en curva, grados. */
+	UPROPERTY(EditAnywhere, Category="Cabina", meta=(Units="Degrees", ClampMin="0"))
+	float RollPerG = 4.f;
+
+	/** Inclinación máxima adelante/atrás y a los costados, grados (tope de la suspensión). */
+	UPROPERTY(EditAnywhere, Category="Cabina", meta=(Units="Degrees", ClampMin="0"))
+	float MaxPitch = 5.f;
+
+	UPROPERTY(EditAnywhere, Category="Cabina", meta=(Units="Degrees", ClampMin="0"))
+	float MaxRoll = 5.f;
+
+	/** Qué tan "blanda" es: oscilaciones por segundo. 1 = lenta y suave, 3 = dura y rápida. */
+	UPROPERTY(EditAnywhere, Category="Cabina", meta=(ClampMin="0.1", ClampMax="10"))
+	float Frequency = 1.2f;
+
+	/** Cuánto rebota al volver: 0 = se mece mucho, 1 = vuelve sin mecerse. */
+	UPROPERTY(EditAnywhere, Category="Cabina", meta=(ClampMin="0", ClampMax="2"))
+	float DampingRatio = 0.35f;
+};
+
+/**
+ * Sonido de motor sintetizado (provisorio, sin grabaciones): un "golpe" por cada explosión.
+ * Ejemplo: 6 cilindros a 600 rpm = 30 explosiones por segundo (el "tuc-tuc" del ralentí).
+ */
+USTRUCT(BlueprintType)
+struct FTruckEngineSoundSpec
+{
+	GENERATED_BODY()
+
+	/** Cilindros del motor (define el ritmo de las explosiones). Un diésel de camión: 6. */
+	UPROPERTY(EditAnywhere, Category="Sonido", meta=(ClampMin="1", ClampMax="16"))
+	int32 Cylinders = 6;
+
+	/** Volumen general (0..1). */
+	UPROPERTY(EditAnywhere, Category="Sonido", meta=(ClampMin="0", ClampMax="2"))
+	float Volume = 0.7f;
+
+	/** Volumen sin acelerar, como fracción del general. Ejemplo: 0,35 = ralentí más bajo. */
+	UPROPERTY(EditAnywhere, Category="Sonido", meta=(ClampMin="0", ClampMax="1"))
+	float IdleVolume = 0.35f;
+
+	/** Timbre sin acelerar (más bajo = más grave y apagado), Hz. */
+	UPROPERTY(EditAnywhere, Category="Sonido", meta=(ClampMin="50"))
+	float DullToneHz = 350.f;
+
+	/** Timbre a fondo (más alto = más áspero y "abierto"), Hz. */
+	UPROPERTY(EditAnywhere, Category="Sonido", meta=(ClampMin="100"))
+	float BrightToneHz = 2200.f;
+
+	/** Volumen del burro de arranque, como fracción del general. */
+	UPROPERTY(EditAnywhere, Category="Sonido", meta=(ClampMin="0", ClampMax="1"))
+	float StarterVolume = 0.5f;
+
+	/** Distancia a la que el motor deja de oírse, cm. Ejemplo: 6000 = 60 m. */
+	UPROPERTY(EditAnywhere, Category="Sonido", meta=(Units="cm", ClampMin="100"))
+	float FalloffDistance = 6000.f;
 };
 
 /** Especificación completa de un modelo de camión (Data Asset DA_Truck_*). */
@@ -141,11 +224,49 @@ public:
 	UPROPERTY(EditAnywhere, Category="Motor", meta=(ClampMin="0", ClampMax="1"))
 	float EngineBrakeEffect = 0.3f;
 
+	/**
+	 * Inercia del motor al subir de vueltas (más alto = sube más lento). Un diésel de camión es
+	 * pesado: con el valor de auto de Chaos (5) en punto muerto se acelera tan rápido que, en
+	 * cada cambio de marcha, la caja automática pide otra y se queda "cazando" marchas.
+	 */
+	UPROPERTY(EditAnywhere, Category="Motor", meta=(ClampMin="0.1"))
+	float EngineRevUpMOI = 20.f;
+
+	/** Velocidad con que caen las vueltas al soltar el acelerador, rpm/s. */
+	UPROPERTY(EditAnywhere, Category="Motor", meta=(ClampMin="1"))
+	float EngineRevDownRate = 400.f;
+
+	/** Cuánto tarda el arranque (burro de arranque) hasta quedar en ralentí, s. */
+	UPROPERTY(EditAnywhere, Category="Motor", meta=(Units="Seconds", ClampMin="0"))
+	float StartDuration = 1.2f;
+
+	/** Vibración de la cámara de cabina durante el arranque, grados (0 = sin vibración). */
+	UPROPERTY(EditAnywhere, Category="Motor", meta=(Units="Degrees", ClampMin="0"))
+	float StartShakeAngle = 0.6f;
+
+	/** Rapidez de esa vibración, sacudidas por segundo. */
+	UPROPERTY(EditAnywhere, Category="Motor", meta=(ClampMin="1"))
+	float StartShakeFrequency = 18.f;
+
+	/**
+	 * Qué tan rápido responde el acelerador: fracción por segundo. Ejemplo: 2 = de 0 a fondo en
+	 * 0,5 s (con W, que es todo o nada, evita el tirón).
+	 */
+	UPROPERTY(EditAnywhere, Category="Motor", meta=(ClampMin="0.1"))
+	float ThrottleRiseRate = 2.f;
+
+	/** Qué tan rápido se suelta el acelerador, fracción por segundo. */
+	UPROPERTY(EditAnywhere, Category="Motor", meta=(ClampMin="0.1"))
+	float ThrottleFallRate = 4.f;
+
 	/** Curva de par normalizada: X = rpm, Y = fracción de MaxTorque (Curve_Engine_Torque_*). */
 	UPROPERTY(EditAnywhere, Category="Motor")
 	TObjectPtr<UCurveFloat> TorqueCurve;
 
-	/** Caja automática (true) o manual (etapa 2.5). */
+	/**
+	 * Caja automática (true) o secuencial (false): Shift sube, Ctrl baja (... 1 -> N -> R).
+	 * En secuencial, S es solo freno (la reversa se elige con la caja).
+	 */
 	UPROPERTY(EditAnywhere, Category="Caja")
 	bool bAutomatic = true;
 
@@ -170,6 +291,13 @@ public:
 	UPROPERTY(EditAnywhere, Category="Caja", meta=(Units="Seconds", ClampMin="0"))
 	float GearChangeTime = 0.6f;
 
+	/**
+	 * Después de cada cambio, el par sube de a poco durante este tiempo (como soltar el embrague
+	 * con suavidad), s. Ejemplo: 0,6 = sin tirón al entrar la marcha. 0 = todo de golpe.
+	 */
+	UPROPERTY(EditAnywhere, Category="Caja", meta=(Units="Seconds", ClampMin="0"))
+	float ShiftTorqueRampTime = 0.6f;
+
 	/** Eje delantero (el que dobla) y trasero (tracción). */
 	UPROPERTY(EditAnywhere, Category="Ejes")
 	FTruckAxleSpec FrontAxle;
@@ -179,4 +307,10 @@ public:
 
 	UPROPERTY(EditAnywhere, Category="Volante")
 	FTruckSteeringSpec Steering;
+
+	UPROPERTY(EditAnywhere, Category="Cabina")
+	FTruckCabSpec Cab;
+
+	UPROPERTY(EditAnywhere, Category="Sonido")
+	FTruckEngineSoundSpec EngineSound;
 };

@@ -106,7 +106,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona)
   Interaction/              IInteractable, UInteractionComponent (F)
   Vehicles/                 ATruckVehicle (pawn, volante simulado), UTruckMovementComponent,
-                            UTruckSpec (Data Asset DA_Truck_*: todos los números de un camión)
+                            UTruckSpec (Data Asset DA_Truck_*: todos los números de un camión),
+                            UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension
   UI/                       AArgenTruckHUD (HUD provisional en Canvas)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input)
@@ -171,7 +172,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   de colisión relativos al hueso raíz; si viene rotado, quedan girados y el camión se tumba.
   `import_truck_mule.py` verifica escala 1 y rotación 0 en todos los huesos.
 - **Probar la física sin jugar**: `editor_python.sh Tools/EditorPython/simulate_truck.py --gui-tick`
-  (Simulate in Editor 6 s, veredicto OK/INESTABLE en el log).
+  (Simulate in Editor 6 s, veredicto OK/INESTABLE en el log) y `simulate_truck_drive.py --gui-tick`
+  (acelera, frena y dobla solo; mide velocidad, cabina y animación de ruedas).
 - **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
@@ -188,6 +190,9 @@ Fase 0 validada en el editor. En curso: Fase 1 — personaje en primera persona,
 interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011). Etapas
 1.1 a 1.4 validadas en el editor (D-011 a D-013). Falta 1.1b (borrar assets táctiles e
 `IA_Jump`) y el chequeo final de criterios de la fase antes de pasar a `main`.
-Fase 2 en la rama `fase-2/vehiculo`: 2.1 (mula de física) validada; 2.2 (Chaos Vehicles,
-`BP_TruckMule` en la playa, D-016) armada y verificada por script, pendiente de probar manejando.
+Fase 2 en la rama `fase-2/vehiculo`: 2.1 (mula) y 2.2 (Chaos, `DA_Truck_Mule`, volante
+simulado, ruedas/cabina/volante animados; D-015 a D-018) validadas en el editor. En curso:
+motor con arranque (E), caja secuencial (Shift/Ctrl), `BP_TruckBase` y suspensión neumática
+(D-019), sonido de motor sintetizado y cambios sin tirón (D-020); verificados por script,
+pendientes de probar.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.
