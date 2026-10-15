@@ -65,7 +65,18 @@ void AArgenTruckHUD::DrawHUD()
 					Canvas->ClipY - 140.f, FLinearColor(1.f, 0.85f, 0.2f));
 			}
 		}
-		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[E] Motor   [W/S] Acelerar / Frenar   [A/D] Doblar   [Shift/Ctrl] Marchas   [Espacio] Freno de mano   [F] Bajar   [C] Cámara"),
+		// Enganche: cartel amarillo cuando la quinta rueda está bajo el perno rey de un semi.
+		if (Truck->GetCouplingCandidate())
+		{
+			DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "CouplePrompt", "[J] Enganchar"), CenterY + 40.f, FLinearColor(1.f, 0.85f, 0.f));
+		}
+		else if (Truck->GetCoupledTrailer())
+		{
+			DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "Coupled", "Semi enganchado   [J] Desenganchar (detenido)"),
+				Canvas->ClipY - 180.f, FLinearColor(0.7f, 0.9f, 1.f, 0.8f));
+		}
+
+		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[E] Motor   [W/S] Acelerar / Frenar   [A/D] Doblar   [Shift/Ctrl] Marchas   [Espacio] Freno de mano   [J] Enganche   [F] Bajar   [C] Cámara"),
 			Canvas->ClipY - 60.f, FLinearColor(1.f, 1.f, 1.f, 0.7f));
 	}
 

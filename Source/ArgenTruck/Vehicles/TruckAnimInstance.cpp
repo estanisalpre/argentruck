@@ -7,22 +7,25 @@
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Vehicles/TruckVehicle.h"
+#include "Vehicles/TrailerVehicle.h"
 
 void FTruckAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 {
 	FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
 	BoneOffsets.Reset();
 
+	// Sirve para cualquier vehículo de Chaos (camión, semi, ...): las ruedas siempre; la cabina
+	// y el volante, solo si el dueño es un camión (ATruckVehicle).
 	const USkeletalMeshComponent* Mesh = InAnimInstance->GetSkelMeshComponent();
-	const ATruckVehicle* Truck = Cast<ATruckVehicle>(InAnimInstance->GetOwningActor());
-	if (!Mesh || !Truck)
+	const AWheeledVehiclePawn* Vehicle = Cast<AWheeledVehiclePawn>(InAnimInstance->GetOwningActor());
+	if (!Mesh || !Vehicle)
 	{
 		return;
 	}
 
 	// Ruedas: misma convención que Epic (giro = pitch, dirección = yaw, suspensión a lo largo
 	// de su eje). Ejemplo: wheel_fl con 20° de dirección y 1,5 vueltas -> Rotator(540, 20, 0).
-	if (const UChaosWheeledVehicleMovementComponent* Movement = Truck->GetWheeledMovement())
+	if (const UChaosWheeledVehicleMovementComponent* Movement = Cast<UChaosWheeledVehicleMovementComponent>(Vehicle->GetVehicleMovementComponent()))
 	{
 		for (int32 Index = 0; Index < Movement->WheelSetups.Num() && Index < Movement->Wheels.Num(); ++Index)
 		{
@@ -36,6 +39,25 @@ void FTruckAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float Del
 				Offset.Translation = -Wheel->GetSuspensionAxis() * Wheel->GetSuspensionOffset();
 			}
 		}
+	}
+
+	// Semi: patas de apoyo (suben al enganchar).
+	if (const ATrailerVehicle* Trailer = Cast<ATrailerVehicle>(Vehicle))
+	{
+		const int32 LegsBone = Mesh->GetBoneIndex(Trailer->GetLegsBoneName());
+		if (LegsBone != INDEX_NONE)
+		{
+			FTruckBoneOffset& Offset = BoneOffsets.AddDefaulted_GetRef();
+			Offset.MeshBoneIndex = LegsBone;
+			Offset.Translation = FVector(0.f, 0.f, Trailer->GetLegsOffset());
+		}
+		return;
+	}
+
+	const ATruckVehicle* Truck = Cast<ATruckVehicle>(Vehicle);
+	if (!Truck)
+	{
+		return;
 	}
 
 	// Cabina: inclinación de su suspensión.

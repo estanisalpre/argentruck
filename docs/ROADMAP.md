@@ -6,9 +6,9 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | Fase | Tema | Estado |
 |---|---|---|
 | 0 | Preparación | Validada en editor (2026-10-14) |
-| 1 | Personaje e interacción | En curso |
-| 2 | Vehículo (Chaos Vehicles, motor, caja manual) | — |
-| 3 | Remolque | — |
+| 1 | Personaje e interacción | Validada (1.1–1.4); falta limpieza 1.1b |
+| 2 | Vehículo (Chaos Vehicles, motor, caja secuencial) | Validada (2026-10-14); tablero, luces y freno de estacionamiento al final |
+| 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | — |
 | 5 | Inmersión (necesidades, mate, descanso) | — |
 | 6 | Mundo argentino (primera región) | — |
@@ -120,4 +120,26 @@ de la siguiente.
 5. **Caja manual.** Embrague, punto muerto, relaciones en Data Asset, calado.
 6. **Cabina y cierre.** Tablero mínimo (RPM, velocidad, marcha), freno de estacionamiento,
    sonido de motor por RPM.
+
+## Fase 3 — Semirremolque (rama `fase-3/remolque`)
+
+Objetivo: enganchar un semirremolque con la **J**, manejar el conjunto articulado (curvas,
+frenadas, marcha atrás) y desengancharlo, con todo reutilizable para cualquier semi.
+(Tablero, luces y testigos de la Fase 2.6 se posponen al final, a pedido del usuario.)
+
+Fase 3 validada en editor (2026-10-15). (La etapa 3 "manejo del conjunto" quedó cubierta con
+`simulate_coupling.py` / `simulate_jackknife.py` y las pruebas del usuario.)
+
+1. ✅ **Mula del semi** (vista en editor; corregida la altura de reposo en la 3.2):
+   `make_trailer_mule.py` → `SKM_TrailerMule`; `ATrailerVehicle` + `DA_Trailer_Mule`
+   (`UTrailerSpec`); `BP_TrailerMule` estacionado detrás del camión, apoyado en sus patas y
+   frenado. Regenerable con `Tools/Scripts/rebuild_trailer_mule.sh` (D-021).
+2. ✅ **Enganche / desenganche con J** (validado en editor, 2026-10-14): cartel amarillo "[J] Enganchar", articulación física, patas que se
+   recogen, freno compartido, colisión del tractor en dos cajas (D-022).
+3. **Manejo del conjunto**: estabilidad en curva y frenada, marcha atrás; medido con pruebas
+   automáticas.
+4. ✅ **Cámara y maniobras**: cámara exterior que encuadra el conjunto (validada). Ajustes
+   pedidos: desenganche por "tijera" a 100°, colisión camión-semi, semi nivelado al enganchar
+   (resorte trasero del tractor a 2200 N/cm); validados en editor (2026-10-15).
+   Sin ayudas de marcha atrás (decisión de diseño).
 

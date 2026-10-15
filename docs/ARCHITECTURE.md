@@ -53,6 +53,8 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `AArgenTruckGameMode` | GameMode base; define `HUDClass = AArgenTruckHUD` | Se mantiene. |
 | `AArgenTruckPlayerController` | Contextos de input a pie / vehículo; `EnterVehicle` / `ExitVehicle` (posesión, ocultar y sentar al personaje, bajada segura); avisos breves para el HUD | Sin soporte táctil. |
 | `AArgenTruckCharacter` | Conductor a pie en primera persona (`FirstPersonCamera`, sin salto) | Fase 1: suma la interacción. |
+| `UVehicleSpec` / `UTrailerSpec` (`Vehicles/`) | Base común de especificaciones y la del semi (D-021) | — |
+| `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021) | 3.2: enganche con J. |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
 | `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |
 | `UTruckEngineSoundComponent` (`Vehicles/`) | Sonido de motor diésel sintetizado (D-020) | Reemplazar por grabaciones para el juego final. |

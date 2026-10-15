@@ -12,6 +12,7 @@
 #include "WheeledVehiclePawn.h"
 #include "Interaction/Interactable.h"
 #include "Vehicles/CabSuspension.h"
+#include "Vehicles/VehicleSpec.h"
 #include "TruckVehicle.generated.h"
 
 class UBoxComponent;
@@ -21,6 +22,8 @@ class UInputAction;
 class UChaosWheeledVehicleMovementComponent;
 class UTruckSpec;
 class UTruckEngineSoundComponent;
+class ATrailerVehicle;
+class UPhysicsConstraintComponent;
 struct FInputActionValue;
 
 /** Estado del motor. Ejemplo: Off -> (E) -> Starting 1,2 s -> Running -> (E) -> Off. */
@@ -39,7 +42,7 @@ enum class ETruckEngineState : uint8
  * de DoorInteraction / DriverSeat / ExitPoint.
  */
 UCLASS(abstract)
-class ATruckVehicle : public AWheeledVehiclePawn, public IInteractable
+class ATruckVehicle : public AWheeledVehiclePawn, public IInteractable, public IVehicleSpecProvider
 {
 	GENERATED_BODY()
 
@@ -77,6 +80,13 @@ class ATruckVehicle : public AWheeledVehiclePawn, public IInteractable
 	/** Sonido del motor (sintetizado). Ubicarlo donde está el motor en el BP del camión. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<UTruckEngineSoundComponent> EngineSound;
+
+	/**
+	 * Quinta rueda: punto sobre el plato donde se apoya el perno rey del semi (posición en el BP).
+	 * Ejemplo en la mula: (-145, 0, 120), 40 cm delante del eje trasero.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<USceneComponent> FifthWheel;
 
 protected:
 	/**
@@ -152,6 +162,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> ShiftDownAction;
 
+	/** Enganchar / desenganchar el semirremolque (J). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> CoupleAction;
+
 public:
 	/** Crea los componentes. Sus posiciones reales y la física se cargan en el Blueprint hijo. */
 	ATruckVehicle(const FObjectInitializer& ObjectInitializer);
@@ -167,6 +181,9 @@ public:
 
 	/** Especificación del modelo (puede ser nula si el BP no la asignó). */
 	FORCEINLINE const UTruckSpec* GetSpec() const { return Spec; }
+
+	// IVehicleSpecProvider
+	virtual const UVehicleSpec* GetVehicleSpec() const override;
 
 	/** Ángulo actual del volante, grados (negativo = izquierda). Ejemplo: -180 = media vuelta. */
 	UFUNCTION(BlueprintPure, Category="Truck|Steering")
@@ -196,6 +213,31 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
 	void ShiftDown();
+
+	/** J: engancha el semi que esté en posición o, si ya hay uno, lo desengancha (detenido). */
+	UFUNCTION(BlueprintCallable, Category="Truck|Coupling")
+	void ToggleCoupling();
+
+	/**
+	 * Une el semi a la quinta rueda con una articulación física: gira libre a los costados, con
+	 * límites de cabeceo/inclinación (Spec->Coupling). El perno rey "busca" la quinta rueda.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Truck|Coupling")
+	bool CoupleTrailer(ATrailerVehicle* Trailer);
+
+	/**
+	 * Suelta el semi (si el camión va a menos de MaxUncoupleSpeedKmh, salvo bForce). Queda frenado
+	 * y en sus patas. bForce lo usa la "tijera" (se suelta solo, a cualquier velocidad).
+	 */
+	UFUNCTION(BlueprintCallable, Category="Truck|Coupling")
+	bool UncoupleTrailer(bool bForce = false);
+
+	UFUNCTION(BlueprintPure, Category="Truck|Coupling")
+	ATrailerVehicle* GetCoupledTrailer() const { return CoupledTrailer.Get(); }
+
+	/** Semi que se puede enganchar ahora (quinta rueda cerca del perno rey), o nulo. Lo usa el HUD. */
+	UFUNCTION(BlueprintPure, Category="Truck|Coupling")
+	ATrailerVehicle* GetCouplingCandidate() const { return CouplingCandidate.Get(); }
 
 	/** Datos para la animación (UTruckAnimInstance). */
 	FORCEINLINE FName GetCabBoneName() const { return CabBoneName; }
@@ -305,6 +347,43 @@ private:
 
 	/** Deja el camión quieto y frenado (sin conductor). */
 	void ApplyParkedState();
+
+	/**
+	 * Enganche, cada cuadro: con conductor busca el semi enganchable (para el cartel "[J]");
+	 * enganchado, le pasa el freno al semi (frena con el camión).
+	 */
+	void UpdateCoupling();
+
+	/** Semi suelto cuyo perno rey está cerca de la quinta rueda, alineado y a la altura justa. */
+	ATrailerVehicle* FindCouplingCandidate() const;
+
+	/**
+	 * Cámara exterior: con semi enganchado se aleja y apunta al centro del conjunto (Spec->Camera),
+	 * con transición suave; sin semi vuelve a su posición del BP.
+	 */
+	void UpdateExteriorCamera(float DeltaSeconds);
+
+	/** Posición y largo del brazo de la cámara exterior según el BP (se toman al empezar). */
+	FVector BaseArmRelativeLocation = FVector::ZeroVector;
+	float BaseArmLength = 0.f;
+	bool bArmBaseCaptured = false;
+
+	/** 0 = encuadre de camión solo, 1 = encuadre del conjunto con semi. */
+	float CameraCouplingAlpha = 0.f;
+	FVector LastTrailerCenter = FVector::ZeroVector;
+
+	/** Muestra un aviso en pantalla a través del PlayerController (si hay conductor). */
+	void ShowDriverMessage(const FText& Message) const;
+
+	TWeakObjectPtr<ATrailerVehicle> CoupledTrailer;
+	TWeakObjectPtr<ATrailerVehicle> CouplingCandidate;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UPhysicsConstraintComponent> CouplingConstraint;
+
+	/** Pedal de freno y freno de mano actuales (se copian al semi enganchado). */
+	float BrakeInputValue = 0.f;
+	bool bHandbrakeHeld = false;
 
 	/** F en el camión: le pide al PlayerController bajar al conductor. */
 	void RequestExit();

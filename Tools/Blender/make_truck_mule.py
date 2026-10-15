@@ -27,7 +27,12 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mule_common import (box, build_armature, clear_scene, convert_to_centimeters, cylinder,  # noqa: E402
+                         export_fbx, finish_part, join_and_skin, make_materials, parse_args,
+                         render_previews, report)
+from mule_common import wheel as mule_wheel  # noqa: E402
 
 # ---------------------------------------------------------------------------------------
 # Parámetros (metros). Cambiar acá y regenerar.
@@ -82,93 +87,9 @@ MATERIALS = {
 }
 
 
-def parse_args():
-    """Lee los argumentos que vienen después de "--". Ejemplo: -- --renders C:\\tmp\\r"""
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    renders = None
-    if "--renders" in argv:
-        renders = argv[argv.index("--renders") + 1]
-    return renders
-
-
-# ---------------------------------------------------------------------------------------
-# Construcción
-# ---------------------------------------------------------------------------------------
-def clear_scene():
-    for obj in list(bpy.data.objects):
-        bpy.data.objects.remove(obj, do_unlink=True)
-
-
-def make_materials():
-    mats = {}
-    for name, color in MATERIALS.items():
-        mat = bpy.data.materials.new(name)
-        # Dos colores distintos en Blender: diffuse_color es solo el de la vista/renders de
-        # control; el que se EXPORTA al FBX es el "Base Color" del nodo Principled BSDF.
-        # Si solo se pone el primero, en Unreal todo llega blanco.
-        mat.diffuse_color = color
-        mat.use_nodes = True
-        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if bsdf is None:
-            raise RuntimeError(f"{name}: no se encontró el nodo Principled BSDF")
-        bsdf.inputs["Base Color"].default_value = color
-        mats[name] = mat
-    return mats
-
-
-def finish_part(obj, name, mat, group, bevel=0.0, smooth=False):
-    """Aplica escala/rotación, biselado opcional, material y grupo de vértices (hueso)."""
-    obj.name = name
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    if bevel > 0:
-        mod = obj.modifiers.new("Bevel", "BEVEL")
-        mod.width = bevel
-        mod.segments = 3
-        mod.limit_method = "ANGLE"
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    if smooth:
-        try:
-            bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
-        except (AttributeError, RuntimeError):
-            bpy.ops.object.shade_smooth()
-    obj.data.materials.append(mat)
-    vg = obj.vertex_groups.new(name=group)
-    vg.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
-    obj.select_set(False)
-    return obj
-
-
-def box(name, x0, x1, y0, y1, z0, z1, mat, group="root", bevel=0.0):
-    """Caja definida por sus límites. Ejemplo: box("Cab", 0.95, 3.25, -1.24, 1.24, 1.25, 3.55, ...)."""
-    center = ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=center)
-    obj = bpy.context.active_object
-    obj.scale = (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0))
-    return finish_part(obj, name, mat, group, bevel)
-
-
-def cylinder(name, center, radius, depth, axis, mat, group="root", bevel=0.0, verts=32):
-    """Cilindro con eje en "X", "Y" o "Z". Ejemplo: una rueda tiene eje "Y"."""
-    rotation = {"X": (0.0, math.pi / 2, 0.0), "Y": (math.pi / 2, 0.0, 0.0), "Z": (0.0, 0.0, 0.0)}[axis]
-    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth,
-                                        location=center, rotation=rotation)
-    return finish_part(bpy.context.active_object, name, mat, group, bevel, smooth=True)
-
-
 def wheel(bone, x, y, mats, dual):
-    """Cubierta (con bordes redondeados) + llanta + maza, todo en el hueso de la rueda.
-    dual=True arma dos cubiertas separadas DUAL_SPACING alrededor de y."""
-    offsets = (-DUAL_SPACING / 2, DUAL_SPACING / 2) if dual else (0.0,)
-    side = 1.0 if y > 0 else -1.0
-    for i, off in enumerate(offsets):
-        cy = y + off
-        cylinder(f"{bone}_tire{i}", (x, cy, R), R, TIRE_WIDTH, "Y", mats["M_Tire"], bone, bevel=0.07, verts=48)
-        cylinder(f"{bone}_rim{i}", (x, cy, R), RIM_RADIUS, TIRE_WIDTH + 0.01, "Y", mats["M_Rim"], bone, verts=32)
-    # Maza hacia afuera: deja ver el giro de la rueda.
-    outer = y + side * ((DUAL_SPACING / 2 if dual else 0.0) + TIRE_WIDTH / 2)
-    cylinder(f"{bone}_hub", (x, outer + side * 0.03, R), 0.12, 0.06, "Y", mats["M_Chassis"], bone, verts=16)
+    """Rueda de la mula (cubierta 295/80 R22.5); dual = par de cubiertas (eje trasero)."""
+    mule_wheel(bone, x, y, R, TIRE_WIDTH, RIM_RADIUS, mats, dual, DUAL_SPACING)
 
 
 def build_body(m):
@@ -264,158 +185,12 @@ def build_steering_wheel(m):
     wheel.select_set(False)
 
 
-def build_armature():
-    """Hueso raíz en el origen y uno por rueda en su centro.
-
-    TODOS los huesos apuntan hacia +Y (izquierda) con giro 0: así llegan a Unreal SIN rotación.
-    Si "root" apuntara hacia arriba (Z), Unreal lo importa rotado 90° y Chaos ubica el centro
-    de masa y la caja de colisión (que son relativos a ese hueso) girados: el "alto" pasa a
-    ser "costado" y el camión se tumba.
-    """
-    bpy.ops.object.armature_add(location=(0.0, 0.0, 0.0))
-    arm_obj = bpy.context.active_object
-    # Unreal descarta el objeto armadura como hueso extra solo si se llama "Armature".
-    arm_obj.name = "Armature"
-    arm_obj.data.name = "Armature"
-    bpy.ops.object.mode_set(mode="EDIT")
-    bones = arm_obj.data.edit_bones
-    root = bones[0]
-    root.name = "root"
-    root.head = (0.0, 0.0, 0.0)
-    root.tail = (0.0, 0.5, 0.0)
-    root.roll = 0.0
-    for name, (x, y) in WHEELS.items():
-        b = bones.new(name)
-        b.head = (x, y, R)
-        b.tail = (x, y + 0.3, R)
-        b.roll = 0.0
-        b.parent = root
-    # Cabina (cuelga de root) y volante (cuelga de la cabina: se inclina con ella).
-    cab = bones.new("cab")
-    cab.head = CAB_PIVOT
-    cab.tail = (CAB_PIVOT[0], CAB_PIVOT[1] + 0.3, CAB_PIVOT[2])
-    cab.roll = 0.0
-    cab.parent = root
-    sw = bones.new("steering_wheel")
-    sw.head = STEERING_WHEEL_CENTER
-    sw.tail = (STEERING_WHEEL_CENTER[0], STEERING_WHEEL_CENTER[1] + 0.3, STEERING_WHEEL_CENTER[2])
-    sw.roll = 0.0
-    sw.parent = cab
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return arm_obj
-
-
-def join_and_skin(arm_obj):
-    """Une todas las piezas en una sola malla y la ata al esqueleto."""
-    bpy.ops.object.select_all(action="DESELECT")
-    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
-    for o in meshes:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = meshes[0]
-    bpy.ops.object.join()
-    mesh = bpy.context.active_object
-    mesh.name = "SKM_TruckMule"
-    mesh.data.name = "SKM_TruckMule"
-    # El origen de la malla unida queda donde estaba la primera pieza: se lleva al origen del
-    # mundo (piso, entre ejes) para que coincida con el hueso raíz.
-    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
-    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
-    mod = mesh.modifiers.new("Armature", "ARMATURE")
-    mod.object = arm_obj
-    mesh.parent = arm_obj
-    return mesh
-
-
-# ---------------------------------------------------------------------------------------
-# Exportación y renders de control
-# ---------------------------------------------------------------------------------------
-def convert_to_centimeters(arm_obj, mesh):
-    """Pasa el modelo a centímetros ANTES de exportar (receta estándar Blender -> Unreal).
-
-    Si se exporta en metros, el hueso "root" llega a Unreal con escala 100: se ve bien, pero
-    Chaos calcula la posición de las ruedas relativa a ese hueso y las divide por 100 (las 4
-    ruedas quedan casi en el mismo punto y el camión sale disparado). Con la escena en
-    centímetros (unidad 0,01) y la escala aplicada, el esqueleto llega sin escala.
-    """
-    mesh.parent = None  # la armadura está en el origen sin transformar: la malla no se mueve
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in (arm_obj, mesh):
-        obj.scale = (100.0, 100.0, 100.0)
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = arm_obj
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    mesh.parent = arm_obj
-    bpy.context.scene.unit_settings.system = "METRIC"
-    bpy.context.scene.unit_settings.scale_length = 0.01
-
-
-def export_fbx(path, arm_obj, mesh):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    bpy.ops.object.select_all(action="DESELECT")
-    arm_obj.select_set(True)
-    mesh.select_set(True)
-    bpy.context.view_layer.objects.active = arm_obj
-    bpy.ops.export_scene.fbx(
-        filepath=path,
-        use_selection=True,
-        object_types={"ARMATURE", "MESH"},
-        apply_scale_options="FBX_SCALE_NONE",  # la escena ya está en cm (convert_to_centimeters)
-        add_leaf_bones=False,
-        use_armature_deform_only=True,
-        bake_anim=False,
-        mesh_smooth_type="FACE",
-    )
-
-
-def render_previews(folder):
-    """Renders rápidos (Workbench) con piso y una persona de 1,75 m para comparar tamaños."""
-    os.makedirs(folder, exist_ok=True)
-    m = bpy.data.materials.new("Ref")
-    m.diffuse_color = (0.85, 0.45, 0.10, 1.0)
-    bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0, 0, 0))
-    ground = bpy.context.active_object
-    gm = bpy.data.materials.new("Ground")
-    gm.diffuse_color = (0.55, 0.55, 0.50, 1.0)
-    ground.data.materials.append(gm)
-    # Persona de referencia parada junto a la puerta del conductor.
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.22, depth=1.75, location=(FRONT_X - 0.6, CAB_WIDTH / 2 + 0.6, 0.875))
-    bpy.context.active_object.data.materials.append(m)
-
-    scene = bpy.context.scene
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "MATERIAL"
-    scene.display.shading.show_shadows = True
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 720
-    scene.render.image_settings.file_format = "PNG"
-
-    bpy.ops.object.camera_add()
-    cam = bpy.context.active_object
-    scene.camera = cam
-    target = Vector((0.3, 0.0, 1.6))
-    views = {
-        "01_tres_cuartos_conductor": Vector((10.0, 9.0, 4.0)),
-        "02_lateral_conductor": Vector((0.3, 14.0, 1.8)),
-        "03_frente": Vector((14.0, 0.0, 2.0)),
-        "04_atras_acompanante": Vector((-10.0, -8.0, 3.5)),
-    }
-    for name, pos in views.items():
-        cam.location = pos
-        cam.rotation_euler = (target - pos).to_track_quat("-Z", "Y").to_euler()
-        scene.render.filepath = os.path.join(folder, name + ".png")
-        bpy.ops.render.render(write_still=True)
-
-
-def report(mesh):
-    xs = [v.co.x for v in mesh.data.vertices]
-    ys = [v.co.y for v in mesh.data.vertices]
-    zs = [v.co.z for v in mesh.data.vertices]
-    print(f"MULE: largo {max(xs) - min(xs):.2f} m (x {min(xs):.2f}..{max(xs):.2f}), "
-          f"ancho {max(ys) - min(ys):.2f} m, alto {max(zs) - min(zs):.2f} m (z {min(zs):.2f}..{max(zs):.2f})")
-    print(f"MULE: vértices {len(xs)}, grupos {[g.name for g in mesh.vertex_groups]}")
-    for name, (x, y) in WHEELS.items():
-        print(f"MULE: hueso {name} en x={x:.3f} y={y:.3f} z={R:.3f}")
+def build_truck_armature():
+    """root + ruedas + cabina (cuelga de root) + volante (cuelga de la cabina)."""
+    bones = [(name, (x, y, R), "root") for name, (x, y) in WHEELS.items()]
+    bones.append(("cab", CAB_PIVOT, "root"))
+    bones.append(("steering_wheel", STEERING_WHEEL_CENTER, "cab"))
+    return build_armature(bones)
 
 
 def main():
@@ -424,16 +199,18 @@ def main():
     fbx_path = os.path.join(project, "SourceArt", "Vehicles", "Trucks", "Mule", "SKM_TruckMule.fbx")
 
     clear_scene()
-    mats = make_materials()
+    mats = make_materials(MATERIALS)
     build_body(mats)
     for name, (x, y) in WHEELS.items():
         wheel(name, x, y, mats, dual=name.startswith("wheel_r"))
     build_steering_wheel(mats)
-    arm_obj = build_armature()
-    mesh = join_and_skin(arm_obj)
-    report(mesh)
+    arm_obj = build_truck_armature()
+    mesh = join_and_skin(arm_obj, "SKM_TruckMule")
+    report(mesh, arm_obj)
     if renders:  # los renders se hacen en metros, antes de pasar a centímetros
-        render_previews(renders)
+        render_previews(renders, target=(0.3, 0.0, 1.6), person_location=(FRONT_X - 0.6, CAB_WIDTH / 2 + 0.6),
+                        views={"01_tres_cuartos_conductor": (10.0, 9.0, 4.0), "02_lateral_conductor": (0.3, 14.0, 1.8),
+                               "03_frente": (14.0, 0.0, 2.0), "04_atras_acompanante": (-10.0, -8.0, 3.5)})
         print(f"MULE: renders en {renders}")
     convert_to_centimeters(arm_obj, mesh)
     bone = arm_obj.data.bones["wheel_fl"].head_local
