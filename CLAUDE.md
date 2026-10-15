@@ -269,8 +269,7 @@ pago, descuento por demora, billetera en el HUD; D-026) validado: **Fase 4 valid
 de porte, solo con fuentes argentinas verificadas) y gastos.
 Fase 5 (inmersión): 5.0 guardado, 5.1 gasoil y estación, 5.2 necesidades, dormir y 5.3 reloj
 del día validados y mergeados a `main` (D-027 a D-031). Pendiente de la fase: mate (al final).
-Fase 6 (clima) en curso en `fase-6/clima`: calendario y sol real (D-032), temperatura y estados
-del tiempo con datos del SMN (D-033) validados. 6.4 lluvia, relámpagos, truenos y viento (D-034)
-hecho y revisado con capturas, pendiente de probar (y de oír: el sonido no se verifica por
-script). Siguiente: efectos del clima en el camión (piso mojado, viento lateral, desgaste).
+Fase 6 (clima) validada en `fase-6/clima` (2026-10-15): calendario y sol real (D-032),
+temperatura y tiempo en escalera con datos del SMN (D-033), lluvia, gotas, relámpagos, truenos y
+viento (D-034). Pendientes: grabaciones reales (las busca el usuario) y efectos en el camión.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

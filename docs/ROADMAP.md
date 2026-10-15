@@ -11,7 +11,7 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
 | 5 | Inmersión (guardado, combustible, necesidades, mate, descanso) | En curso (`fase-5/inmersion`) |
-| 6 | Clima (calendario, sol real, tiempo, temperatura, lluvia) | En curso (`fase-6/clima`) |
+| 6 | Clima (calendario, sol real, tiempo, temperatura, lluvia) | Validada en editor (2026-10-15); sonidos reales y efectos en el camión pendientes |
 | 7 | Mundo argentino (primera región) | — |
 | 8 | Simulación ampliada | — |
 
@@ -198,8 +198,8 @@ física y el desgaste del camión más adelante. Datos: normales 1991-2020 del S
    del día, variación diaria y efecto del tiempo (D-033).
 3. ✅ **Estados del tiempo** (validado en editor, 2026-10-15): sorteo por mes
    con datos del SMN, nubes, luz, gris, niebla; HUD y comandos (D-033).
-4. **Lluvia, relámpagos y viento** (hecho, revisado con capturas, pendiente de probar y de
-   oír): telones de lluvia, gotas en la pantalla y en los vidrios, relámpagos y refucilos,
+4. ✅ **Lluvia, relámpagos y viento** (validado en editor, 2026-10-15; el clima cambia en
+   escalera; sonido de lluvia provisorio hasta tener grabaciones): telones de lluvia, gotas en la pantalla y en los vidrios, relámpagos y refucilos,
    truenos con la demora del sonido, golpeteo en la chapa en la cabina, ráfagas (D-034, con
    ajustes tras la primera prueba).
 5. (Futuro) Efectos en el camión: piso mojado, viento lateral, desgaste.
