@@ -56,6 +56,11 @@ Tools/Scripts/editor_python.sh <script.py>         # Script de editor sin interf
 Tools/Scripts/editor_python.sh <script.py> --gui   # Editor completo; necesario para renombrar/mover assets o crear niveles
 Tools/Scripts/editor_python.sh Tools/EditorPython/verify_project.py   # Chequeo de integridad: debe terminar en VERIFY_OK
 Tools/Scripts/gen_intellisense.sh          # Regenera .vscode/c_cpp_properties.json (IntelliSense en WSL)
+Tools/Scripts/blender.sh <script.py> [args]        # Script de Blender sin interfaz (Blender 5.2 LTS en Windows)
+Tools/Scripts/editor_close.sh / editor_open.sh     # Cierra (amable, solo este proyecto) / abre el editor
+Tools/Scripts/rebuild_truck_mule.sh        # Regenera la mula en Unreal desde el FBX, con verificación
+Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
+Tools/Scripts/blender.sh Tools/Blender/make_truck_mule.py --renders <carpeta>   # Regenera la mula + renders
 ```
 
 - **IntelliSense de VS Code**: `.vscode/c_cpp_properties.json` no se versiona; se genera desde
@@ -100,14 +105,21 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   Core/                     AArgenTruckGameMode, AArgenTruckPlayerController
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona)
   Interaction/              IInteractable, UInteractionComponent (F)
-  Vehicles/                 ATruckVehicle (pawn del camión; Chaos en Fase 2)
+  Vehicles/                 ATruckVehicle (pawn, volante simulado), UTruckMovementComponent,
+                            UTruckSpec (Data Asset DA_Truck_*: todos los números de un camión),
+                            UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension
   UI/                       AArgenTruckHUD (HUD provisional en Canvas)
+Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
+                            cuerpos del Physics Asset, modificadores de input)
 Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIONS.md)
   Core/ Characters/ Vehicles/ Interaction/ Input/ UI/ Gameplay/ World/ Audio/ Materials/ Data/ Maps/
 Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (terceros)
-Tools/Scripts/              build.sh, editor_python.sh, gen_intellisense.sh, env.sh
-Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, create_proto_truck,
-                            setup_vehicle_input, migraciones)
+Tools/Scripts/              build.sh, editor_python.sh, blender.sh, gen_intellisense.sh, env.sh
+Tools/Blender/              Scripts de Blender (make_truck_mule: malla de física del camión)
+SourceArt/                  Archivos fuente de arte (FBX), fuera de Content/; Git LFS
+Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, setup_vehicle_input,
+                            import_truck_mule, check_truck_mule, setup_truck_mule,
+                            check_truck_mule_physics, migraciones)
 docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTIONS
 ```
 
@@ -143,6 +155,29 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   no marcan el asset como modificado; llamar `asset.modify()` y guardar con
   `only_if_is_dirty=False`. Verificar SIEMPRE releyendo en una sesión nueva del editor (o
   revisando `git status`): releer en la misma sesión solo muestra lo que hay en memoria.
+- **Renombrar assets por script deja redirectores**: después de `rename_assets`, llamar
+  `fixup_referencers`, borrar los redirectores y guardar los referenciadores; si no, p. ej. una
+  malla puede quedar sin esqueleto. Verificar en una sesión nueva.
+- **Python no puede editar todo**: la lista de cuerpos de un Physics Asset, las curvas
+  "embebidas" (`RuntimeFloatCurve`) y los modificadores de un mapeo de input no son editables.
+  Usar `unreal.VehicleSetupLibrary` (módulo ArgenTruckEditor) o un asset aparte (curvas por CSV).
+- **`AWheeledVehiclePawn` crea la malla sin física** (`bSimulatePhysics = false`): sin activarla
+  (lo hace `ATruckVehicle`), Chaos no simula y el vehículo queda congelado (0 rpm, sin contacto).
+- **Chaos sin conductor ignora los pedales** (`bRequiresControllerForInputs`): para dejar un
+  vehículo frenado sin nadie al volante, usar `SetParked(true)`.
+- **Blender → Unreal con esqueleto: exportar en CENTÍMETROS** (unidad de escena 0,01 y escala
+  aplicada). En metros, el hueso raíz llega con escala 100: se ve bien, pero Chaos ubica las
+  ruedas 100 veces más cerca del centro y el camión sale disparado. Además, **todos los huesos
+  apuntando a +Y con giro 0** (sin rotación en Unreal): Chaos ubica el centro de masa y la caja
+  de colisión relativos al hueso raíz; si viene rotado, quedan girados y el camión se tumba.
+  `import_truck_mule.py` verifica escala 1 y rotación 0 en todos los huesos.
+- **Probar la física sin jugar**: `editor_python.sh Tools/EditorPython/simulate_truck.py --gui-tick`
+  (Simulate in Editor 6 s, veredicto OK/INESTABLE en el log) y `simulate_truck_drive.py --gui-tick`
+  (acelera, frena y dobla solo; mide velocidad, cabina y animación de ruedas).
+- **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
+  `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
+- **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
+  `Material.diffuse_color` (ese es solo de la vista).
 - **Cerrar el editor (y `LiveCodingConsole`) antes de `git switch`, `pull` o `merge`.** Con Unreal
   abierto, Windows bloquea los `.uasset` y Git no puede borrarlos ni reemplazarlos: quedan como
   archivos sin rastrear y el siguiente `pull` aborta ("untracked working tree files would be
@@ -155,4 +190,9 @@ Fase 0 validada en el editor. En curso: Fase 1 — personaje en primera persona,
 interacción y entrada/salida de un camión provisional (cámaras y teclas en D-011). Etapas
 1.1 a 1.4 validadas en el editor (D-011 a D-013). Falta 1.1b (borrar assets táctiles e
 `IA_Jump`) y el chequeo final de criterios de la fase antes de pasar a `main`.
+Fase 2 en la rama `fase-2/vehiculo`: 2.1 (mula) y 2.2 (Chaos, `DA_Truck_Mule`, volante
+simulado, ruedas/cabina/volante animados; D-015 a D-018) validadas en el editor. En curso:
+motor con arranque (E), caja secuencial (Shift/Ctrl), `BP_TruckBase`, suspensión neumática
+(D-019), sonido de motor sintetizado (provisorio) y cambios sin tirón (D-020): validados.
+Falta para cerrar la Fase 2: tablero en cabina y freno de estacionamiento real (etapa 6).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

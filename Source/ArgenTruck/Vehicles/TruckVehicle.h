@@ -1,36 +1,47 @@
 // TruckVehicle.h
-// Camión manejable por el jugador. En la Fase 1 es un pawn quieto hecho de cajas: solo sirve
-// para subir y bajar. En la Fase 2 pasa a heredar de AWheeledVehiclePawn (Chaos Vehicles).
+// Camión manejable por el jugador, con física de Chaos Vehicles (Fase 2).
+// La malla esquelética (con un hueso por rueda), las ruedas, la masa, el motor y la caja se
+// configuran en el Blueprint hijo (p. ej. BP_TruckMule); acá solo está la lógica.
 // Ejemplo: el jugador mira la puerta (DoorInteraction) y aprieta F → queda sentado en
-// DriverSeat viendo por CabinCamera; C alterna con la cámara exterior; F de nuevo lo baja
-// en ExitPoint.
+// DriverSeat viendo por CabinCamera; W acelera, S frena (y da marcha atrás detenido),
+// A/D doblan, Espacio es el freno de mano; C alterna con la cámara exterior; F lo baja.
 
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Pawn.h"
+#include "WheeledVehiclePawn.h"
 #include "Interaction/Interactable.h"
+#include "Vehicles/CabSuspension.h"
 #include "TruckVehicle.generated.h"
 
 class UBoxComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UInputAction;
+class UChaosWheeledVehicleMovementComponent;
+class UTruckSpec;
+class UTruckEngineSoundComponent;
 struct FInputActionValue;
 
+/** Estado del motor. Ejemplo: Off -> (E) -> Starting 1,2 s -> Running -> (E) -> Off. */
+UENUM(BlueprintType)
+enum class ETruckEngineState : uint8
+{
+	Off,
+	Starting,
+	Running
+};
+
 /**
- * Camión base. Define los puntos que usa la entrada/salida; la forma, medidas y posiciones
- * de cada punto se configuran en el Blueprint hijo (p. ej. BP_TruckProto), no acá.
- * Ejemplo: otro modelo de camión con la puerta más alta solo mueve DoorInteraction en su BP.
+ * Camión base. La raíz es la malla esquelética del vehículo (heredada de AWheeledVehiclePawn);
+ * puerta, asiento, bajada y cámaras cuelgan de ella y viajan con el camión.
+ * Ejemplo: otro modelo de camión solo cambia, en su BP, la malla, las ruedas y la posición
+ * de DoorInteraction / DriverSeat / ExitPoint.
  */
 UCLASS(abstract)
-class ATruckVehicle : public APawn, public IInteractable
+class ATruckVehicle : public AWheeledVehiclePawn, public IInteractable
 {
 	GENERATED_BODY()
-
-	/** Origen del camión: a nivel del piso, en el centro. Todo lo demás cuelga de acá. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
-	TObjectPtr<USceneComponent> Root;
 
 	/**
 	 * Zona de la puerta del conductor. Es invisible y no frena al jugador; solo la detecta
@@ -44,9 +55,9 @@ class ATruckVehicle : public APawn, public IInteractable
 	TObjectPtr<USceneComponent> DriverSeat;
 
 	/**
-	 * Dónde quedan los PIES del personaje al bajar, al lado de la puerta, a nivel del piso.
-	 * Antes de usarlo se comprueba que haya lugar y piso (ver AArgenTruckPlayerController).
-	 * Su rotación indica hacia dónde mira el personaje al bajar.
+	 * Dónde quedan aproximadamente los PIES del personaje al bajar, al lado de la puerta.
+	 * Antes de usarlo se busca el piso real y se comprueba que haya lugar (ver
+	 * AArgenTruckPlayerController). Su rotación indica hacia dónde mira el personaje al bajar.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<USceneComponent> ExitPoint;
@@ -63,7 +74,33 @@ class ATruckVehicle : public APawn, public IInteractable
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<UCameraComponent> ExteriorCamera;
 
+	/** Sonido del motor (sintetizado). Ubicarlo donde está el motor en el BP del camión. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UTruckEngineSoundComponent> EngineSound;
+
 protected:
+	/**
+	 * Especificación del modelo (masa, motor, caja, ejes, volante). Ver UTruckSpec.
+	 * Ejemplo: BP_TruckMule usa DA_Truck_Mule.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category="Truck")
+	TObjectPtr<UTruckSpec> Spec;
+
+	/** Hueso de la cabina (se inclina con su suspensión; el asiento va montado en él). */
+	UPROPERTY(EditDefaultsOnly, Category="Truck|Visual")
+	FName CabBoneName = TEXT("cab");
+
+	/** Hueso del volante de la cabina (gira según el volante simulado). */
+	UPROPERTY(EditDefaultsOnly, Category="Truck|Visual")
+	FName SteeringWheelBoneName = TEXT("steering_wheel");
+
+	/**
+	 * Eje de la columna de dirección, en el espacio de la cabina, apuntando HACIA el conductor.
+	 * Ejemplo: (-0.5, 0, 0.87) = columna inclinada 60° sobre la horizontal (volante "acostado").
+	 */
+	UPROPERTY(EditDefaultsOnly, Category="Truck|Visual")
+	FVector SteeringWheelAxis = FVector(-0.5f, 0.f, 0.866f);
+
 	/** Texto que se muestra al mirar la puerta. Ejemplo: "[F] Subir al camión". */
 	UPROPERTY(EditDefaultsOnly, Category="Truck|Entry")
 	FText EnterText;
@@ -88,15 +125,89 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> ToggleCameraAction;
 
+	/** Acelerador, de 0 a 1 (W o gatillo derecho). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> ThrottleAction;
+
+	/** Freno, de 0 a 1 (S o gatillo izquierdo). Detenido, con caja automática, da marcha atrás. */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> BrakeAction;
+
+	/** Dirección, de -1 (izquierda) a 1 (derecha) (A/D o stick izquierdo). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> SteeringAction;
+
+	/** Freno de mano mientras se mantiene apretado (Espacio). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> HandbrakeAction;
+
+	/** Arrancar / apagar el motor (E). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> EngineAction;
+
+	/** Caja secuencial: subir marcha (Shift) y bajar marcha (Ctrl). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> ShiftUpAction;
+
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> ShiftDownAction;
+
 public:
-	/** Crea los componentes. Sus posiciones reales se cargan en el Blueprint hijo. */
-	ATruckVehicle();
+	/** Crea los componentes. Sus posiciones reales y la física se cargan en el Blueprint hijo. */
+	ATruckVehicle(const FObjectInitializer& ObjectInitializer);
 
 	FORCEINLINE UBoxComponent* GetDoorInteraction() const { return DoorInteraction; }
 	FORCEINLINE USceneComponent* GetDriverSeat() const { return DriverSeat; }
 	FORCEINLINE USceneComponent* GetExitPoint() const { return ExitPoint; }
 	FORCEINLINE UCameraComponent* GetCabinCamera() const { return CabinCamera; }
 	FORCEINLINE UCameraComponent* GetExteriorCamera() const { return ExteriorCamera; }
+
+	/** Movimiento con ruedas de Chaos (velocidad, RPM, marcha). Lo usa el HUD. */
+	UChaosWheeledVehicleMovementComponent* GetWheeledMovement() const;
+
+	/** Especificación del modelo (puede ser nula si el BP no la asignó). */
+	FORCEINLINE const UTruckSpec* GetSpec() const { return Spec; }
+
+	/** Ángulo actual del volante, grados (negativo = izquierda). Ejemplo: -180 = media vuelta. */
+	UFUNCTION(BlueprintPure, Category="Truck|Steering")
+	float GetSteeringWheelAngle() const { return SteeringWheelAngle; }
+
+	/** Motor: E alterna. Arrancar tarda Spec->StartDuration (con vibración en la cabina). */
+	UFUNCTION(BlueprintCallable, Category="Truck|Engine")
+	void ToggleEngine();
+
+	UFUNCTION(BlueprintCallable, Category="Truck|Engine")
+	void StartEngine();
+
+	/** Apaga el motor: sin aceleración y sin dirección asistida (volante duro). */
+	UFUNCTION(BlueprintCallable, Category="Truck|Engine")
+	void StopEngine();
+
+	UFUNCTION(BlueprintPure, Category="Truck|Engine")
+	ETruckEngineState GetEngineState() const { return EngineState; }
+
+	/** Rpm para mostrar: 0 apagado, subiendo al arrancar, las de Chaos en marcha. */
+	UFUNCTION(BlueprintPure, Category="Truck|Engine")
+	float GetDisplayedRPM() const;
+
+	/** Caja secuencial: sube/baja una marcha (... 2 -> 1 -> N -> R). Sin efecto en automática. */
+	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
+	void ShiftUp();
+
+	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
+	void ShiftDown();
+
+	/** Datos para la animación (UTruckAnimInstance). */
+	FORCEINLINE FName GetCabBoneName() const { return CabBoneName; }
+	FORCEINLINE FName GetSteeringWheelBoneName() const { return SteeringWheelBoneName; }
+	FORCEINLINE FVector GetSteeringWheelAxis() const { return SteeringWheelAxis; }
+
+	/** Inclinación actual de la cabina (pitch = adelante/atrás, roll = costado), grados. */
+	UFUNCTION(BlueprintPure, Category="Truck|Cab")
+	FRotator GetCabRotation() const { return CabSuspension.GetRotation(); }
+
+	/** Cada cuadro: volante simulado (con conductor) y suspensión de la cabina (siempre). */
+	virtual void Tick(float DeltaSeconds) override;
 
 	/** Pasa de cabina a exterior o al revés. Ejemplo: en cabina, C → vista de afuera. */
 	UFUNCTION(BlueprintCallable, Category="Truck|Camera")
@@ -116,13 +227,99 @@ public:
 	virtual void Interact_Implementation(APawn* InstigatorPawn, UPrimitiveComponent* HitComponent) override;
 
 protected:
-	/** Conecta mirar, bajar y cambiar cámara mientras el jugador maneja el camión. */
+	virtual void BeginPlay() override;
+
+	/** Conecta mirar, manejar, bajar y cambiar cámara mientras el jugador maneja el camión. */
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	/** Al subir el conductor: se quita el modo estacionado y se suelta el freno de mano. */
+	virtual void PossessedBy(AController* NewController) override;
+
+	/** Al bajar el conductor: pedales en cero y freno de mano puesto (el camión no se va solo). */
+	virtual void UnPossessed() override;
 
 private:
 	/** Mouse/stick: X gira la mirada, Y la sube o baja. */
 	void Look(const FInputActionValue& Value);
 
+	/** Pedales: copian el valor de la tecla/eje al movimiento de Chaos.
+	 *  Steering solo guarda hacia dónde se empuja el volante (lo aplica UpdateSteering). */
+	void Throttle(const FInputActionValue& Value);
+	void Brake(const FInputActionValue& Value);
+	void Steering(const FInputActionValue& Value);
+	void HandbrakeOn();
+	void HandbrakeOff();
+
+	/**
+	 * Volante simulado: mientras se mantiene A/D el volante gira progresivamente (más lento a
+	 * alta velocidad); al soltar vuelve solo al centro (más rápido cuanto más rápido se va,
+	 * casi nada detenido). Las ruedas siguen al volante. Valores en Spec->Steering.
+	 * Ejemplo: a 10 km/h, mantener D 1 s gira el volante 360° a la derecha.
+	 */
+	void UpdateSteering(float DeltaSeconds);
+
+	/** Hacia dónde se empuja el volante: -1 (A), 0 (nada), 1 (D) o intermedio con joystick. */
+	float SteeringInput = 0.f;
+
+	/**
+	 * Motor: aplica el acelerador solo si está en marcha y avanza el arranque. Mientras arranca,
+	 * si se ve desde la cabina, la cámara vibra (en tercera persona, no).
+	 */
+	void UpdateEngine(float DeltaSeconds);
+
+	/** Le da o le quita el par al motor de Chaos según el estado (apagado = 0 Nm). */
+	void ApplyEngineTorque();
+
+	/** Lo que pide el pie en el acelerador (se aplica en UpdateEngine). */
+	float ThrottleInput = 0.f;
+
+	ETruckEngineState EngineState = ETruckEngineState::Off;
+
+	/** Segundos desde que empezó el arranque. */
+	float StartElapsed = 0.f;
+
+	/**
+	 * Par progresivo después de cada cambio: al entrar una marcha el par sube de 15 % a 100 % en
+	 * Spec->ShiftTorqueRampTime (como soltar el embrague con suavidad). Devuelve la fracción
+	 * actual. Ejemplo: 0,3 s después de pasar a 3ª, con 0,6 s de rampa, ~55 %.
+	 */
+	float UpdateShiftTorqueRamp(float DeltaSeconds);
+
+	int32 LastGear = 0;
+	float ShiftRampElapsed = 100.f;
+	float AppliedTorqueFactor = -1.f;
+
+	/** Ángulo actual del volante, grados. */
+	float SteeringWheelAngle = 0.f;
+
+	/**
+	 * Suspensión de la cabina: mide la aceleración del chasis (cambio de velocidad) y la pasa
+	 * al simulador. Ejemplo: frenar de 60 a 0 en 4 s ≈ -0,42 g -> la cabina se va adelante.
+	 */
+	void UpdateCab(float DeltaSeconds);
+
+	FCabSuspension CabSuspension;
+	FVector LastVelocity = FVector::ZeroVector;
+	FVector SmoothedAcceleration = FVector::ZeroVector;
+	bool bHasLastVelocity = false;
+
+	/** Deja el camión quieto y frenado (sin conductor). */
+	void ApplyParkedState();
+
 	/** F en el camión: le pide al PlayerController bajar al conductor. */
 	void RequestExit();
+
+	/**
+	 * Diagnóstico en el Output Log: los primeros 5 s de juego cada 0,25 s (aunque nadie maneje)
+	 * y, con conductor, 1 vez por segundo. Muestra posición, velocidad, giro, marcha, rpm,
+	 * pedales y, por rueda, contacto, fuerza del resorte, compresión y si está en el aire.
+	 * Se activa/desactiva con la variable de consola argentruck.TruckDiagnostics (1/0).
+	 * Ejemplo de línea: "rueda wheel_rl: contacto 1, resorte 21000 N".
+	 */
+	void LogDiagnostics();
+
+	FTimerHandle DiagnosticsTimer;
+
+	/** Cuántas veces se registró sin conductor (se corta a los 5 s para no llenar el log). */
+	int32 UnattendedDiagnosticsCount = 0;
 };

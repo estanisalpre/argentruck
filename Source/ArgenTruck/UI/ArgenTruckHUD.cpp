@@ -2,6 +2,7 @@
 // Dibujo del HUD provisional: qué se muestra según se esté a pie o en el camión.
 
 #include "UI/ArgenTruckHUD.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
 #include "Characters/ArgenTruckCharacter.h"
 #include "Core/ArgenTruckPlayerController.h"
 #include "Engine/Canvas.h"
@@ -34,10 +35,37 @@ void AArgenTruckHUD::DrawHUD()
 			DrawCenteredText(Prompt, CenterY + 24.f, FLinearColor::White);
 		}
 	}
-	// En el camión: recordatorio de teclas abajo de la pantalla.
-	else if (Cast<ATruckVehicle>(Pawn))
+	// En el camión: datos de manejo (para medir y probar) y recordatorio de teclas.
+	else if (const ATruckVehicle* Truck = Cast<ATruckVehicle>(Pawn))
 	{
-		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[F] Bajar    [C] Cambiar cámara"),
+		if (const UChaosWheeledVehicleMovementComponent* Movement = Truck->GetWheeledMovement())
+		{
+			// Ejemplo: "62 km/h   1480 rpm   Marcha 6   Volante -90°". Marcha R = reversa,
+			// N = punto muerto (también mientras se hace un cambio); volante negativo = izquierda.
+			const float SpeedKmh = Movement->GetForwardSpeed() * 0.036f;
+			const int32 Gear = Movement->GetCurrentGear();
+			const FText GearText = Gear < 0 ? NSLOCTEXT("ArgenTruckHUD", "GearR", "R")
+				: Gear == 0 ? NSLOCTEXT("ArgenTruckHUD", "GearN", "N") : FText::AsNumber(Gear);
+			const FText Telemetry = FText::Format(NSLOCTEXT("ArgenTruckHUD", "Telemetry", "{0} km/h   {1} rpm   Marcha {2}   Volante {3}°"),
+				FText::AsNumber(FMath::RoundToInt(SpeedKmh)),
+				FText::AsNumber(FMath::RoundToInt(Truck->GetDisplayedRPM())),
+				GearText,
+				FText::AsNumber(FMath::RoundToInt(Truck->GetSteeringWheelAngle())));
+			DrawCenteredText(Telemetry, Canvas->ClipY - 100.f, FLinearColor::White);
+
+			// Estado del motor cuando no está en marcha. Ejemplo: "Motor apagado - [E] Arrancar".
+			if (Truck->GetEngineState() == ETruckEngineState::Off)
+			{
+				DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "EngineOff", "Motor apagado - [E] Arrancar"),
+					Canvas->ClipY - 140.f, FLinearColor(1.f, 0.6f, 0.2f));
+			}
+			else if (Truck->GetEngineState() == ETruckEngineState::Starting)
+			{
+				DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "EngineStarting", "Arrancando..."),
+					Canvas->ClipY - 140.f, FLinearColor(1.f, 0.85f, 0.2f));
+			}
+		}
+		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[E] Motor   [W/S] Acelerar / Frenar   [A/D] Doblar   [Shift/Ctrl] Marchas   [Espacio] Freno de mano   [F] Bajar   [C] Cámara"),
 			Canvas->ClipY - 60.f, FLinearColor(1.f, 1.f, 1.f, 0.7f));
 	}
 

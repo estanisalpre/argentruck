@@ -31,7 +31,7 @@ Se crea un módulo nuevo solo cuando haya un motivo concreto:
 
 | Módulo *(previsto)* | Cuándo | Para qué |
 |---|---|---|
-| `ArgenTruckEditor` | Primera herramienta de editor en C++ | Importadores, validadores de datos, utilidades de mapa. Tipo `Editor`, nunca se empaqueta. |
+| `ArgenTruckEditor` ✅ (existe desde la Fase 2.2) | Primera herramienta de editor en C++ | `UVehicleSetupLibrary`; a futuro importadores, validadores de datos, utilidades de mapa. Tipo `Editor`, nunca se empaqueta. |
 | `ArgenTruckVehicles` | Si la simulación del vehículo crece lo suficiente como para justificar aislarla y compilarla aparte | Motor, transmisión, frenos, remolque. |
 
 ## Código fuente (`Source/ArgenTruck/`)
@@ -53,7 +53,12 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `AArgenTruckGameMode` | GameMode base; define `HUDClass = AArgenTruckHUD` | Se mantiene. |
 | `AArgenTruckPlayerController` | Contextos de input a pie / vehículo; `EnterVehicle` / `ExitVehicle` (posesión, ocultar y sentar al personaje, bajada segura); avisos breves para el HUD | Sin soporte táctil. |
 | `AArgenTruckCharacter` | Conductor a pie en primera persona (`FirstPersonCamera`, sin salto) | Fase 1: suma la interacción. |
-| `ATruckVehicle` (`Vehicles/`) | Pawn quieto con puntos de puerta, asiento, bajada y dos cámaras; medidas en el BP hijo | Fase 2: hereda de `AWheeledVehiclePawn` (Chaos). |
+| `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
+| `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |
+| `UTruckEngineSoundComponent` (`Vehicles/`) | Sonido de motor diésel sintetizado (D-020) | Reemplazar por grabaciones para el juego final. |
+| `FCabSuspension` (`Vehicles/`) | Simulador C++ puro de la suspensión de cabina (D-018) | — |
+| `UTruckMovementComponent` (`Vehicles/`) | Movimiento de Chaos que aplica el Spec antes de crear la física | Fase 2: motor/caja propios (2.3–2.5). |
+| `ATruckVehicle` (`Vehicles/`) | Hereda de `AWheeledVehiclePawn` (Chaos). Puerta, asiento, bajada y dos cámaras colgados de la malla; controles de manejo; estacionado (`SetParked`) sin conductor. Física y medidas en el BP hijo | Fase 2: motor y caja manual propios (2.3–2.5). |
 
 ## Contenido (`Content/ArgenTruck/`)
 
@@ -61,7 +66,8 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 Core/                 BP_ArgenTruckGameMode, BP_ArgenTruckPlayerController
 Characters/Driver/    BP_DriverCharacter
 Characters/Animation/
-Vehicles/Base|Trucks|Trailers|Components/   Trucks/Proto/BP_TruckProto (camión de cajas, Fase 1)
+Vehicles/Base|Trucks|Trailers|Components/   Trucks/Mule/ (BP_TruckMule, SKM/SK/PHYS_TruckMule, ruedas)
+Data/Vehicles/        Curve_Engine_Torque_Mule (curva de par, importada de SourceArt/Data/Vehicles/*.csv)
 Interaction/
 Input/Actions/        IA_*
 Input/Contexts/       IMC_OnFoot, IMC_MouseLook  (previsto: IMC_Vehicle)

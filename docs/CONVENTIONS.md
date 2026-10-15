@@ -47,6 +47,7 @@ Formato: `Prefijo_NombreBase_Variante_Sufijo`, en PascalCase, sin espacios ni ti
 | Material / Instance / Function | `M_` / `MI_` / `MF_` | `MI_Truck_Paint_Red` |
 | Textura | `T_` + sufijo de canal | `T_Truck_Cab_D`, `_N`, `_ORM`, `_E` |
 | Physical Material | `PM_` | `PM_Asphalt` |
+| Physics Asset | `PHYS_` | `PHYS_TruckMule` |
 | Input Action / Mapping Context | `IA_` / `IMC_` | `IA_Interact`, `IMC_Vehicle` |
 | Data Asset | `DA_` | `DA_Truck_Generic6x2` |
 | Data Table / Struct / Enum | `DT_` / `F` (C++) o `S_` (BP) / `E_` (BP) | `DT_CargoTypes` |
@@ -89,6 +90,14 @@ sistema para pruebas aisladas y funcionales), `Maps/Regions/` (mundo real del ju
 - Variables con categoría (`Config`, `State`, `Components`) y descripción.
 - Lógica pesada por tick o cálculos de simulación → C++.
 - Los BP hijos de clases C++ solo configuran: mallas, sonidos, valores, referencias.
+
+## Arte fuente
+
+- Los archivos de origen (FBX, y en el futuro .blend o texturas en alta) van en
+  `SourceArt/<dominio>/...`, reflejando la carpeta de destino en `Content/ArgenTruck/`.
+  Ejemplo: `SourceArt/Vehicles/Trucks/Mule/SKM_TruckMule.fbx` → `Vehicles/Trucks/Mule/`.
+- Si un asset se genera por script (Blender o Python del editor), el script es la fuente de
+  verdad y vive en `Tools/`; el archivo generado se versiona igual para no exigir Blender.
 
 ## Git
 

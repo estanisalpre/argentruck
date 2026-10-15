@@ -60,8 +60,8 @@ Etapas, cada una se valida antes de pasar a la siguiente:
    cartel "[F] Subir al camión" (D-013).
 3. ✅ **Camión provisional** (validado en editor, 2026-10-14). `ATruckVehicle` (C++, pawn
    quieto) con `DoorInteraction`, `DriverSeat`, `ExitPoint`, `CabinCamera` y cámara exterior
-   en brazo. `BP_TruckProto` (cajas a escala de un tractor 4x2) generado por
-   `Tools/EditorPython/create_proto_truck.py` y estacionado en `L_Proto_Depot` (D-012).
+   en brazo. `BP_TruckProto` (cajas a escala de un tractor 4x2), estacionado en
+   `L_Proto_Depot` (D-012). Retirado en la Fase 2.2: lo reemplaza `BP_TruckMule`.
    Se adelantó a 1.1b y 1.2 a pedido del usuario. Validar: se ve a ~7 m del inicio, con la
    puerta izquierda de frente; tamaño creíble junto al personaje; no se puede atravesar.
 4. **Entrada y salida.** Posesión del camión desde el PlayerController; el personaje se oculta,
@@ -80,3 +80,44 @@ Criterios de aceptación de la fase (VISION.md §10):
 - No se puede salir si el camión supera una velocidad configurable.
 - Nunca aparece dentro de geometría, debajo del camión ni en el aire.
 - Estados del personaje y del vehículo sincronizados tras 20 ciclos de entrar/salir.
+
+## Fase 2 — Vehículo (rama `fase-2/vehiculo`)
+
+Objetivo: el camión se maneja con física de Chaos Vehicles, motor con RPM y caja manual con
+embrague, manteniendo la subida/bajada y las cámaras de la Fase 1. Cada etapa se valida antes
+de la siguiente.
+
+1. ✅ **Mula de física** (validada en editor, 2026-10-14). Tractor 4x2 con medidas reales generado por script en
+   Blender (`Tools/Blender/make_truck_mule.py` → `SourceArt/Vehicles/Trucks/Mule/SKM_TruckMule.fbx`):
+   hueso `root` + `wheel_fl/fr/rl/rr`, origen en el piso entre ejes (D-015).
+   Hecho: FBX generado y revisado con renders; importado con
+   `Tools/EditorPython/import_truck_mule.py` en `Vehicles/Trucks/Mule/` (`SKM_TruckMule`,
+   `SK_TruckMule`, `MI_TruckMule_*`). Verificado por script: 607 × 390 cm, apoyado en z = 0,
+   5 huesos en su lugar, lado conductor en -Y, esqueleto conectado y colores (verificado desde
+   disco con `check_truck_mule.py`).
+   El Physics Asset no se generó en la importación: se arma a medida en la etapa 2.2.
+2. ✅ **Chaos Vehicles básico** (validado en editor, 2026-10-14).
+   `ATruckVehicle` hereda de `AWheeledVehiclePawn`. `BP_TruckMule` (8,5 t, motor 2300 Nm,
+   caja automática de 9 marchas, tracción trasera) reemplaza al camión de cajas en la playa;
+   armado por `setup_truck_mule.py`, verificado con `check_truck_mule_physics.py` (D-016).
+   Regenerable completa con `Tools/Scripts/rebuild_truck_mule.sh`. Corregido: física apagada
+   en la malla y esqueleto con escala 100 (ruedas mal ubicadas).
+   W/S/A/D/Espacio; HUD con km/h, rpm y marcha. Falta: probar y medir 0–60 km/h y frenado
+   desde 60 km/h. Pendiente conocido: las ruedas no giran a la vista (falta el Animation
+   Blueprint con el nodo Wheel Controller).
+   **Ajuste de manejo (en curso, pedido del usuario):** (a) ✅ `UTruckSpec` / `DA_Truck_Mule`
+   con todos los números, reutilizable por cualquier camión (D-017), verificado por script;
+   (b) ✅ volante simulado (D-017), ajustado por el usuario; (c) ✅ ruedas animadas, volante
+   visible y suspensión de cabina (D-018), validados en editor (2026-10-14);
+   (d) ✅ suspensión neumática del chasis (D-019); (e) ✅ motor con arranque (E) y caja
+   secuencial (Shift/Ctrl) (D-019); (f) ✅ sonido de motor sintetizado (provisorio, a
+   reemplazar por grabaciones) y cambios sin tirón (D-020). Validados en editor (2026-10-14).
+   Las etapas 3 (tren motriz), 4 (motor) y 5 (caja) quedan cubiertas en lo esencial con
+   Chaos + caja secuencial; el embrague se pospone hasta adaptar volantes/joysticks.
+3. **Prueba del tren motriz.** Decidir con números si alcanza la transmisión de Chaos o se
+   escribe un modelo propio de motor/embrague/caja que entregue par a las ruedas.
+4. **Motor.** Arranque y apagado, ralentí, RPM, curva de par en `Curve_`.
+5. **Caja manual.** Embrague, punto muerto, relaciones en Data Asset, calado.
+6. **Cabina y cierre.** Tablero mínimo (RPM, velocidad, marcha), freno de estacionamiento,
+   sonido de motor por RPM.
+
