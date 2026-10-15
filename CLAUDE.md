@@ -63,6 +63,8 @@ Tools/Scripts/rebuild_trailer_mule.sh      # Ídem para la mula del semirremolqu
 Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimporta DT_Contracts.csv, lugares de los semis y tablero
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_day_night.py --gui   # Pone el reloj del día en el mapa (sol, niebla)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_day_night.py --gui-tick   # Capturas a 8 horas -> Saved/Screenshots/DayNight
 Tools/Scripts/test_save.sh [prueba.py] [patrón]   # Prueba con Play real (guardado por defecto; respalda y restaura Partida.sav)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_needs.py --gui   # DA_DriverNeeds en el personaje + reimporta DT_ShopItems.csv
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui   # Rehace el Acopio del Sur (ruta extendida, garita, dársenas, caja)
@@ -124,6 +126,7 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             AShopCounter + FShopItem (minimercado, DT_ShopItems)
   Gameplay/Needs/           UDriverNeedsComponent (en el personaje) + UDriverNeedsSpec (DA_DriverNeeds),
                             AHotelDesk (hotel); dormir en la cucheta (H) lo maneja el PlayerController
+  World/                    ADayNightCycle (reloj del día: hora, sol, luna, exposición; uno por mapa)
   UI/                       AArgenTruckHUD (HUD provisional en Canvas)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input)
@@ -183,6 +186,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   vehículo frenado sin nadie al volante, usar `SetParked(true)`.
 - **Chaos frena a fondo a todo vehículo casi quieto sin acelerador ni freno** (`StopThreshold`,
   10 cm/s). En semis está en 0 (si no, cargado no se puede arrastrar; D-024).
+- **Comandos de consola de prueba** (con el juego andando, consola o "Cmd" del Output Log):
+  `ArgenTruck.Hora 19:30`, `ArgenTruck.Escala 300` (reloj; 10 = normal).
+- **Revisar cosas visuales sin jugar**: `unreal.AutomationLibrary.take_high_res_screenshot` en
+  Simulate (con `set_level_viewport_camera_info` para la cámara) guarda PNG que Claude puede
+  mirar; ver `capture_day_night.py`. Contar cuadros, no segundos (una captura demora).
 - **Guardado (D-027)**: no se guarda sin jugador ni antes de cargar; el guardado al salir
   va en `AArgenTruckPlayerController::EndPlay` (en el `EndPlay` del GameMode el mundo ya no
   tiene al controlador), y en ese momento el personaje ya está desarmado (posición 0,0,0): la
@@ -243,6 +251,6 @@ Fase 5 (inmersión) en curso en `fase-5/inmersion`: 5.0 guardado de partida (D-0
 gasoil y estación de servicio con playero (D-028) validados; la posición del jugador al cargar
 se corrigió después (falta re-probarla). 5.2 necesidades (cansancio, hambre, sed, parpadeos y
 microsueños, minimercado; D-029) validado. 5.2b dormir (cucheta H / hotel, 3 cafés por
-descanso; D-030) hecho y verificado por script, pendiente de probar. Siguiente: 5.3 mate /
-5.4 reloj del día.
+descanso; D-030) validado. 5.3 reloj del día (amanecer/día/atardecer/noche; D-031) hecho y
+revisado con capturas, pendiente de probar. Siguiente: mate (al final de la fase).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

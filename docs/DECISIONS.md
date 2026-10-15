@@ -678,5 +678,38 @@ productos. **Validado en editor** (2026-10-15).
 
 **Medido (`test_save.sh simulate_sleep.py SLEEP`, Play real):** 3,333 %/h; 4 cafés -> se venden
 3; cucheta rechaza con 50 % y duerme con 90/40/40 -> 40/56/64, plazo -2885 s, cafés a 0;
-hotel con 85/50/50 -> 0/0/0 y cobra $45.000.
+hotel con 85/50/50 -> 0/0/0 y cobra $45.000. **Validado en editor** (2026-10-15). El mate
+queda para el final de la fase (pedido del usuario).
+
+## D-031 · Reloj del día: amanecer, día, atardecer y noche (Fase 5.4)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **`ADayNightCycle`** (`World/`), uno por mapa (`setup_day_night.py`, carpeta Lighting): lleva
+  el día y la hora y es **el reloj del juego** (`Get()`): las necesidades toman su escala
+  (`TimeScale` 10: 1 minuto real = 10 de juego; la del Spec de necesidades queda solo para
+  mapas sin reloj), dormir lo adelanta 8 h y la partida guarda día y hora (versión 5). Partida
+  nueva: día 1, 08:00.
+- **Sol de Argentina:** sale por el este (06:30), a mediodía está al **norte** (+Y del mapa) a
+  65° y se pone por el oeste (19:30); de noche sigue por el sur bajo el horizonte (35° a
+  medianoche). El cielo (SkyAtmosphere, ya en el mapa) se colorea solo según la altura del sol.
+- El sol mantiene su intensidad hasta -1° y se apaga a -8°: el cielo toma de él el color del
+  amanecer y del atardecer (la primera versión lo apagaba en el horizonte y no había color).
+- **Luna**: luz direccional propia del reloj (segunda luz del cielo), azulada, 0,08 lux, opuesta
+  al sol; se prende entre +2° y -6° de sol, así el crepúsculo no queda más oscuro que la noche.
+- **Exposición** (post-proceso del reloj, en todo el mapa): EV100 mínimo 1, máximo 16. Sin el
+  mínimo, la cámara "aclaraba" la noche hasta parecer de día.
+- **Niebla**: su brillo baja de noche al 2 % (si no, brilla en la oscuridad).
+- HUD: "Día 2 - 19:40 - Atardecer" debajo de la plata. Amanecer y atardecer = una hora antes y
+  después de la salida y la puesta.
+- Todo ajustable en el actor DayNightCycle del mapa (horas, alturas, intensidades, exposición).
+- **Comandos de consola** para probar con el juego andando (consola del juego o campo "Cmd"
+  del Output Log): `ArgenTruck.Hora 19:30` (o `19.5`) y `ArgenTruck.Escala 300` (10 = normal).
+  Verificados en Simulate (19:30 -> 19,50 h; escala 300).
+
+**Revisado con capturas** (`capture_day_night.py`, Simulate in Editor, 8 horas x este/oeste en
+`Saved/Screenshots/DayNight/`): 05:30 y 06:30 nubes rosadas al este; 13:00 cielo azul con
+nubes; 18:30 sol bajo al oeste y luz cálida; 19:30 nubes rojizas y cielo apagándose; 20:30 casi
+negro; 23:00 noche azulada con luna. `test_save.sh`: el reloj vuelve en el día 3 a las 21:00.
+Pendiente: las luces del camión (pospuestas por el usuario) hacen falta para manejar de noche.
 

@@ -105,6 +105,9 @@ private:
 	/** Consumos con límite desde el último descanso. Ejemplo: {"Cafe": 2}. */
 	TMap<FName, int32> ConsumedSinceRest;
 
+	/** Segundos de juego por segundo real: los del reloj del día, o los del Spec si no hay reloj. */
+	float GetTimeScale() const;
+
 	/** ¿El chofer está manejando? (sentado en un camión que se mueve) */
 	bool IsDriving() const;
 

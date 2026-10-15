@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "Gameplay/Needs/DriverNeedsSpec.h"
 #include "Vehicles/TruckVehicle.h"
+#include "World/DayNightCycle.h"
 
 UDriverNeedsComponent::UDriverNeedsComponent()
 {
@@ -45,7 +46,7 @@ void UDriverNeedsComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	}
 
 	// Horas de juego de este cuadro. Ejemplo: 1/60 s real x 10 = 1/6 s de juego.
-	const float Hours = DeltaTime * Spec->GameSecondsPerRealSecond / 3600.f;
+	const float Hours = DeltaTime * GetTimeScale() / 3600.f;
 	float FatigueRate = Spec->FatiguePerHour;
 	if (IsDriving())
 	{
@@ -153,11 +154,20 @@ float UDriverNeedsComponent::GetSleepHours() const
 float UDriverNeedsComponent::GetSleepRealSeconds() const
 {
 	// Ejemplo: 8 h de juego con escala 10 -> 2880 s reales (48 minutos).
-	return Spec ? Spec->SleepHours * 3600.f / Spec->GameSecondsPerRealSecond : 0.f;
+	return Spec ? Spec->SleepHours * 3600.f / GetTimeScale() : 0.f;
 }
 
 float UDriverNeedsComponent::GetSleepScreenSeconds() const
 {
 	return Spec ? Spec->SleepScreenSeconds : 4.f;
+}
+
+float UDriverNeedsComponent::GetTimeScale() const
+{
+	if (const ADayNightCycle* Clock = ADayNightCycle::Get(this))
+	{
+		return Clock->GetTimeScale();
+	}
+	return Spec ? Spec->GameSecondsPerRealSecond : 10.f;
 }
 

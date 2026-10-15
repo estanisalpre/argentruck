@@ -177,9 +177,11 @@ en qué gastarse.
    estación a 1,5 km con playero que carga y cobra (D-028).
 2. ✅ **Necesidades** (validado en editor, 2026-10-15): cansancio, hambre y sed con barras en
    el HUD, parpadeos y microsueños, minimercado en la estación (D-029).
-   2b. **Dormir** (hecho, verificado por script, pendiente de probar): cucheta con H (-50
+   2b. ✅ **Dormir** (validado en editor, 2026-10-15): cucheta con H (-50
        puntos) u hotel pago (todo a 0), desde 80 % de cansancio; 3 cafés por descanso; las 8 h
        corren para el plazo (D-030).
-3. **Mate** (la comida ya está en el minimercado, 5.2).
-4. **Reloj del día** (día y noche; reemplaza la escala provisoria de las necesidades).
+3. **Reloj del día** (hecho, revisado con capturas, pendiente de probar): amanecer, día,
+   atardecer y noche con sol argentino (al norte a mediodía), luna, exposición y niebla;
+   hora en el HUD; dormir adelanta el reloj (D-031).
+4. **Mate** (al final de la fase, pedido del usuario; la comida ya está en el minimercado).
 

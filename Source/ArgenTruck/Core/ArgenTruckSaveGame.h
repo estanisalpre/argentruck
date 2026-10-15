@@ -19,9 +19,19 @@ class UArgenTruckSaveGame : public USaveGame
 
 public:
 	/** Versión del formato. 1 = plata, camión, jugador y trabajo (5.0); 2 = + gasoil (5.1);
-	 *  3 = + necesidades del chofer (5.2); 4 = + consumos con límite desde el último descanso. */
+	 *  3 = + necesidades del chofer (5.2); 4 = + consumos con límite desde el último descanso;
+	 *  5 = + día y hora del reloj (5.4). */
 	UPROPERTY()
-	int32 Version = 4;
+	int32 Version = 5;
+
+	// --- Reloj ---
+	/** Día de la partida (0 = archivo viejo, sin reloj: queda la hora de partida nueva). */
+	UPROPERTY()
+	int32 ClockDay = 0;
+
+	/** Hora del día (0..24). */
+	UPROPERTY()
+	float ClockHour = 0.f;
 
 	// --- Plata ---
 	UPROPERTY()

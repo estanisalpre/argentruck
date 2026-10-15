@@ -23,6 +23,7 @@
 #include "Gameplay/Economy/ShopCounter.h"
 #include "Gameplay/Economy/WalletSubsystem.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
+#include "World/DayNightCycle.h"
 
 void AArgenTruckPlayerController::SetupInputComponent()
 {
@@ -408,7 +409,11 @@ void AArgenTruckPlayerController::WakeUp()
 	}
 	Needs->SetAsleep(false);
 	Needs->ApplySleep(bSleepingAtHotel);
-	// Las horas dormidas también corren para el plazo del trabajo.
+	// Las horas dormidas pasan en el reloj (se despierta 8 horas después) y en el plazo del trabajo.
+	if (ADayNightCycle* Clock = ADayNightCycle::Get(this))
+	{
+		Clock->AdvanceHours(Needs->GetSleepHours());
+	}
 	if (UJobSubsystem* Jobs = UJobSubsystem::Get(this))
 	{
 		Jobs->AdvanceTime(Needs->GetSleepRealSeconds());

@@ -22,6 +22,7 @@
 #include "Gameplay/Economy/FuelPump.h"
 #include "Gameplay/Economy/ShopCounter.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
+#include "World/DayNightCycle.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Camera/PlayerCameraManager.h"
@@ -229,7 +230,17 @@ void AArgenTruckHUD::DrawJobInfo()
 		DrawText(Money, FLinearColor(0.4f, 1.f, 0.5f), Canvas->ClipX - Width - 30.f, 30.f, GEngine->GetMediumFont());
 	}
 
-	// "Partida guardada" debajo de la plata, durante 2 s después de cada guardado.
+	// Reloj debajo de la plata. Ejemplo: "Día 2  -  19:40  -  Atardecer".
+	if (const ADayNightCycle* Clock = ADayNightCycle::Get(this))
+	{
+		const FString ClockText = FText::Format(NSLOCTEXT("ArgenTruckHUD", "Clock", "Día {0}  -  {1}  -  {2}"), FText::AsNumber(Clock->GetDay()),
+			Clock->GetClockText(), ADayNightCycle::GetPhaseText(Clock->GetPhase())).ToString();
+		float Width = 0.f, Height = 0.f;
+		GetTextSize(ClockText, Width, Height, GEngine->GetMediumFont());
+		DrawText(ClockText, FLinearColor(1.f, 1.f, 1.f, 0.85f), Canvas->ClipX - Width - 30.f, 56.f, GEngine->GetMediumFont());
+	}
+
+	// "Partida guardada" debajo del reloj, durante 2 s después de cada guardado.
 	if (const USaveGameSubsystem* Saves = GetGameInstance()->GetSubsystem<USaveGameSubsystem>())
 	{
 		const double SavedAt = Saves->GetLastSaveTime();
@@ -238,7 +249,7 @@ void AArgenTruckHUD::DrawJobInfo()
 			const FString Saved = NSLOCTEXT("ArgenTruckHUD", "Saved", "Partida guardada").ToString();
 			float Width = 0.f, Height = 0.f;
 			GetTextSize(Saved, Width, Height, GEngine->GetMediumFont());
-			DrawText(Saved, FLinearColor(1.f, 1.f, 1.f, 0.6f), Canvas->ClipX - Width - 30.f, 56.f, GEngine->GetMediumFont());
+			DrawText(Saved, FLinearColor(1.f, 1.f, 1.f, 0.6f), Canvas->ClipX - Width - 30.f, 82.f, GEngine->GetMediumFont());
 		}
 	}
 	UFont* Font = GEngine->GetMediumFont();

@@ -16,8 +16,8 @@ class UDriverNeedsSpec : public UPrimaryDataAsset
 
 public:
 	/**
-	 * Segundos de juego por segundo real. PROVISORIO hasta el reloj del día (5.4), que va a
-	 * tomar este papel. Ejemplo: 10 -> 1 minuto real = 10 minutos de juego.
+	 * Segundos de juego por segundo real, SOLO si el mapa no tiene reloj del día
+	 * (ADayNightCycle). Con reloj, manda el TimeScale del reloj. Ejemplo: 10 -> 1 min = 10 min.
 	 */
 	UPROPERTY(EditAnywhere, Category="Tiempo", meta=(ClampMin="0.1"))
 	float GameSecondsPerRealSecond = 10.f;

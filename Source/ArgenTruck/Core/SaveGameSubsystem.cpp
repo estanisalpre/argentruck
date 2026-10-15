@@ -13,6 +13,7 @@
 #include "Gameplay/Economy/WalletSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
+#include "World/DayNightCycle.h"
 #include "Gameplay/Jobs/JobBoard.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
 #include "Kismet/GameplayStatics.h"
@@ -75,6 +76,13 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		Save->TruckName = Truck->GetFName();
 		Save->TruckTransform = Truck->GetActorTransform();
 		Save->TruckFuelLiters = Truck->GetFuelLiters();
+	}
+
+	// Reloj.
+	if (const ADayNightCycle* Clock = ADayNightCycle::Get(World))
+	{
+		Save->ClockDay = Clock->GetDay();
+		Save->ClockHour = Clock->GetHour();
 	}
 
 	// Necesidades del chofer.
@@ -148,6 +156,12 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 		return false;
 	}
 	UGameInstance* GI = GetGameInstance();
+
+	// 0. Reloj.
+	if (ADayNightCycle* Clock = ADayNightCycle::Get(World); Clock && Save->ClockDay > 0)
+	{
+		Clock->SetTime(Save->ClockDay, Save->ClockHour);
+	}
 
 	// 1. Plata.
 	if (UWalletSubsystem* Wallet = GI->GetSubsystem<UWalletSubsystem>())
