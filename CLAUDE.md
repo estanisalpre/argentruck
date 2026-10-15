@@ -61,6 +61,8 @@ Tools/Scripts/editor_close.sh / editor_open.sh     # Cierra (amable, solo este p
 Tools/Scripts/rebuild_truck_mule.sh        # Regenera la mula del camión en Unreal desde el FBX, con verificación
 Tools/Scripts/rebuild_trailer_mule.sh      # Ídem para la mula del semirremolque
 Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimporta DT_Contracts.csv, lugares de los semis y tablero
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui   # Rehace el Acopio del Sur (ruta extendida, garita, dársenas, caja)
 Tools/Scripts/blender.sh Tools/Blender/make_truck_mule.py --renders <carpeta>   # Regenera la mula + renders
 ```
 
@@ -110,6 +112,11 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             UTruckMovementComponent (aplica el Spec de cualquier vehículo),
                             UVehicleSpec -> UTruckSpec / UTrailerSpec (Data Assets DA_Truck_* / DA_Trailer_*),
                             UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension
+  Gameplay/Jobs/            FCargoContract (filas de DT_Contracts), UJobSubsystem (trabajo en curso),
+                            AJobBoard (tablero F + un semi cargado por oferta en la playa),
+                            AGateGuard (garita: asigna dársena), ADeliveryBay (dársena de descarga),
+                            APayDesk (caja: cobra y cierra el trabajo)
+  Gameplay/Economy/         UWalletSubsystem (plata del jugador; todavía no se guarda al cerrar)
   UI/                       AArgenTruckHUD (HUD provisional en Canvas)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input)
@@ -167,6 +174,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   (lo hace `ATruckVehicle`), Chaos no simula y el vehículo queda congelado (0 rpm, sin contacto).
 - **Chaos sin conductor ignora los pedales** (`bRequiresControllerForInputs`): para dejar un
   vehículo frenado sin nadie al volante, usar `SetParked(true)`.
+- **Chaos frena a fondo a todo vehículo casi quieto sin acelerador ni freno** (`StopThreshold`,
+  10 cm/s). En semis está en 0 (si no, cargado no se puede arrastrar; D-024).
+- **Aparición diferida no evita la física**: los componentes (y Chaos) se crean antes de
+  `FinishSpawning`. Para cambiar masa después, `UTruckMovementComponent::RefreshMass()`; no
+  `RecreatePhysicsState()` (duplica la suspensión y deja las ruedas frenadas).
 - **Blender → Unreal con esqueleto: exportar en CENTÍMETROS** (unidad de escena 0,01 y escala
   aplicada). En metros, el hueso raíz llega con escala 100: se ve bien, pero Chaos ubica las
   ruedas 100 veces más cerca del centro y el camión sale disparado. Además, **todos los huesos
@@ -177,7 +189,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   (Simulate in Editor 6 s, veredicto OK/INESTABLE en el log) y `simulate_truck_drive.py --gui-tick`
   (acelera, frena y dobla solo; mide velocidad, cabina y animación de ruedas) y
   `simulate_coupling.py --gui-tick` (engancha, maneja, desengancha; mide el conjunto) y
-  `simulate_jackknife.py --gui-tick` (retrocede doblado hasta la tijera).
+  `simulate_jackknife.py --gui-tick` (retrocede doblado hasta la tijera) y
+  `simulate_delivery.py --gui-tick` (pone un semi en la Puerta A5 bien y mal estacionado).
 - **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
@@ -204,6 +217,12 @@ motor con arranque (E), caja secuencial (Shift/Ctrl), `BP_TruckBase`, suspensió
 (D-019), sonido de motor sintetizado (provisorio) y cambios sin tirón (D-020): validados.
 Tablero, luces y freno de estacionamiento real se posponen al final (pedido del usuario).
 Fase 3 (semirremolque) en curso en `fase-3/remolque`: 3.1 mula del semi (D-021) y 3.2
-enganche con J (D-022), cámara del conjunto, tijera a 100°, colisión camión-semi y semi
-nivelado: Fase 3 validada (2026-10-15). Siguiente: Fase 4 (primer trabajo).
+enganche con J (D-022), cámara del conjunto, tijera (hoy 135,6° en el DA, a pedido), colisión camión-semi y semi
+nivelado: Fase 3 validada (2026-10-15). Fase 4 (primer trabajo) en curso en
+`fase-4/trabajos`: 4.1 tablero de trabajos (D-023) validado. 4.2 estilo ETS2 (un semi cargado
+por contrato en la playa; solo se engancha el del trabajo; resortes para carga; D-024) validado. 4.3 (Acopio del Sur a ~2,9 km, garita que asigna
+puerta, dársenas sin marcas, brillo verde + J = entregado; D-025) validado. 4.4 (caja de
+pago, descuento por demora, billetera en el HUD; D-026) validado: **Fase 4 validada
+(2026-10-15)**, lista para merge a `main`. Pendientes de la fase según VISION: documentación
+(carta de porte, solo con fuentes argentinas verificadas) y gastos.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

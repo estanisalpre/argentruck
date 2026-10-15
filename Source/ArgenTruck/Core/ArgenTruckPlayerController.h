@@ -14,6 +14,7 @@
 class UInputMappingContext;
 class AArgenTruckCharacter;
 class ATruckVehicle;
+class AJobBoard;
 
 UCLASS(abstract)
 class AArgenTruckPlayerController : public APlayerController
@@ -39,6 +40,22 @@ public:
 	/** Aviso vigente para el HUD; devuelve false si no hay ninguno. */
 	bool GetActiveMessage(FText& OutMessage) const;
 
+	/**
+	 * Abre el menú del tablero de trabajos: el HUD muestra los contratos y las teclas 1, 2, 3...
+	 * eligen uno; Retroceso (Backspace) cierra. Se cierra solo si el jugador se aleja.
+	 */
+	void OpenJobBoard(AJobBoard* Board);
+	void CloseJobBoard();
+
+	/** Tablero abierto ahora (o nulo). Lo usa el HUD. */
+	AJobBoard* GetOpenJobBoard() const { return OpenBoard.Get(); }
+
+	/**
+	 * Acepta la opción N del tablero abierto (1 = la primera). Avisa si ya hay un trabajo en
+	 * curso. Ejemplo: SelectJobOffer(2) acepta el segundo contrato de la lista.
+	 */
+	void SelectJobOffer(int32 OptionNumber);
+
 protected:
 	/** Controles a pie. Ejemplo: IMC_OnFoot (caminar, F) + IMC_MouseLook (mirar). */
 	UPROPERTY(EditAnywhere, Category="Input|Input Mappings")
@@ -53,6 +70,13 @@ protected:
 	float ExitGroundCheckDistance = 50.f;
 
 	virtual void SetupInputComponent() override;
+
+	/** Cada cuadro: cierra el tablero si el jugador se alejó o subió a un vehículo. */
+	virtual void PlayerTick(float DeltaTime) override;
+
+	/** Distancia máxima al tablero para mantener el menú abierto, cm. */
+	UPROPERTY(EditDefaultsOnly, Category="Jobs", meta=(Units="cm"))
+	float JobBoardMaxDistance = 400.f;
 
 private:
 	/** Quita un juego de controles y pone otro. Ejemplo: de "a pie" a "vehículo". */
@@ -72,6 +96,14 @@ private:
 	/** Camión que se está manejando (nulo si se va a pie). */
 	UPROPERTY(Transient)
 	TObjectPtr<ATruckVehicle> CurrentVehicle;
+
+	/** Teclas del menú del tablero (provisorio: teclas fijas, sin Input Action). */
+	void OnMenuOption1() { SelectJobOffer(1); }
+	void OnMenuOption2() { SelectJobOffer(2); }
+	void OnMenuOption3() { SelectJobOffer(3); }
+	void OnMenuClose() { CloseJobBoard(); }
+
+	TWeakObjectPtr<AJobBoard> OpenBoard;
 
 	FText ActiveMessage;
 	double MessageEndTime = 0.0;

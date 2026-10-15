@@ -54,6 +54,17 @@ public:
 
 	// IVehicleSpecProvider
 	virtual const UVehicleSpec* GetVehicleSpec() const override;
+	virtual float GetCargoMassKg() const override { return CargoMassKg; }
+	virtual FVector GetCargoCenterOfMass() const override;
+
+	/**
+	 * Carga el semi para un contrato (en la aparición diferida, o después): su física se rearma y
+	 * pasa a pesar semi + carga. Ejemplo: SetCargo("YerbaMate", 24000) -> 7 t + 24 t.
+	 */
+	void SetCargo(FName ContractId, float WeightKg);
+
+	/** Contrato al que pertenece este semi (o None si es libre). */
+	FName GetJobContractId() const { return JobContractId; }
 
 	/**
 	 * Enganchado (true) o suelto (false). Enganchado: frenos de resorte sueltos (frena con el
@@ -78,6 +89,10 @@ protected:
 
 private:
 	bool bCoupled = false;
+
+	/** Peso de la carga, kg, y contrato dueño de este semi. */
+	float CargoMassKg = 0.f;
+	FName JobContractId;
 
 	/** 0 = patas abajo, 1 = arriba. */
 	float LegsRetractAlpha = 0.f;

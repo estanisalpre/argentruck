@@ -72,9 +72,10 @@ AXLE_COMMON = {"spring_preload": 0.0, "damping_ratio": 1.2, "max_raise": 20.0, "
                "rollbar_scaling": 0.1, "cornering_stiffness": 5000.0, "friction_multiplier": 3.0,
                "max_brake_torque": 8000.0}
 FRONT_AXLE = dict(AXLE_COMMON, spring_rate=1800.0, max_handbrake_torque=0.0, max_steer_angle=50.0)  # real: 45–50°
-# Trasero dimensionado para la carga CON semi (+~12.700 N por rueda): con 1000 N/cm hacía tope,
-# la cola se hundía y el semi quedaba "mirando el piso". Con 2200: vacío ~7 cm, enganchado ~12 cm.
-REAR_AXLE = dict(AXLE_COMMON, spring_rate=2200.0, max_handbrake_torque=16000.0, max_steer_angle=0.0)
+# Trasero dimensionado para un semi CARGADO (Fase 4; ver D-024): con 33 t, ~13 t caen sobre la
+# quinta rueda -> ~81.000 N por rueda trasera. Con 6000 N/cm: solo ~3 cm, cargado ~13 cm (de 20).
+# (Fase 3, semi vacío: 1000 hacía tope y el semi "miraba el piso"; 2200 alcanzaba.)
+REAR_AXLE = dict(AXLE_COMMON, spring_rate=6000.0, max_handbrake_torque=16000.0, max_steer_angle=0.0)
 # Volante simulado (ver FTruckSteeringSpec): valores ajustados por el usuario (2026-10-14).
 STEERING = {"steering_wheel_max_angle": 900.0, "turn_rate_low_speed": 360.0, "turn_rate_high_speed": 720.0,
             "high_speed_kmh": 20.0, "return_rate_stopped": 100.0, "return_rate_moving": 900.0,

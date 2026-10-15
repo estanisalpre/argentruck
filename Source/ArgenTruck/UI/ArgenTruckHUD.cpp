@@ -1,7 +1,9 @@
 // ArgenTruckHUD.cpp
-// Dibujo del HUD provisional: qué se muestra según se esté a pie o en el camión.
+// Dibujo del HUD provisional: qué se muestra según se esté a pie o en el camión, el trabajo en
+// curso (con flecha al objetivo) y la plata.
 
 #include "UI/ArgenTruckHUD.h"
+#include "Vehicles/TrailerVehicle.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Characters/ArgenTruckCharacter.h"
 #include "Core/ArgenTruckPlayerController.h"
@@ -10,6 +12,15 @@
 #include "Engine/Font.h"
 #include "Interaction/InteractionComponent.h"
 #include "Vehicles/TruckVehicle.h"
+#include "Gameplay/Jobs/JobBoard.h"
+#include "Gameplay/Jobs/JobSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "EngineUtils.h"
+#include "Gameplay/Jobs/GateGuard.h"
+#include "Gameplay/Jobs/PayDesk.h"
+#include "Gameplay/Economy/WalletSubsystem.h"
+#include "Gameplay/Jobs/DeliveryBay.h"
+#include "Camera/PlayerCameraManager.h"
 
 void AArgenTruckHUD::DrawHUD()
 {
@@ -70,6 +81,11 @@ void AArgenTruckHUD::DrawHUD()
 		{
 			DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "CouplePrompt", "[J] Enganchar"), CenterY + 40.f, FLinearColor(1.f, 0.85f, 0.f));
 		}
+		else if (Truck->GetCoupledTrailer() && Jobs() && Jobs()->IsJobTrailerParkedInBay())
+		{
+			// Semi del trabajo bien estacionado en su dársena (el piso brilla en verde).
+			DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "ParkedOk", "Bien estacionado   [J] Desenganchar"), CenterY + 40.f, FLinearColor(0.3f, 1.f, 0.4f));
+		}
 		else if (Truck->GetCoupledTrailer())
 		{
 			DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "Coupled", "Semi enganchado   [J] Desenganchar (detenido)"),
@@ -79,6 +95,8 @@ void AArgenTruckHUD::DrawHUD()
 		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "VehicleHelp", "[E] Motor   [W/S] Acelerar / Frenar   [A/D] Doblar   [Shift/Ctrl] Marchas   [Espacio] Freno de mano   [J] Enganche   [F] Bajar   [C] Cámara"),
 			Canvas->ClipY - 60.f, FLinearColor(1.f, 1.f, 1.f, 0.7f));
 	}
+
+	DrawJobInfo();
 
 	// Avisos breves (p. ej. "No hay lugar para bajar"), en amarillo.
 	if (const AArgenTruckPlayerController* PC = Cast<AArgenTruckPlayerController>(PlayerOwner))
@@ -100,3 +118,160 @@ void AArgenTruckHUD::DrawCenteredText(const FText& Text, float Y, const FLinearC
 	GetTextSize(String, Width, Height, Font);
 	DrawText(String, Color, (Canvas->ClipX - Width) * 0.5f, Y, Font);
 }
+
+namespace
+{
+	/** Minutos y segundos. Ejemplo: 95 -> "1:35"; negativo -> "-0:20" (demorado). */
+	FString FormatClock(double Seconds)
+	{
+		const int32 Total = FMath::Abs(FMath::RoundToInt(Seconds));
+		return FString::Printf(TEXT("%s%d:%02d"), Seconds < 0 ? TEXT("-") : TEXT(""), Total / 60, Total % 60);
+	}
+}
+
+const UJobSubsystem* AArgenTruckHUD::Jobs() const
+{
+	return GetGameInstance() ? GetGameInstance()->GetSubsystem<UJobSubsystem>() : nullptr;
+}
+
+void AArgenTruckHUD::DrawTargetArrow(const FVector& Target, const FText& Label, float X, float Y)
+{
+	// Dirección respecto de hacia dónde mira la cámara: flecha para arriba = adelante.
+	// Ejemplo: el objetivo queda a la derecha -> la flecha apunta a la derecha.
+	const APlayerCameraManager* Camera = PlayerOwner ? PlayerOwner->PlayerCameraManager.Get() : nullptr;
+	if (!Camera)
+	{
+		return;
+	}
+	const FVector From = Camera->GetCameraLocation();
+	const float TargetYaw = (Target - From).Rotation().Yaw;
+	const float Angle = FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(Camera->GetCameraRotation().Yaw, TargetYaw));
+	const FVector2D Center(X + 14.f, Y + 12.f);
+	const FVector2D Dir(FMath::Sin(Angle), -FMath::Cos(Angle));   // pantalla: Y crece hacia abajo
+	const FVector2D Side(-Dir.Y, Dir.X);
+	const FVector2D Tip = Center + Dir * 12.f;
+	const FVector2D Tail = Center - Dir * 12.f;
+	const FLinearColor Color(1.f, 0.85f, 0.2f);
+	DrawLine(Tail.X, Tail.Y, Tip.X, Tip.Y, Color, 3.f);
+	DrawLine(Tip.X, Tip.Y, (Tip - Dir * 7.f + Side * 6.f).X, (Tip - Dir * 7.f + Side * 6.f).Y, Color, 3.f);
+	DrawLine(Tip.X, Tip.Y, (Tip - Dir * 7.f - Side * 6.f).X, (Tip - Dir * 7.f - Side * 6.f).Y, Color, 3.f);
+
+	// Distancia en planta. Ejemplo: 850 m -> "850 m"; 2.840 m -> "2,8 km".
+	const float Meters = FVector::Dist2D(From, Target) / 100.f;
+	FNumberFormattingOptions OneDecimal;
+	OneDecimal.SetMaximumFractionalDigits(1).SetMinimumFractionalDigits(1);
+	const FText Distance = Meters < 1000.f
+		? FText::Format(NSLOCTEXT("ArgenTruckHUD", "DistM", "{0} m"), FText::AsNumber(FMath::RoundToInt(Meters)))
+		: FText::Format(NSLOCTEXT("ArgenTruckHUD", "DistKm", "{0} km"), FText::AsNumber(Meters / 1000.f, &OneDecimal));
+	DrawText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "TargetLine", "{0}: {1}"), Label, Distance).ToString(),
+		Color, X + 36.f, Y, GEngine->GetMediumFont());
+}
+
+void AArgenTruckHUD::DrawJobInfo()
+{
+	const AArgenTruckPlayerController* PC = Cast<AArgenTruckPlayerController>(PlayerOwner);
+	const UJobSubsystem* Jobs = this->Jobs();
+	if (!PC || !Jobs)
+	{
+		return;
+	}
+
+	// Plata, arriba a la derecha. Ejemplo: "$2.100.000".
+	if (const UWalletSubsystem* Wallet = GetGameInstance()->GetSubsystem<UWalletSubsystem>())
+	{
+		const FString Money = UWalletSubsystem::FormatPesos(Wallet->GetMoney()).ToString();
+		float Width = 0.f, Height = 0.f;
+		GetTextSize(Money, Width, Height, GEngine->GetMediumFont());
+		DrawText(Money, FLinearColor(0.4f, 1.f, 0.5f), Canvas->ClipX - Width - 30.f, 30.f, GEngine->GetMediumFont());
+	}
+	UFont* Font = GEngine->GetMediumFont();
+	const double Now = GetWorld()->GetTimeSeconds();
+
+	// Objetivo del trabajo en curso, arriba a la izquierda.
+	// Ejemplo: "Trabajo: Cemento en bolsas (26 t) - Buscá el semi y engancharlo - quedan 18:40",
+	// y debajo, flecha + distancia al objetivo ("Tu semi: 45 m").
+	if (Jobs->HasActiveJob())
+	{
+		const FActiveJob& Job = Jobs->GetActiveJob();
+		FText Step;
+		if (Job.Stage == EJobStage::PickUp)
+		{
+			Step = NSLOCTEXT("ArgenTruckHUD", "StepPickUp", "Buscá el semi y engancharlo");
+			if (const ATrailerVehicle* Trailer = Job.Trailer.Get())
+			{
+				DrawTargetArrow(Trailer->GetActorLocation(), NSLOCTEXT("ArgenTruckHUD", "TargetTrailer", "Tu semi"), 30.f, 58.f);
+			}
+		}
+		else if (Job.Stage == EJobStage::InTransit && !Job.AssignedBay.IsValid())
+		{
+			// Hacia la garita del destino (la dársena la dice Seguridad; esa se busca a ojo).
+			Step = FText::Format(NSLOCTEXT("ArgenTruckHUD", "StepDeliver", "Llevá la carga a {0} y presentate en la garita"), Job.Contract.DestinationLabel);
+			for (TActorIterator<AGateGuard> It(GetWorld()); It; ++It)
+			{
+				if (It->GetZoneId() == Job.Contract.DestinationZone)
+				{
+					DrawTargetArrow(It->GetActorLocation(), FText::Format(NSLOCTEXT("ArgenTruckHUD", "TargetGate", "Garita de {0}"), Job.Contract.DestinationLabel), 30.f, 58.f);
+					break;
+				}
+			}
+		}
+		else if (Job.Stage == EJobStage::InTransit)
+		{
+			Step = FText::Format(NSLOCTEXT("ArgenTruckHUD", "StepPark", "Estacioná el semi en la {0} y desenganchá (J)"), Job.AssignedBay->GetBayLabel());
+		}
+		else
+		{
+			// Entregado: a cobrar en la caja del destino.
+			Step = FText::Format(NSLOCTEXT("ArgenTruckHUD", "StepDelivered", "Carga entregada - cobrá en la caja de {0}"), Job.Contract.DestinationLabel);
+			for (TActorIterator<APayDesk> It(GetWorld()); It; ++It)
+			{
+				if (It->GetZoneId() == Job.Contract.DestinationZone)
+				{
+					DrawTargetArrow(It->GetActorLocation(), NSLOCTEXT("ArgenTruckHUD", "TargetPay", "Caja"), 30.f, 58.f);
+					break;
+				}
+			}
+		}
+		const double Left = Jobs->GetSecondsLeft(Now);
+		const FText Line = FText::Format(NSLOCTEXT("ArgenTruckHUD", "JobLine", "Trabajo: {0} ({1} t)  -  {2}  -  {3} {4}"),
+			Job.Contract.Cargo, FText::AsNumber(FMath::RoundToInt(Job.Contract.WeightKg / 1000.f)), Step,
+			Left >= 0 ? NSLOCTEXT("ArgenTruckHUD", "TimeLeft", "quedan") : NSLOCTEXT("ArgenTruckHUD", "TimeLate", "demorado"),
+			FText::FromString(FormatClock(Left)));
+		DrawText(Line.ToString(), Left >= 0 ? FLinearColor(0.85f, 0.95f, 1.f) : FLinearColor(1.f, 0.5f, 0.4f), 30.f, 30.f, Font);
+	}
+
+	// Menú del tablero de trabajos, al centro.
+	const AJobBoard* Board = PC->GetOpenJobBoard();
+	if (!Board)
+	{
+		return;
+	}
+	TArray<FName> Ids;
+	TArray<FCargoContract> Offers;
+	Board->GetOffers(Ids, Offers);
+
+	const float Width = 760.f;
+	const float LineHeight = 26.f;
+	const float Height = 90.f + LineHeight * 2.f * Offers.Num();
+	const float Left = (Canvas->ClipX - Width) * 0.5f;
+	const float Top = (Canvas->ClipY - Height) * 0.5f;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), Left, Top, Width, Height);
+	DrawText(NSLOCTEXT("ArgenTruckHUD", "BoardTitle", "TRABAJOS DISPONIBLES").ToString(), FLinearColor(1.f, 0.85f, 0.2f), Left + 20.f, Top + 15.f, Font);
+
+	// Ejemplo de opción:
+	//   1) Cemento en bolsas - 26.000 kg - $1.050.000 - 25 min
+	//      Depósito Central -> Acopio del Sur
+	float Y = Top + 50.f;
+	for (int32 Index = 0; Index < Offers.Num(); ++Index)
+	{
+		const FCargoContract& C = Offers[Index];
+		DrawText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "Offer", "{0}) {1}  -  {2} kg  -  {3}  -  {4} min"),
+			FText::AsNumber(Index + 1), C.Cargo, FText::AsNumber(FMath::RoundToInt(C.WeightKg)), UWalletSubsystem::FormatPesos(C.PayARS),
+			FText::AsNumber(FMath::RoundToInt(C.TimeLimitMinutes))).ToString(), FLinearColor::White, Left + 20.f, Y, Font);
+		DrawText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "OfferRoute", "     {0}  ->  {1}"), C.OriginLabel, C.DestinationLabel).ToString(),
+			FLinearColor(0.7f, 0.7f, 0.7f), Left + 20.f, Y + LineHeight, Font);
+		Y += LineHeight * 2.f;
+	}
+	DrawText(NSLOCTEXT("ArgenTruckHUD", "BoardHelp", "[1-3] Aceptar     [Retroceso] Cerrar").ToString(), FLinearColor(1.f, 1.f, 1.f, 0.6f), Left + 20.f, Y + 6.f, Font);
+}
+

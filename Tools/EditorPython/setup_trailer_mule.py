@@ -6,8 +6,9 @@ Pasos:
   2. Rueda BP_TrailerMule_Wheel (sin motor ni dirección; con freno), igual para las 6.
   3. DA_Trailer_Mule (UTrailerSpec): masa, centro de masa, eje. Si ya existe NO se pisa.
   4. BP_TrailerMule (hijo de ATrailerVehicle): malla, Spec, 6 ruedas, perno rey.
-  5. Lo estaciona en la playa DETRÁS del camión, alineado, para que el camión retroceda y
-     enganche (etapa 3.2).
+  5. Solo con --place: lo estaciona en la playa DETRÁS del camión, alineado (prueba suelta de
+     la etapa 3.2). Desde la Fase 4 los semis los pone el tablero de trabajos (uno por contrato),
+     así que por defecto NO se coloca ninguno.
 
 Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/setup_trailer_mule.py --gui
 No sobrescribe: si BP_TrailerMule ya existe, aborta.
@@ -31,9 +32,10 @@ LEGS_BOX = {"center": (-220.0, 0.0, 52.5), "size": (36.0, 196.0, 135.0)}    # pa
 
 # Valores iniciales del Data Asset (solo si no existe).
 SPEC = {"mass_kg": 7000.0, "center_of_mass": (-600.0, 0.0, 170.0), "drag_coefficient": 0.5}
-# Suspensión neumática: el tridem carga ~63 % del semi vacío (~7.200 N por rueda) -> 720 N/cm
-# = ~10 cm de hundimiento dentro de 20 cm de recorrido. Freno de mano = freno de resorte.
-AXLE = {"spring_rate": 720.0, "spring_preload": 0.0, "damping_ratio": 1.2, "max_raise": 20.0, "max_drop": 15.0,
+# Suspensión dimensionada para el semi CARGADO (Fase 4; ver D-024): con 33 t el tridem lleva
+# ~20 t (~33.000 N por rueda) -> 2700 N/cm = ~12 cm de 20; vacío, ~3 cm. (Con 720, el valor
+# para el semi vacío de la Fase 3, cargado hacía tope.) Freno de mano = freno de resorte.
+AXLE = {"spring_rate": 2700.0, "spring_preload": 0.0, "damping_ratio": 1.2, "max_raise": 20.0, "max_drop": 15.0,
         "rollbar_scaling": 0.1, "cornering_stiffness": 5000.0, "friction_multiplier": 3.0,
         "max_brake_torque": 8000.0, "max_handbrake_torque": 16000.0, "max_steer_angle": 0.0}
 WHEEL = {"wheel_radius": 52.2, "wheel_width": 63.5, "wheel_mass": 200.0,       # duales 295/80 R22.5
@@ -153,7 +155,11 @@ for line in apply_spec_to_vehicle(bp):  # eje del Spec -> clase de rueda
 for path in eal.list_assets(DEST, recursive=False):
     eal.save_asset(path, only_if_is_dirty=False)
 
-# --- 5. Estacionarlo detrás del camión -------------------------------------------------------
+# --- 5. Estacionarlo detrás del camión (opcional) ----------------------------------------------
+if "--place" not in sys.argv:
+    unreal.log("TRAILERSETUP_DONE (sin colocar: los semis los pone BP_JobBoard)")
+    unreal.SystemLibrary.quit_editor()
+    raise SystemExit(0)
 if not level_editor.load_level(MAP_PATH):
     fail("no se pudo abrir el mapa")
 trailer = actors.spawn_actor_from_class(bp.generated_class(), vec(TRAILER_LOCATION),

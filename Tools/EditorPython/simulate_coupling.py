@@ -22,10 +22,16 @@ st = {"t": 0.0, "next": 0.0, "started": False, "done": False, "handle": None, "p
 
 
 def find(world):
-    found = {}
+    """El camión y, de los semis, el MÁS PESADO (el peor caso: hoy, Cemento con 26 t de carga)."""
+    truck, trailer = None, None
     for actor in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Pawn):
-        found[actor.get_class().get_name()] = actor
-    return found.get("BP_TruckMule_C"), found.get("BP_TrailerMule_C")
+        name = actor.get_class().get_name()
+        if name == "BP_TruckMule_C":
+            truck = actor
+        elif name == "BP_TrailerMule_C":
+            if trailer is None or actor.get_editor_property("mesh").get_mass() > trailer.get_editor_property("mesh").get_mass():
+                trailer = actor
+    return truck, trailer
 
 
 def finish(text):
@@ -96,6 +102,13 @@ def tick(delta):
                        f"trasera (wheel_3l) z {tmesh.get_socket_location('wheel_3l').z:.1f} "
                        f"(radio 52,2), origen semi z {trailer.get_actor_location().z:.1f}, pitch semi {trailer.get_actor_rotation().pitch:.2f}, "
                        f"pitch camión {truck.get_actor_rotation().pitch:.2f}")
+        if 5.0 <= t < 5.0 + delta * 1.5:  # diagnóstico: estado de las ruedas del semi y del camión
+            for who, m in (("semi", tmove), ("camión", move)):
+                for i in range(m.get_num_wheels()):
+                    w = m.get_wheel_state(i)
+                    unreal.log(f"COUPLE_WHEEL {who} {i}: {w.export_text()}")
+            unreal.log(f"COUPLE_WHEEL semi: freno de mano {tmove.get_handbrake_input()} freno {tmove.get_brake_input()}, "
+                       f"camión freno {move.get_brake_input()} acel {move.get_throttle_input()} mano {move.get_handbrake_input()}")
         if 4.0 <= t < 8.0:  # andando derecho: inclinación del semi respecto del camión (+ = nariz arriba)
             st["pitch_samples"].append(trailer.get_actor_rotation().pitch - truck.get_actor_rotation().pitch)
         art = abs(angle_delta(truck.get_actor_rotation().yaw, trailer.get_actor_rotation().yaw))
@@ -116,7 +129,9 @@ def tick(delta):
         unreal.log(f"COUPLE t={t:.1f} fase {st['phase']} vel {move.get_forward_speed() * 0.036:.1f} km/h, "
                    f"distancia perno-quinta {(kingpin - fifth).length():.1f} cm, articulación {art:.1f}°, "
                    f"semi z {trailer.get_actor_location().z:.1f} roll {trailer.get_actor_rotation().roll:.2f}, "
-                   f"brazo cámara {truck.get_editor_property('exterior_spring_arm').get_editor_property('target_arm_length'):.0f} cm")
+                   f"brazo cámara {truck.get_editor_property('exterior_spring_arm').get_editor_property('target_arm_length'):.0f} cm, "
+                   f"rpm {move.get_engine_rotation_speed():.0f} marcha {move.get_current_gear()}, "
+                   f"masa semi {trailer.get_editor_property('mesh').get_mass():.0f} kg")
     if t >= 19.5:
         st["done"] = True
         h = st["heights"]

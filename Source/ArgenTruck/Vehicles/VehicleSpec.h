@@ -108,4 +108,13 @@ class IVehicleSpecProvider
 
 public:
 	virtual const UVehicleSpec* GetVehicleSpec() const = 0;
+
+	/**
+	 * Masa de la carga que lleva el vehículo, kg (se suma a la del Spec al crear la física).
+	 * Ejemplo: un semi con 24 t de yerba devuelve 24000.
+	 */
+	virtual float GetCargoMassKg() const { return 0.f; }
+
+	/** Dónde está el centro de esa carga, cm (relativo al vehículo). */
+	virtual FVector GetCargoCenterOfMass() const { return FVector::ZeroVector; }
 };

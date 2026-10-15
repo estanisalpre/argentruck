@@ -16,6 +16,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputMappingContext.h"
 #include "Vehicles/TruckVehicle.h"
+#include "Gameplay/Jobs/JobBoard.h"
+#include "Gameplay/Jobs/JobSubsystem.h"
+#include "Engine/GameInstance.h"
 
 void AArgenTruckPlayerController::SetupInputComponent()
 {
@@ -26,6 +29,13 @@ void AArgenTruckPlayerController::SetupInputComponent()
 	{
 		SwapMappingContexts({}, OnFootMappingContexts);
 	}
+
+	// Menú del tablero de trabajos (provisorio): teclas fijas. Solo hacen algo con el menú abierto.
+	InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption1);
+	InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption2);
+	InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuOption3);
+	// (No Esc: en el editor, Esc corta el Play.)
+	InputComponent->BindKey(EKeys::BackSpace, IE_Pressed, this, &AArgenTruckPlayerController::OnMenuClose);
 }
 
 void AArgenTruckPlayerController::SwapMappingContexts(const TArray<TObjectPtr<UInputMappingContext>>& ToRemove,
@@ -187,3 +197,61 @@ bool AArgenTruckPlayerController::GetActiveMessage(FText& OutMessage) const
 	}
 	return false;
 }
+
+// --- Tablero de trabajos ------------------------------------------------------------------
+
+void AArgenTruckPlayerController::OpenJobBoard(AJobBoard* Board)
+{
+	OpenBoard = Board;
+}
+
+void AArgenTruckPlayerController::CloseJobBoard()
+{
+	OpenBoard = nullptr;
+}
+
+void AArgenTruckPlayerController::SelectJobOffer(int32 OptionNumber)
+{
+	AJobBoard* Board = OpenBoard.Get();
+	if (!Board)
+	{
+		return;  // sin menú abierto, las teclas 1/2/3 no hacen nada
+	}
+
+	TArray<FName> Ids;
+	TArray<FCargoContract> Offers;
+	Board->GetOffers(Ids, Offers);
+	const int32 Index = OptionNumber - 1;
+	if (!Offers.IsValidIndex(Index))
+	{
+		return;
+	}
+
+	UJobSubsystem* Jobs = GetGameInstance()->GetSubsystem<UJobSubsystem>();
+	if (!Jobs->AcceptContract(Ids[Index], Offers[Index], Board->GetOfferTrailer(Index), GetWorld()->GetTimeSeconds()))
+	{
+		ShowMessage(NSLOCTEXT("ArgenTruckPC", "JobBusy", "Ya tenés un trabajo en curso"));
+		return;
+	}
+
+	// Ejemplo: "Trabajo aceptado: Cemento en bolsas. Buscá el semi en la playa y engancharlo (J)".
+	ShowMessage(FText::Format(NSLOCTEXT("ArgenTruckPC", "JobAccepted", "Trabajo aceptado: {0}. Buscá el semi en la playa y engancharlo (J)"),
+		Offers[Index].Cargo), 5.f);
+	CloseJobBoard();
+}
+
+void AArgenTruckPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+
+	// El menú se cierra solo si el jugador se aleja del tablero o ya no está a pie.
+	if (const AJobBoard* Board = OpenBoard.Get())
+	{
+		const APawn* MyPawn = GetPawn();
+		if (!Cast<AArgenTruckCharacter>(MyPawn) || FVector::Dist(MyPawn->GetActorLocation(), Board->GetActorLocation()) > JobBoardMaxDistance)
+		{
+			CloseJobBoard();
+		}
+	}
+}
+

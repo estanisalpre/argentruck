@@ -24,7 +24,8 @@ level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 state = {"elapsed": 0.0, "next_sample": 0.0, "start": None, "handle": None, "started": False, "done": False}
 
 
-# Vehículos a vigilar (clase del Blueprint). Ejemplo: el camión y el semi estacionados.
+# Vehículos a vigilar (clase del Blueprint). Ejemplo: el camión y los semis de los contratos
+# (cargados). Cada uno se identifica por clase + nombre del actor: puede haber varios semis.
 WATCHED = ["BP_TruckMule_C", "BP_TrailerMule_C"]
 
 
@@ -33,7 +34,7 @@ def find_vehicles(world):
     for actor in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Pawn):
         name = actor.get_class().get_name()
         if name in WATCHED:
-            found[name] = actor
+            found["BP_TruckMule_C" if name == "BP_TruckMule_C" else actor.get_name()] = actor
     return found
 
 
@@ -79,6 +80,9 @@ def tick(delta):
             speed = v.get_velocity().length()
             rot = v.get_actor_rotation()
             ok = ok and drift <= MAX_DRIFT_CM and speed <= MAX_FINAL_SPEED
+            mesh = v.get_editor_property("mesh")
+            unreal.log(f"SIMTRUCK_MASS {n}: masa del cuerpo {mesh.get_mass():.0f} kg, "
+                       f"centro de masa z {mesh.get_center_of_mass().z - loc.z:.0f} cm sobre el origen")
             parts.append(f"{n}: desplazamiento {drift:.1f} cm, caída {start.z - loc.z:.1f} cm, "
                          f"velocidad {speed:.1f} cm/s, pitch {rot.pitch:.2f} roll {rot.roll:.2f}")
         finish("SIMTRUCK_RESULT " + " | ".join(parts) + (" -> OK" if ok else " -> INESTABLE"))
