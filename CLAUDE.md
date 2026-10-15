@@ -186,7 +186,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   abierto, Windows bloquea los `.uasset` y Git no puede borrarlos ni reemplazarlos: quedan como
   archivos sin rastrear y el siguiente `pull` aborta ("untracked working tree files would be
   overwritten"). Arreglo: cerrar el editor, comparar esas copias con la rama remota, borrarlas
-  (`chmod u+w` si están de solo lectura) y repetir el `pull`.
+  (`chmod u+w` si están de solo lectura) y repetir el `pull`. Para cerrar el editor desde la
+  terminal sin perder nada: `Tools/Scripts/editor_close.sh`.
+- **`main` local queda atrás**: las PR se mergean en GitHub; después hay que hacer
+  `git switch main && git pull` (con el editor cerrado). Si no, `main` muestra el proyecto viejo
+  y "behind by N".
 
 ## Estado actual
 
