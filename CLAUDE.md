@@ -58,7 +58,8 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/verify_project.py   # Chequeo 
 Tools/Scripts/gen_intellisense.sh          # Regenera .vscode/c_cpp_properties.json (IntelliSense en WSL)
 Tools/Scripts/blender.sh <script.py> [args]        # Script de Blender sin interfaz (Blender 5.2 LTS en Windows)
 Tools/Scripts/editor_close.sh / editor_open.sh     # Cierra (amable, solo este proyecto) / abre el editor
-Tools/Scripts/rebuild_truck_mule.sh        # Regenera la mula en Unreal desde el FBX, con verificación
+Tools/Scripts/rebuild_truck_mule.sh        # Regenera la mula del camión en Unreal desde el FBX, con verificación
+Tools/Scripts/rebuild_trailer_mule.sh      # Ídem para la mula del semirremolque
 Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
 Tools/Scripts/blender.sh Tools/Blender/make_truck_mule.py --renders <carpeta>   # Regenera la mula + renders
 ```
@@ -105,8 +106,9 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   Core/                     AArgenTruckGameMode, AArgenTruckPlayerController
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona)
   Interaction/              IInteractable, UInteractionComponent (F)
-  Vehicles/                 ATruckVehicle (pawn, volante simulado), UTruckMovementComponent,
-                            UTruckSpec (Data Asset DA_Truck_*: todos los números de un camión),
+  Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi),
+                            UTruckMovementComponent (aplica el Spec de cualquier vehículo),
+                            UVehicleSpec -> UTruckSpec / UTrailerSpec (Data Assets DA_Truck_* / DA_Trailer_*),
                             UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension
   UI/                       AArgenTruckHUD (HUD provisional en Canvas)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
@@ -115,7 +117,7 @@ Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIO
   Core/ Characters/ Vehicles/ Interaction/ Input/ UI/ Gameplay/ World/ Audio/ Materials/ Data/ Maps/
 Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (terceros)
 Tools/Scripts/              build.sh, editor_python.sh, blender.sh, gen_intellisense.sh, env.sh
-Tools/Blender/              Scripts de Blender (make_truck_mule: malla de física del camión)
+Tools/Blender/              Scripts de Blender (mule_common + make_truck_mule / make_trailer_mule)
 SourceArt/                  Archivos fuente de arte (FBX), fuera de Content/; Git LFS
 Tools/EditorPython/         Scripts de editor (verify_project, create_prototype_map, setup_vehicle_input,
                             import_truck_mule, check_truck_mule, setup_truck_mule,
@@ -173,7 +175,9 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `import_truck_mule.py` verifica escala 1 y rotación 0 en todos los huesos.
 - **Probar la física sin jugar**: `editor_python.sh Tools/EditorPython/simulate_truck.py --gui-tick`
   (Simulate in Editor 6 s, veredicto OK/INESTABLE en el log) y `simulate_truck_drive.py --gui-tick`
-  (acelera, frena y dobla solo; mide velocidad, cabina y animación de ruedas).
+  (acelera, frena y dobla solo; mide velocidad, cabina y animación de ruedas) y
+  `simulate_coupling.py --gui-tick` (engancha, maneja, desengancha; mide el conjunto) y
+  `simulate_jackknife.py --gui-tick` (retrocede doblado hasta la tijera).
 - **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
@@ -194,5 +198,8 @@ Fase 2 en la rama `fase-2/vehiculo`: 2.1 (mula) y 2.2 (Chaos, `DA_Truck_Mule`, v
 simulado, ruedas/cabina/volante animados; D-015 a D-018) validadas en el editor. En curso:
 motor con arranque (E), caja secuencial (Shift/Ctrl), `BP_TruckBase`, suspensión neumática
 (D-019), sonido de motor sintetizado (provisorio) y cambios sin tirón (D-020): validados.
-Falta para cerrar la Fase 2: tablero en cabina y freno de estacionamiento real (etapa 6).
+Tablero, luces y freno de estacionamiento real se posponen al final (pedido del usuario).
+Fase 3 (semirremolque) en curso en `fase-3/remolque`: 3.1 mula del semi (D-021) y 3.2
+enganche con J (D-022), cámara del conjunto, tijera a 100°, colisión camión-semi y semi
+nivelado: Fase 3 validada (2026-10-15). Siguiente: Fase 4 (primer trabajo).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

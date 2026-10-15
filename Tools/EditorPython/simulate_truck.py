@@ -24,11 +24,17 @@ level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 state = {"elapsed": 0.0, "next_sample": 0.0, "start": None, "handle": None, "started": False, "done": False}
 
 
-def find_truck(world):
+# Vehículos a vigilar (clase del Blueprint). Ejemplo: el camión y el semi estacionados.
+WATCHED = ["BP_TruckMule_C", "BP_TrailerMule_C"]
+
+
+def find_vehicles(world):
+    found = {}
     for actor in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Pawn):
-        if actor.get_class().get_name() == "BP_TruckMule_C":
-            return actor
-    return None
+        name = actor.get_class().get_name()
+        if name in WATCHED:
+            found[name] = actor
+    return found
 
 
 def finish(result):
@@ -48,30 +54,34 @@ def tick(delta):
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
     if world is None:
         return  # la simulación todavía no arrancó
-    truck = find_truck(world)
-    if truck is None:
+    vehicles = find_vehicles(world)
+    if "BP_TruckMule_C" not in vehicles:
         state["done"] = True
         finish("SIMTRUCK_RESULT ERROR: no hay BP_TruckMule en el mapa")
         return
 
     state["elapsed"] += delta
-    loc = truck.get_actor_location()
     if state["start"] is None:
-        state["start"] = loc
+        state["start"] = {n: v.get_actor_location() for n, v in vehicles.items()}
     if state["elapsed"] >= state["next_sample"]:
         state["next_sample"] += SAMPLE_EVERY
-        vel = truck.get_velocity()
-        unreal.log(f"SIMTRUCK t={state['elapsed']:.1f} pos ({loc.x:.0f}, {loc.y:.0f}, {loc.z:.1f}) "
-                   f"vel ({vel.x:.0f}, {vel.y:.0f}, {vel.z:.0f}) rot {truck.get_actor_rotation()}")
+        for n, v in vehicles.items():
+            loc, vel, rot = v.get_actor_location(), v.get_velocity(), v.get_actor_rotation()
+            unreal.log(f"SIMTRUCK t={state['elapsed']:.1f} {n} pos ({loc.x:.0f}, {loc.y:.0f}, {loc.z:.1f}) "
+                       f"vel ({vel.x:.0f}, {vel.y:.0f}, {vel.z:.0f}) pitch {rot.pitch:.2f} roll {rot.roll:.2f}")
 
     if state["elapsed"] >= DURATION:
         state["done"] = True
-        start = state["start"]
-        drift = ((loc.x - start.x) ** 2 + (loc.y - start.y) ** 2) ** 0.5
-        speed = truck.get_velocity().length()
-        verdict = "OK" if drift <= MAX_DRIFT_CM and speed <= MAX_FINAL_SPEED else "INESTABLE"
-        finish(f"SIMTRUCK_RESULT desplazamiento horizontal {drift:.1f} cm, caída {start.z - loc.z:.1f} cm, "
-               f"velocidad final {speed:.1f} cm/s -> {verdict}")
+        parts, ok = [], True
+        for n, v in vehicles.items():
+            start, loc = state["start"][n], v.get_actor_location()
+            drift = ((loc.x - start.x) ** 2 + (loc.y - start.y) ** 2) ** 0.5
+            speed = v.get_velocity().length()
+            rot = v.get_actor_rotation()
+            ok = ok and drift <= MAX_DRIFT_CM and speed <= MAX_FINAL_SPEED
+            parts.append(f"{n}: desplazamiento {drift:.1f} cm, caída {start.z - loc.z:.1f} cm, "
+                         f"velocidad {speed:.1f} cm/s, pitch {rot.pitch:.2f} roll {rot.roll:.2f}")
+        finish("SIMTRUCK_RESULT " + " | ".join(parts) + (" -> OK" if ok else " -> INESTABLE"))
 
 
 if not level_editor.load_level(MAP_PATH):

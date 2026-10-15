@@ -1,6 +1,7 @@
 // TruckSpec.h
-// Especificación de un modelo de camión: TODOS sus números de física en un Data Asset
-// (masa, motor, caja, suspensión y neumáticos por eje, volante). Un camión nuevo = malla +
+// Especificación de un modelo de camión (tractor): TODOS sus números en un Data Asset
+// (masa y centro de masa -heredados de UVehicleSpec-, motor, caja, ejes, volante, cabina,
+// sonido). Un camión nuevo = malla +
 // Data Asset + Blueprint hijo de ATruckVehicle, sin código.
 // Ejemplo: DA_Truck_Mule tiene MassKg = 8500 y FrontAxle.SpringRate = 5000 N/cm.
 //
@@ -14,60 +15,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
+#include "Vehicles/VehicleSpec.h"
 #include "TruckSpec.generated.h"
 
 class UCurveFloat;
-
-/** Suspensión, neumáticos y frenos de UN eje (se aplica a sus dos lados). */
-USTRUCT(BlueprintType)
-struct FTruckAxleSpec
-{
-	GENERATED_BODY()
-
-	/** Rigidez del resorte, N/cm. Ejemplo: 5000 con 27.000 N por rueda => se hunde ~5 cm. */
-	UPROPERTY(EditAnywhere, Category="Suspensión", meta=(ClampMin="1"))
-	float SpringRate = 3000.f;
-
-	/** Fuerza del resorte independiente del recorrido, N. */
-	UPROPERTY(EditAnywhere, Category="Suspensión", meta=(ClampMin="0"))
-	float SpringPreload = 0.f;
-
-	/** Amortiguación: 0 = rebota mucho, 1 = vuelve sin rebotar (más lento). */
-	UPROPERTY(EditAnywhere, Category="Suspensión", meta=(ClampMin="0", ClampMax="2"))
-	float DampingRatio = 0.5f;
-
-	/** Recorrido hacia arriba (compresión) y hacia abajo (extensión), cm. */
-	UPROPERTY(EditAnywhere, Category="Suspensión", meta=(Units="cm", ClampMin="1"))
-	float MaxRaise = 10.f;
-
-	UPROPERTY(EditAnywhere, Category="Suspensión", meta=(Units="cm", ClampMin="1"))
-	float MaxDrop = 10.f;
-
-	/** Barra estabilizadora (resistencia a inclinarse en curva): 1 = normal, menos = se inclina más. */
-	UPROPERTY(EditAnywhere, Category="Suspensión", meta=(ClampMin="0"))
-	float RollbarScaling = 0.15f;
-
-	/** Agarre lateral del neumático (cuánta fuerza hace al doblar). */
-	UPROPERTY(EditAnywhere, Category="Neumáticos", meta=(ClampMin="0"))
-	float CorneringStiffness = 5000.f;
-
-	/** Multiplicador general de fricción del neumático. */
-	UPROPERTY(EditAnywhere, Category="Neumáticos", meta=(ClampMin="0"))
-	float FrictionMultiplier = 3.f;
-
-	/** Par de freno máximo por rueda, Nm. */
-	UPROPERTY(EditAnywhere, Category="Frenos", meta=(ClampMin="0"))
-	float MaxBrakeTorque = 8000.f;
-
-	/** Par del freno de mano por rueda, Nm (0 = este eje no tiene freno de mano). */
-	UPROPERTY(EditAnywhere, Category="Frenos", meta=(ClampMin="0"))
-	float MaxHandbrakeTorque = 0.f;
-
-	/** Ángulo máximo de las ruedas, grados (0 = el eje no dobla). */
-	UPROPERTY(EditAnywhere, Category="Dirección", meta=(Units="Degrees", ClampMin="0", ClampMax="60"))
-	float MaxSteerAngle = 0.f;
-};
 
 /**
  * Volante simulado (teclado): mientras se mantiene A/D el volante gira progresivamente; al
@@ -191,24 +142,93 @@ struct FTruckEngineSoundSpec
 	float FalloffDistance = 6000.f;
 };
 
+/**
+ * Enganche de semirremolque (quinta rueda). Ejemplo: con 35 cm, el cartel "[J] Enganchar"
+ * aparece cuando el perno rey del semi está a menos de 35 cm (en planta) de la quinta rueda.
+ */
+USTRUCT(BlueprintType)
+struct FTruckCouplingSpec
+{
+	GENERATED_BODY()
+
+	/** Distancia horizontal máxima entre quinta rueda y perno rey para poder enganchar, cm. */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="cm", ClampMin="1"))
+	float CouplingDistance = 35.f;
+
+	/** Cuánto más alto puede estar el perno rey que la quinta rueda (el semi baja al enganchar), cm. */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="cm", ClampMin="0"))
+	float CouplingHeightTolerance = 30.f;
+
+	/** Ángulo máximo entre camión y semi para poder enganchar, grados. */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="Degrees", ClampMin="0", ClampMax="90"))
+	float CouplingMaxAngle = 20.f;
+
+	/** Velocidad máxima para desenganchar, km/h (hay que estar casi detenido). */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(ClampMin="0"))
+	float MaxUncoupleSpeedKmh = 3.f;
+
+	/** Cuánto puede cabecear el semi respecto del camión (subidas, lomos de burro), grados. */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="Degrees", ClampMin="0", ClampMax="45"))
+	float ArticulationMaxPitch = 10.f;
+
+	/** Cuánto puede inclinarse de costado respecto del camión, grados. */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="Degrees", ClampMin="0", ClampMax="45"))
+	float ArticulationMaxRoll = 4.f;
+
+	/**
+	 * "Tijera": si el ángulo entre camión y semi supera este valor, el semi se desengancha solo.
+	 * Ejemplo: 100 = doblándolo más de 100° (marcha atrás muy cerrada) se suelta.
+	 */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="Degrees", ClampMin="30", ClampMax="180"))
+	float JackknifeAngle = 100.f;
+
+	/**
+	 * Cuánto se levanta el frente del semi al engancharlo, cm (el punto de unión queda esa
+	 * altura por encima de la quinta rueda). Sirve para que el semi quede nivelado y no
+	 * "mirando el piso". Ejemplo: 10 = el frente sube 10 cm.
+	 */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="cm"))
+	float CoupledKingpinLift = 0.f;
+};
+
+/**
+ * Cámara exterior con semi enganchado: se aleja y apunta al centro del conjunto.
+ * Ejemplo: con CoupledArmExtra = 1300, el brazo de 14 m pasa a 27 m al enganchar.
+ */
+USTRUCT(BlueprintType)
+struct FTruckCameraSpec
+{
+	GENERATED_BODY()
+
+	/** Cuánto se alarga el brazo de la cámara exterior con semi, cm. */
+	UPROPERTY(EditAnywhere, Category="Cámara", meta=(Units="cm", ClampMin="0"))
+	float CoupledArmExtra = 1300.f;
+
+	/** Hacia dónde apunta: 0 = centro del camión, 1 = centro del semi, 0,5 = a mitad. */
+	UPROPERTY(EditAnywhere, Category="Cámara", meta=(ClampMin="0", ClampMax="1"))
+	float CoupledPivotBlend = 0.5f;
+
+	/** Cuánto más alto mira la cámara con semi (para ver por encima de la caja), cm. */
+	UPROPERTY(EditAnywhere, Category="Cámara", meta=(Units="cm"))
+	float CoupledPivotHeightExtra = 150.f;
+
+	/** Rapidez de la transición al enganchar/desenganchar (1 = tarda 1 s). */
+	UPROPERTY(EditAnywhere, Category="Cámara", meta=(ClampMin="0.1"))
+	float TransitionSpeed = 1.f;
+};
+
 /** Especificación completa de un modelo de camión (Data Asset DA_Truck_*). */
 UCLASS(BlueprintType)
-class UTruckSpec : public UPrimaryDataAsset
+class UTruckSpec : public UVehicleSpec
 {
 	GENERATED_BODY()
 
 public:
-	/** Masa del camión vacío, kg. La carga se sumará en la Fase 4. */
-	UPROPERTY(EditAnywhere, Category="Chasis", meta=(Units="Kilograms", ClampMin="100"))
-	float MassKg = 8500.f;
-
-	/** Centro de masa respecto del origen del camión (piso, entre ejes), cm. */
-	UPROPERTY(EditAnywhere, Category="Chasis")
-	FVector CenterOfMass = FVector(55.f, 0.f, 110.f);
-
-	/** Coeficiente aerodinámico (Cd). Un tractor: ~0,6–0,8. */
-	UPROPERTY(EditAnywhere, Category="Chasis", meta=(ClampMin="0"))
-	float DragCoefficient = 0.7f;
+	/** Eje delantero (el que dobla) o trasero. */
+	virtual const FTruckAxleSpec& GetAxleSpecForWheel(bool bSteeringWheel) const override
+	{
+		return bSteeringWheel ? FrontAxle : RearAxle;
+	}
 
 	/** Par máximo del motor, Nm (se multiplica por la curva). */
 	UPROPERTY(EditAnywhere, Category="Motor", meta=(ClampMin="1"))
@@ -313,4 +333,10 @@ public:
 
 	UPROPERTY(EditAnywhere, Category="Sonido")
 	FTruckEngineSoundSpec EngineSound;
+
+	UPROPERTY(EditAnywhere, Category="Enganche")
+	FTruckCouplingSpec Coupling;
+
+	UPROPERTY(EditAnywhere, Category="Cámara")
+	FTruckCameraSpec Camera;
 };

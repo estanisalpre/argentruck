@@ -361,3 +361,74 @@ para el juego final.
   `ShiftTorqueRampTime` (0,6 s), como soltar el embrague con suavidad; y el acelerador sube
   a `ThrottleRiseRate` (2/s = de 0 a fondo en 0,5 s) y baja a `ThrottleFallRate` (4/s).
   El par máximo (2300 Nm) no se tocó: el problema era cómo llegaba a las ruedas.
+
+## D-021 · Semirremolque: ATrailerVehicle, especificaciones comunes y herramientas compartidas
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Decisión:**
+- **`UVehicleSpec`** (base abstracta, `Vehicles/VehicleSpec.h`): masa, centro de masa,
+  aerodinámica y "qué eje usa cada rueda". `UTruckSpec` y **`UTrailerSpec`** (un único `Axle`
+  para todo el tridem) heredan de ella. Los valores ya guardados en `DA_Truck_Mule` se
+  conservaron (Unreal guarda las propiedades por nombre). `FTruckAxleSpec` se movió a
+  `VehicleSpec.h` (mismo nombre, para no perder datos).
+- **`IVehicleSpecProvider`** (interfaz): `UTruckMovementComponent` obtiene el Spec del dueño
+  sin saber su tipo. Si no es un `UTruckSpec`, no hay motor (par 0), el freno no exige
+  controlador (lo manda el tractor) y S no hace reversa.
+- **`ATrailerVehicle`** (Chaos, sin motor): `KingpinPoint`, anima ruedas con
+  `UTruckAnimInstance` (ahora sirve para cualquier `AWheeledVehiclePawn`; cabina y volante
+  solo en camiones) y suelto queda **frenado** (`SetParked`), como un semi sin aire.
+- **Mula del semi** (`make_trailer_mule.py`): 13,54 × 2,5 × 4,1 m, origen bajo el perno rey
+  (perno a 1,20 m = altura de la quinta rueda del tractor), tridem a −8,28 / −9,59 / −10,90 m
+  con duales, patas en −2,2 m. Física: un cuerpo con dos cajas (carrocería desde el plano del
+  perno rey hacia arriba, y patas). `DA_Trailer_Mule`: 7000 kg, centro de masa (−600, 0, 170),
+  suspensión neumática 720 N/cm. Estacionado detrás del camión, alineado para retroceder.
+- **Herramientas compartidas:** `Tools/Blender/mule_common.py` (piezas, ruedas, esqueleto,
+  exportación en cm, renders), `Tools/EditorPython/vehicle_import_tools.py` (importar,
+  renombrar, verificar escala/huesos/rotación; reset genérico). `apply_truck_spec.py` y
+  `truck_spec_tools.py` sirven para camiones y semis. `simulate_truck.py` vigila a los dos.
+
+**Verificación automática:** ambos se asientan y quedan quietos; el semi apoya en sus patas
+con −1,7° de cabeceo.
+
+## D-022 · Enganche con J: quinta rueda, articulación física y patas que se recogen
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Decisión:**
+- `ATruckVehicle` tiene `FifthWheel` (en la mula, (-145, 0, 120)). Con conductor, busca cada
+  cuadro un `ATrailerVehicle` suelto cuyo `KingpinPoint` esté a ≤ `CouplingDistance` (35 cm)
+  en planta, entre −10 y +`CouplingHeightTolerance` (30 cm) de altura y con ≤ 20° de
+  diferencia de rumbo: el HUD muestra **"[J] Enganchar" en amarillo**. Parámetros en
+  `UTruckSpec.Coupling`.
+- **J** (`IA_Couple`, en `BP_TruckBase`): crea un `UPhysicsConstraintComponent` en la quinta
+  rueda con el eje X hacia arriba: giro a los costados libre (twist), cabeceo ±10° y
+  inclinación ±4° (swings), sin colisión entre camión y semi. El marco del lado del semi es su
+  **perno rey**, así la física lo lleva a la quinta rueda. J de nuevo desengancha si el camión
+  va a ≤ 3 km/h. El semi enganchado recibe freno y freno de mano del camión; al bajarse el
+  conductor, ambos quedan estacionados.
+- **Patas del semi** con hueso propio (`legs`), 10 cm más largas: suelto, el perno rey descansa
+  apenas por encima de la quinta rueda (el tractor pasa por debajo). Enganchado, las patas
+  suben 35 cm en 2 s (animación) y su forma de colisión (índice 1) se apaga; al desenganchar
+  bajan y vuelven a apoyar.
+- **Colisión del tractor en dos cajas**: cabina (alta) y chasis bajo (hasta 112 cm, por debajo
+  de la quinta rueda), para que el frente del semi pase por encima.
+
+**Verificación automática** (`simulate_coupling.py`): perno rey 1,6 cm sobre la quinta rueda en
+reposo; engancha; separación 0,0 cm andando a 24 km/h; articulación hasta 47° en curva con
+1,7° de inclinación del semi; frenada sin tijera; desengancha y el semi queda en sus patas.
+- **Cámara exterior con semi** (`UTruckSpec.Camera`): al enganchar, el brazo se alarga
+  `CoupledArmExtra` (14 → 27 m) y su centro de giro se corre hacia el centro del semi
+  (`CoupledPivotBlend` 0,5) y sube 1,5 m, en 1 s (`TransitionSpeed`); al desenganchar vuelve.
+  Con semi, el brazo no se acorta por colisión (el semi quedaría "en el medio").
+- **Tijera** (`Coupling.JackknifeAngle`, 100°): si el ángulo camión-semi lo supera, el semi se
+  desengancha solo (a cualquier velocidad) y avisa en pantalla. Verificado con
+  `simulate_jackknife.py`: retrocediendo con el volante a fondo se suelta a los 100°.
+- **Camión y semi chocan entre sí** (la articulación ya no desactiva la colisión): doblado de
+  más, el semi pega contra la cabina. (En la mula, la cabina está lejos del frente del semi:
+  el desenganche por tijera llega antes que el golpe.)
+- **Semi nivelado al enganchar**: la causa del "semi mirando el piso" era la suspensión trasera
+  del tractor dimensionada para ir vacío (1000 N/cm): con los ~2600 kg del semi hacía tope y
+  la cola se hundía. Trasero a **2200 N/cm** (vacío ~7 cm, enganchado ~12 cm de hundimiento):
+  medido, el semi enganchado queda a −0,07° (antes −1,5°). Patas del semi 5 cm más largas
+  (pie a −15 cm): suelto, el perno rey descansa ~3 cm sobre la quinta rueda.
+  `Coupling.CoupledKingpinLift` permite además levantar el frente unos cm (hoy 0).
+- Sin ayudas para la marcha atrás (líneas, cámara trasera): decisión de diseño, por realismo.

@@ -1,46 +1,22 @@
-"""Borra la mula y todo lo generado a partir de ella, para regenerarla desde cero.
-
-Quita las instancias de BP_TruckMule del mapa y borra los assets de Vehicles/Trucks/Mule/
-(todos generados por import_truck_mule.py / setup_truck_mule.py). Antes comprueba que nada
-FUERA de esa carpeta (salvo el mapa de pruebas) los use; si algo los usa, aborta.
+"""Borra la mula del camión y todo lo generado a partir de ella, para regenerarla desde cero.
+(Lógica común en vehicle_import_tools.reset_vehicle.) El Data Asset DA_Truck_Mule (en
+Data/Vehicles) NO se borra: guarda los ajustes del usuario.
 
 Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/reset_truck_mule.py --gui
 (o todo junto con Tools/Scripts/rebuild_truck_mule.sh)
 """
+import os
+import sys
+
 import unreal
 
-MULE = "/Game/ArgenTruck/Vehicles/Trucks/Mule"
-MAP_PATH = "/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot"
-eal = unreal.EditorAssetLibrary
-level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vehicle_import_tools import reset_vehicle  # noqa: E402
 
-
-def fail(msg):
-    unreal.log_error("RESETMULE_ABORT: " + msg)
-    unreal.SystemLibrary.quit_editor()
-    raise SystemExit(1)
-
-
-reg = unreal.AssetRegistryHelpers.get_asset_registry()
-packages = [p.split(".")[0] for p in eal.list_assets(MULE, recursive=False)]
-for pkg in packages:
-    for ref in reg.get_referencers(pkg, unreal.AssetRegistryDependencyOptions()) or []:
-        ref = str(ref)
-        if not ref.startswith(MULE) and ref != MAP_PATH:
-            fail(f"{pkg} lo usa {ref}")
-
-if not level_editor.load_level(MAP_PATH):
-    fail("no se pudo abrir el mapa")
-for actor in actors.get_all_level_actors():
-    if actor.get_class().get_name() == "BP_TruckMule_C":
-        actors.destroy_actor(actor)
-level_editor.save_current_level()
-
-for pkg in packages:
-    eal.delete_asset(pkg)
-left = eal.list_assets(MULE, recursive=False)
-if left:
-    fail(f"no se pudieron borrar: {left}")
-unreal.log(f"RESETMULE_DONE borrados {len(packages)} assets")
+try:
+    reset_vehicle("/Game/ArgenTruck/Vehicles/Trucks/Mule", "BP_TruckMule_C",
+                  "/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot", log=lambda m: unreal.log(f"RESETMULE: {m}"))
+    unreal.log("RESETMULE_DONE")
+except RuntimeError as error:
+    unreal.log_error(f"RESETMULE_ABORT: {error}")
 unreal.SystemLibrary.quit_editor()

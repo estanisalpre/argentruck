@@ -20,6 +20,9 @@
 #include "Vehicles/TruckSpec.h"
 #include "Vehicles/TruckAnimInstance.h"
 #include "Vehicles/TruckEngineSoundComponent.h"
+#include "Vehicles/TrailerVehicle.h"
+#include "EngineUtils.h"
+#include "PhysicsEngine/PhysicsConstraintComponent.h"
 
 // Diagnóstico de manejo en el log (ver ATruckVehicle::LogDiagnostics). Encendido mientras
 // se ajusta la física de la Fase 2; se apaga escribiendo "argentruck.TruckDiagnostics 0".
@@ -86,6 +89,9 @@ ATruckVehicle::ATruckVehicle(const FObjectInitializer& ObjectInitializer)
 	ExteriorSpringArm->bUsePawnControlRotation = true;
 
 	// Sonido del motor: cuelga de la malla (viaja con el camión); su posición va en el BP.
+	FifthWheel = CreateDefaultSubobject<USceneComponent>(TEXT("FifthWheel"));
+	FifthWheel->SetupAttachment(VehicleMesh);
+
 	EngineSound = CreateDefaultSubobject<UTruckEngineSoundComponent>(TEXT("EngineSound"));
 	EngineSound->SetupAttachment(VehicleMesh);
 	EngineSound->SetAutoActivate(false);
@@ -125,6 +131,11 @@ void ATruckVehicle::BeginPlay()
 		UnattendedDiagnosticsCount = 0;
 		GetWorldTimerManager().SetTimer(DiagnosticsTimer, this, &ATruckVehicle::LogDiagnostics, 0.25f, true, 0.f);
 	}
+}
+
+const UVehicleSpec* ATruckVehicle::GetVehicleSpec() const
+{
+	return Spec;
 }
 
 UChaosWheeledVehicleMovementComponent* ATruckVehicle::GetWheeledMovement() const
@@ -191,6 +202,13 @@ void ATruckVehicle::PossessedBy(AController* NewController)
 		Movement->SetParked(false);
 		Movement->SetHandbrakeInput(false);
 	}
+	if (ATrailerVehicle* Trailer = CoupledTrailer.Get())
+	{
+		if (UChaosVehicleMovementComponent* TrailerMovement = Trailer->GetVehicleMovementComponent())
+		{
+			TrailerMovement->SetParked(false);
+		}
+	}
 
 	if (CVarTruckDiagnostics.GetValueOnGameThread() != 0)
 	{
@@ -219,6 +237,16 @@ void ATruckVehicle::ApplyParkedState()
 		// "Parked" sí se aplica siempre: frena todas las ruedas hasta que alguien suba.
 		Movement->SetParked(true);
 	}
+	// El semi enganchado también queda frenado.
+	if (ATrailerVehicle* Trailer = CoupledTrailer.Get())
+	{
+		if (UChaosVehicleMovementComponent* TrailerMovement = Trailer->GetVehicleMovementComponent())
+		{
+			TrailerMovement->SetParked(true);
+		}
+	}
+	BrakeInputValue = 0.f;
+	bHandbrakeHeld = false;
 }
 
 void ATruckVehicle::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -244,6 +272,7 @@ void ATruckVehicle::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		Input->BindAction(EngineAction, ETriggerEvent::Started, this, &ATruckVehicle::ToggleEngine);
 		Input->BindAction(ShiftUpAction, ETriggerEvent::Started, this, &ATruckVehicle::ShiftUp);
 		Input->BindAction(ShiftDownAction, ETriggerEvent::Started, this, &ATruckVehicle::ShiftDown);
+		Input->BindAction(CoupleAction, ETriggerEvent::Started, this, &ATruckVehicle::ToggleCoupling);
 	}
 }
 
@@ -263,7 +292,8 @@ void ATruckVehicle::Throttle(const FInputActionValue& Value)
 
 void ATruckVehicle::Brake(const FInputActionValue& Value)
 {
-	GetVehicleMovementComponent()->SetBrakeInput(Value.Get<float>());
+	BrakeInputValue = Value.Get<float>();
+	GetVehicleMovementComponent()->SetBrakeInput(BrakeInputValue);
 }
 
 void ATruckVehicle::Steering(const FInputActionValue& Value)
@@ -280,6 +310,8 @@ void ATruckVehicle::Tick(float DeltaSeconds)
 		UpdateSteering(DeltaSeconds);
 	}
 	UpdateEngine(DeltaSeconds);
+	UpdateCoupling();
+	UpdateExteriorCamera(DeltaSeconds);
 	UpdateCab(DeltaSeconds);
 }
 
@@ -505,11 +537,13 @@ void ATruckVehicle::UpdateSteering(float DeltaSeconds)
 
 void ATruckVehicle::HandbrakeOn()
 {
+	bHandbrakeHeld = true;
 	GetVehicleMovementComponent()->SetHandbrakeInput(true);
 }
 
 void ATruckVehicle::HandbrakeOff()
 {
+	bHandbrakeHeld = false;
 	GetVehicleMovementComponent()->SetHandbrakeInput(false);
 }
 
@@ -562,3 +596,197 @@ void ATruckVehicle::LogDiagnostics()
 			*GetMesh()->GetBoneLocation(Movement->WheelSetups[Index].BoneName).ToCompactString());
 	}
 }
+
+// --- Enganche del semirremolque -----------------------------------------------------------
+
+void ATruckVehicle::UpdateCoupling()
+{
+	CouplingCandidate = (IsPlayerControlled() && !CoupledTrailer.IsValid()) ? FindCouplingCandidate() : nullptr;
+
+	// Enganchado: el semi frena con el camión (pedal y freno de mano).
+	if (ATrailerVehicle* Trailer = CoupledTrailer.Get())
+	{
+		// "Tijera": demasiado doblado -> se suelta solo (a cualquier velocidad).
+		static const FTruckCouplingSpec DefaultCoupling;
+		const FTruckCouplingSpec& C = Spec ? Spec->Coupling : DefaultCoupling;
+		const float Articulation = FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Trailer->GetActorRotation().Yaw));
+		if (Articulation > C.JackknifeAngle)
+		{
+			UE_LOG(LogArgenTruck, Log, TEXT("Tijera: %.0f° > %.0f°, el semi se desengancha"), Articulation, C.JackknifeAngle);
+			UncoupleTrailer(true);
+			ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Jackknife", "¡Semi demasiado doblado: se desenganchó!"));
+			return;
+		}
+
+		if (IsPlayerControlled())
+		{
+			if (UChaosVehicleMovementComponent* TrailerMovement = Trailer->GetVehicleMovementComponent())
+			{
+				TrailerMovement->SetBrakeInput(BrakeInputValue);
+				TrailerMovement->SetHandbrakeInput(bHandbrakeHeld);
+			}
+		}
+	}
+}
+
+ATrailerVehicle* ATruckVehicle::FindCouplingCandidate() const
+{
+	static const FTruckCouplingSpec DefaultCoupling;
+	const FTruckCouplingSpec& C = Spec ? Spec->Coupling : DefaultCoupling;
+	const FVector FifthWheelLocation = FifthWheel->GetComponentLocation();
+
+	ATrailerVehicle* Best = nullptr;
+	float BestDistance = C.CouplingDistance;
+	for (TActorIterator<ATrailerVehicle> It(GetWorld()); It; ++It)
+	{
+		ATrailerVehicle* Trailer = *It;
+		if (!Trailer || Trailer->IsCoupled())
+		{
+			continue;
+		}
+		// En planta, cerca; en altura, el perno rey a la altura de la quinta rueda o un poco más
+		// arriba; y los dos apuntando más o menos para el mismo lado.
+		// Ejemplo: perno rey 20 cm detrás y 8 cm arriba, semi girado 10° -> enganchable.
+		const FVector Kingpin = Trailer->GetKingpinPoint()->GetComponentLocation();
+		const float Distance = FVector::Dist2D(Kingpin, FifthWheelLocation);
+		const float Height = Kingpin.Z - FifthWheelLocation.Z;
+		const float Angle = FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Trailer->GetActorRotation().Yaw));
+		if (Distance <= BestDistance && Height >= -10.f && Height <= C.CouplingHeightTolerance && Angle <= C.CouplingMaxAngle)
+		{
+			Best = Trailer;
+			BestDistance = Distance;
+		}
+	}
+	return Best;
+}
+
+void ATruckVehicle::ToggleCoupling()
+{
+	if (CoupledTrailer.IsValid())
+	{
+		UncoupleTrailer();
+	}
+	else if (ATrailerVehicle* Candidate = FindCouplingCandidate())
+	{
+		CoupleTrailer(Candidate);
+	}
+	else
+	{
+		ShowDriverMessage(NSLOCTEXT("TruckVehicle", "NoTrailer", "No hay semi en posición para enganchar"));
+	}
+}
+
+bool ATruckVehicle::CoupleTrailer(ATrailerVehicle* Trailer)
+{
+	if (!Trailer || CoupledTrailer.IsValid() || Trailer->IsCoupled())
+	{
+		return false;
+	}
+
+	static const FTruckCouplingSpec DefaultCoupling;
+	const FTruckCouplingSpec& C = Spec ? Spec->Coupling : DefaultCoupling;
+
+	// La articulación se ubica en la quinta rueda, con su eje X apuntando hacia ARRIBA: así el
+	// "twist" (giro alrededor de X) es el giro del semi a los costados (libre) y los dos
+	// "swing" son cabeceo e inclinación (limitados).
+	const FRotator JointRotation(90.f, GetActorRotation().Yaw, 0.f);
+	CouplingConstraint = NewObject<UPhysicsConstraintComponent>(this, TEXT("CouplingConstraint"));
+	CouplingConstraint->RegisterComponent();
+	// El punto de unión puede quedar unos cm sobre la quinta rueda (CoupledKingpinLift): levanta
+	// el frente del semi para que quede nivelado.
+	CouplingConstraint->SetWorldLocationAndRotation(
+		FifthWheel->GetComponentLocation() + FVector(0.f, 0.f, C.CoupledKingpinLift), JointRotation);
+	// Camión y semi SÍ chocan entre sí: doblándolo demasiado, el semi pega contra la cabina.
+	CouplingConstraint->SetDisableCollision(false);
+	CouplingConstraint->SetLinearXLimit(LCM_Locked, 0.f);
+	CouplingConstraint->SetLinearYLimit(LCM_Locked, 0.f);
+	CouplingConstraint->SetLinearZLimit(LCM_Locked, 0.f);
+	CouplingConstraint->SetAngularTwistLimit(ACM_Free, 0.f);
+	CouplingConstraint->SetAngularSwing1Limit(ACM_Limited, C.ArticulationMaxPitch);
+	CouplingConstraint->SetAngularSwing2Limit(ACM_Limited, C.ArticulationMaxRoll);
+	CouplingConstraint->SetConstrainedComponents(GetMesh(), NAME_None, Trailer->GetMesh(), NAME_None);
+
+	// Del lado del semi, el punto de unión es su PERNO REY (no donde quedó el semi): la física
+	// lo lleva hasta la quinta rueda. Ejemplo: si el perno rey estaba 8 cm más alto, el semi baja.
+	const FTransform JointOnTrailer = FTransform(JointRotation, Trailer->GetKingpinPoint()->GetComponentLocation())
+		.GetRelativeTransform(Trailer->GetMesh()->GetComponentTransform());
+	CouplingConstraint->SetConstraintReferenceFrame(EConstraintFrame::Frame2, JointOnTrailer);
+
+	CoupledTrailer = Trailer;
+	Trailer->SetCoupled(true);
+	ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Coupled", "Semi enganchado"));
+	UE_LOG(LogArgenTruck, Log, TEXT("Enganchado %s"), *GetNameSafe(Trailer));
+	return true;
+}
+
+bool ATruckVehicle::UncoupleTrailer(bool bForce)
+{
+	ATrailerVehicle* Trailer = CoupledTrailer.Get();
+	if (!Trailer)
+	{
+		return false;
+	}
+
+	static const FTruckCouplingSpec DefaultCoupling;
+	const FTruckCouplingSpec& C = Spec ? Spec->Coupling : DefaultCoupling;
+	if (!bForce && GetVelocity().Size() * 0.036f > C.MaxUncoupleSpeedKmh)
+	{
+		ShowDriverMessage(NSLOCTEXT("TruckVehicle", "UncoupleTooFast", "Detené el camión para desenganchar"));
+		return false;
+	}
+
+	if (CouplingConstraint)
+	{
+		CouplingConstraint->BreakConstraint();
+		CouplingConstraint->DestroyComponent();
+		CouplingConstraint = nullptr;
+	}
+	Trailer->SetCoupled(false);
+	CoupledTrailer = nullptr;
+	ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Uncoupled", "Semi desenganchado"));
+	UE_LOG(LogArgenTruck, Log, TEXT("Desenganchado %s"), *GetNameSafe(Trailer));
+	return true;
+}
+
+void ATruckVehicle::ShowDriverMessage(const FText& Message) const
+{
+	if (AArgenTruckPlayerController* PC = Cast<AArgenTruckPlayerController>(GetController()))
+	{
+		PC->ShowMessage(Message);
+	}
+}
+
+void ATruckVehicle::UpdateExteriorCamera(float DeltaSeconds)
+{
+	// Posición original del brazo (la del BP), tomada una sola vez.
+	if (!bArmBaseCaptured)
+	{
+		BaseArmRelativeLocation = ExteriorSpringArm->GetRelativeLocation();
+		BaseArmLength = ExteriorSpringArm->TargetArmLength;
+		bArmBaseCaptured = true;
+	}
+
+	static const FTruckCameraSpec DefaultCamera;
+	const FTruckCameraSpec& Cam = Spec ? Spec->Camera : DefaultCamera;
+	const ATrailerVehicle* Trailer = CoupledTrailer.Get();
+
+	// Transición suave entre "camión solo" (0) y "conjunto" (1).
+	CameraCouplingAlpha = FMath::FInterpConstantTo(CameraCouplingAlpha, Trailer ? 1.f : 0.f, DeltaSeconds, Cam.TransitionSpeed);
+	const float Blend = FMath::SmoothStep(0.f, 1.f, CameraCouplingAlpha);
+
+	// Centro de giro: entre el camión y el centro del semi, un poco más alto.
+	// Ejemplo: con 0,5, la cámara gira alrededor de un punto a mitad de camino del conjunto.
+	const FVector BasePivot = GetMesh()->GetComponentTransform().TransformPosition(BaseArmRelativeLocation);
+	if (Trailer)
+	{
+		LastTrailerCenter = Trailer->GetMesh()->Bounds.Origin;
+	}
+	FVector CoupledPivot = FMath::Lerp(BasePivot, LastTrailerCenter, Cam.CoupledPivotBlend);
+	CoupledPivot.Z = BasePivot.Z + Cam.CoupledPivotHeightExtra;
+	ExteriorSpringArm->SetWorldLocation(Blend > 0.f ? FMath::Lerp(BasePivot, CoupledPivot, Blend) : BasePivot);
+	ExteriorSpringArm->TargetArmLength = BaseArmLength + Cam.CoupledArmExtra * Blend;
+
+	// Con semi, el brazo no se acorta por chocar contra el propio semi (que queda "en el medio").
+	ExteriorSpringArm->bDoCollisionTest = Blend < 0.01f;
+}
+

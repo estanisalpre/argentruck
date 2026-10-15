@@ -26,7 +26,7 @@ if phys:
     root = unreal.VehicleSetupLibrary.find_body_setup(phys, "root")
     boxes = len(root.get_editor_property("agg_geom").get_editor_property("box_elems")) if root else 0
     unreal.log(f"CHECKPHYS: cuerpos {names}, cajas en root {boxes}")
-    check(names == ["root"] and boxes == 1, "el Physics Asset debería tener solo 'root' con una caja")
+    check(names == ["root"] and boxes == 2, "el Physics Asset debería tener solo 'root' con dos cajas (cabina y chasis bajo)")
 
 cdo = unreal.get_default_object(eal.load_asset(f"{MULE}/BP_TruckMule").generated_class())
 mesh = cdo.get_editor_property("mesh").get_editor_property("skeletal_mesh_asset")

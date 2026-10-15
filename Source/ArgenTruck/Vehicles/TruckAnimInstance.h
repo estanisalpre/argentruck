@@ -1,7 +1,7 @@
 // TruckAnimInstance.h
-// Animación de cualquier camión SIN Animation Blueprint: mueve los huesos de las ruedas (giro,
-// dirección y suspensión que calcula Chaos), el de la cabina (su suspensión) y el del volante.
-// ATruckVehicle la asigna sola a su malla; un camión nuevo solo necesita huesos con esos nombres.
+// Animación de cualquier vehículo de Chaos SIN Animation Blueprint: mueve los huesos de las
+// ruedas (giro, dirección y suspensión que calcula Chaos) y, en camiones, el de la cabina (su
+// suspensión) y el del volante. ATruckVehicle y ATrailerVehicle la asignan solos a su malla.
 // Ejemplo: andando a 30 km/h y doblando, wheel_fl gira sobre su eje, dobla con el volante y
 // sube/baja con la suspensión; "cab" se inclina y "steering_wheel" gira como el volante simulado.
 

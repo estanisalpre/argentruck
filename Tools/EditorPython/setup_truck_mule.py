@@ -31,7 +31,12 @@ CONTEXTS = "/Game/ArgenTruck/Input/Contexts"
 # --- Datos del camión (cm, kg, Nm): van al Data Asset DA_Truck_Mule (UTruckSpec) ----------
 # Chasis, motor, caja y volante se aplican solos al dar Play (UTruckMovementComponent);
 # los ejes se copian a las clases de rueda (truck_spec_tools.apply_spec_to_truck).
-CHASSIS_BOX = {"center": (26.5, 0.0, 217.5), "size": (607.0, 248.0, 345.0)}  # piso de la caja a 45 cm
+CHASSIS_BOX = {"center": (26.5, 0.0, 217.5), "size": (607.0, 248.0, 345.0)}  # medidas generales (aerodinámica)
+# Colisión en DOS cajas (base a 45 cm): la cabina (alta) y el chasis BAJO, por debajo de la quinta
+# rueda (120 cm), para que el frente del semi pueda pasar por encima al enganchar.
+CAB_BOX = {"center": (212.5, 0.0, 217.5), "size": (235.0, 248.0, 345.0)}
+FRAME_BOX = {"center": (-91.0, 0.0, 78.5), "size": (372.0, 248.0, 67.0)}
+FIFTH_WHEEL = (-145.0, 0.0, 120.0)     # plato de la quinta rueda (perno rey del semi)
 
 # Curva de par normalizada (RPM -> fracción de max_torque) en un CSV versionado, sin
 # encabezado, una fila por punto: "rpm,fracción". Ejemplo: "1000,1.00" = par máximo a 1000 rpm.
@@ -67,7 +72,9 @@ AXLE_COMMON = {"spring_preload": 0.0, "damping_ratio": 1.2, "max_raise": 20.0, "
                "rollbar_scaling": 0.1, "cornering_stiffness": 5000.0, "friction_multiplier": 3.0,
                "max_brake_torque": 8000.0}
 FRONT_AXLE = dict(AXLE_COMMON, spring_rate=1800.0, max_handbrake_torque=0.0, max_steer_angle=50.0)  # real: 45–50°
-REAR_AXLE = dict(AXLE_COMMON, spring_rate=1000.0, max_handbrake_torque=16000.0, max_steer_angle=0.0)
+# Trasero dimensionado para la carga CON semi (+~12.700 N por rueda): con 1000 N/cm hacía tope,
+# la cola se hundía y el semi quedaba "mirando el piso". Con 2200: vacío ~7 cm, enganchado ~12 cm.
+REAR_AXLE = dict(AXLE_COMMON, spring_rate=2200.0, max_handbrake_torque=16000.0, max_steer_angle=0.0)
 # Volante simulado (ver FTruckSteeringSpec): valores ajustados por el usuario (2026-10-14).
 STEERING = {"steering_wheel_max_angle": 900.0, "turn_rate_low_speed": 360.0, "turn_rate_high_speed": 720.0,
             "high_speed_kmh": 20.0, "return_rate_stopped": 100.0, "return_rate_moving": 900.0,
@@ -186,6 +193,7 @@ ia_handbrake = get_or_create_action("IA_Handbrake", unreal.InputActionValueType.
 ia_engine = get_or_create_action("IA_EngineToggle", unreal.InputActionValueType.BOOLEAN)
 ia_shift_up = get_or_create_action("IA_ShiftUp", unreal.InputActionValueType.BOOLEAN)
 ia_shift_down = get_or_create_action("IA_ShiftDown", unreal.InputActionValueType.BOOLEAN)
+ia_couple = get_or_create_action("IA_Couple", unreal.InputActionValueType.BOOLEAN)
 
 imc = eal.load_asset(f"{CONTEXTS}/IMC_Vehicle")
 wanted = [(ia_throttle, "W", False), (ia_brake, "S", False), (ia_steering, "D", False),
@@ -193,7 +201,8 @@ wanted = [(ia_throttle, "W", False), (ia_brake, "S", False), (ia_steering, "D", 
           (ia_throttle, "Gamepad_RightTriggerAxis", False), (ia_brake, "Gamepad_LeftTriggerAxis", False),
           (ia_steering, "Gamepad_LeftX", False),
           (ia_engine, "E", False), (ia_shift_up, "LeftShift", False), (ia_shift_down, "LeftControl", False),
-          (ia_shift_up, "Gamepad_RightShoulder", False), (ia_shift_down, "Gamepad_LeftShoulder", False)]
+          (ia_shift_up, "Gamepad_RightShoulder", False), (ia_shift_down, "Gamepad_LeftShoulder", False),
+          (ia_couple, "J", False)]
 existing = {(m.get_editor_property("action").get_name() if m.get_editor_property("action") else None,
              str(m.get_editor_property("key").get_editor_property("key_name")))
             for m in imc.get_editor_property("default_key_mappings").get_editor_property("mappings")}
@@ -221,17 +230,20 @@ if not unreal.VehicleSetupLibrary.keep_only_body(phys, "root"):
     fail("el Physics Asset no tiene cuerpo en 'root'")
 # Python no puede leer la lista de cuerpos: se pide el de "root" a la librería de editor.
 body = unreal.VehicleSetupLibrary.find_body_setup(phys, "root")
-box = unreal.KBoxElem()
-box.set_editor_property("center", vec(CHASSIS_BOX["center"]))
-# x/y/z de KBoxElem son las medidas TOTALES (volumen = x*y*z). La caja se ubica relativa al
-# hueso "root": por eso ese hueso debe venir SIN rotación (ver make_truck_mule.py).
-box.set_editor_property("x", CHASSIS_BOX["size"][0])
-box.set_editor_property("y", CHASSIS_BOX["size"][1])
-box.set_editor_property("z", CHASSIS_BOX["size"][2])
+def make_box(data):
+    """Caja de colisión. x/y/z son medidas TOTALES (volumen = x*y*z), relativas al hueso root."""
+    b = unreal.KBoxElem()
+    b.set_editor_property("center", vec(data["center"]))
+    b.set_editor_property("x", data["size"][0])
+    b.set_editor_property("y", data["size"][1])
+    b.set_editor_property("z", data["size"][2])
+    return b
+
+
 agg = body.get_editor_property("agg_geom")
 for elems in ("sphere_elems", "sphyl_elems", "convex_elems", "tapered_capsule_elems"):
     agg.set_editor_property(elems, [])
-agg.set_editor_property("box_elems", [box])
+agg.set_editor_property("box_elems", [make_box(CAB_BOX), make_box(FRAME_BOX)])
 body.set_editor_property("agg_geom", agg)
 phys.modify()
 skm.modify()
@@ -302,7 +314,7 @@ for prop, path in (("mouse_look_action", "IA_MouseLook"), ("look_action", "IA_Lo
                    ("throttle_action", "IA_Throttle"), ("brake_action", "IA_Brake"),
                    ("steering_action", "IA_Steering"), ("handbrake_action", "IA_Handbrake"),
                    ("engine_action", "IA_EngineToggle"), ("shift_up_action", "IA_ShiftUp"),
-                   ("shift_down_action", "IA_ShiftDown")):
+                   ("shift_down_action", "IA_ShiftDown"), ("couple_action", "IA_Couple")):
     base_cdo.set_editor_property(prop, eal.load_asset(f"{ACTIONS}/{path}"))
 base_bp.modify()
 unreal.BlueprintEditorLibrary.compile_blueprint(base_bp)
@@ -339,6 +351,7 @@ cdo.get_editor_property("driver_seat").set_editor_property("relative_location", 
 cdo.get_editor_property("cabin_camera").set_editor_property("relative_location", vec(CABIN_CAMERA))
 cdo.get_editor_property("exit_point").set_editor_property("relative_location", vec(EXIT_POINT))
 cdo.get_editor_property("engine_sound").set_editor_property("relative_location", vec(ENGINE_SOUND))
+cdo.get_editor_property("fifth_wheel").set_editor_property("relative_location", vec(FIFTH_WHEEL))
 arm = cdo.get_editor_property("exterior_spring_arm")
 arm.set_editor_property("relative_location", vec(EXTERIOR_ARM))
 arm.set_editor_property("target_arm_length", EXTERIOR_ARM_LENGTH)

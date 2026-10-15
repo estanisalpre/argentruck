@@ -1,16 +1,17 @@
 // TruckMovementComponent.cpp
-// Aplicación del Data Asset UTruckSpec a la simulación de Chaos.
+// Aplicación del Data Asset del vehículo (UVehicleSpec: UTruckSpec o UTrailerSpec) a Chaos.
 
 #include "Vehicles/TruckMovementComponent.h"
 #include "ArgenTruck.h"
 #include "ChaosVehicleWheel.h"
 #include "Vehicles/TruckSpec.h"
-#include "Vehicles/TruckVehicle.h"
+#include "Vehicles/VehicleSpec.h"
 
 void UTruckMovementComponent::OnCreatePhysicsState()
 {
-	const ATruckVehicle* Truck = Cast<ATruckVehicle>(GetOwner());
-	const UTruckSpec* Spec = Truck ? Truck->GetSpec() : nullptr;
+	// El dueño (camión, semi, ...) entrega su Data Asset por la interfaz IVehicleSpecProvider.
+	const IVehicleSpecProvider* Provider = Cast<IVehicleSpecProvider>(GetOwner());
+	const UVehicleSpec* Spec = Provider ? Provider->GetVehicleSpec() : nullptr;
 	if (Spec)
 	{
 		ApplySpec(*Spec);
@@ -25,13 +26,26 @@ void UTruckMovementComponent::OnCreatePhysicsState()
 	}
 }
 
-void UTruckMovementComponent::ApplySpec(const UTruckSpec& Spec)
+void UTruckMovementComponent::ApplySpec(const UVehicleSpec& VehicleSpec)
 {
-	// Chasis: masa y centro de masa fijos (no los calcula Chaos desde la caja de colisión).
-	Mass = Spec.MassKg;
+	// Común a todo vehículo: masa y centro de masa fijos (no los calcula Chaos desde la caja de
+	// colisión) y aerodinámica.
+	Mass = VehicleSpec.MassKg;
 	bEnableCenterOfMassOverride = true;
-	CenterOfMassOverride = Spec.CenterOfMass;
-	DragCoefficient = Spec.DragCoefficient;
+	CenterOfMassOverride = VehicleSpec.CenterOfMass;
+	DragCoefficient = VehicleSpec.DragCoefficient;
+
+	const UTruckSpec* TruckSpec = Cast<UTruckSpec>(&VehicleSpec);
+	if (!TruckSpec)
+	{
+		// Sin motor (p. ej. un semirremolque): no empuja, y acepta el freno aunque nadie lo
+		// "maneje" (se lo manda el tractor al que está enganchado).
+		EngineSetup.MaxTorque = 0.f;
+		bReverseAsBrake = false;
+		bRequiresControllerForInputs = false;
+		return;
+	}
+	const UTruckSpec& Spec = *TruckSpec;
 
 	// Motor.
 	EngineSetup.MaxTorque = Spec.MaxTorque;
@@ -68,7 +82,7 @@ void UTruckMovementComponent::ApplySpec(const UTruckSpec& Spec)
 	ThrottleInputRate.FallRate = Spec.ThrottleFallRate;
 }
 
-void UTruckMovementComponent::WarnIfWheelsDifferFromSpec(const UTruckSpec& Spec) const
+void UTruckMovementComponent::WarnIfWheelsDifferFromSpec(const UVehicleSpec& Spec) const
 {
 	for (const FChaosWheelSetup& Setup : WheelSetups)
 	{
@@ -78,8 +92,8 @@ void UTruckMovementComponent::WarnIfWheelsDifferFromSpec(const UTruckSpec& Spec)
 			continue;
 		}
 
-		// Eje delantero = el que dobla. Ejemplo: wheel_fl y wheel_fr.
-		const FTruckAxleSpec& Axle = Wheel->bAffectedBySteering ? Spec.FrontAxle : Spec.RearAxle;
+		// Qué eje del Spec le toca. Ejemplo: tractor -> la que dobla usa FrontAxle; semi -> Axle.
+		const FTruckAxleSpec& Axle = Spec.GetAxleSpecForWheel(Wheel->bAffectedBySteering);
 		const bool bDiffers =
 			!FMath::IsNearlyEqual(Wheel->SpringRate, Axle.SpringRate, 0.5f)
 			|| !FMath::IsNearlyEqual(Wheel->SuspensionDampingRatio, Axle.DampingRatio, 0.01f)
