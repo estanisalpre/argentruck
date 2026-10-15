@@ -7,9 +7,8 @@ Crea (si no existen):
   Input/Contexts/IMC_Vehicle     F -> IA_ExitVehicle, C -> IA_ToggleCamera
 Y además:
   - agrega F -> IA_Interact a IMC_OnFoot,
-  - asigna las acciones y contextos en BP_DriverCharacter, BP_ArgenTruckPlayerController y
-    BP_TruckProto,
-  - deja el ExitPoint de BP_TruckProto a nivel del piso (marca los pies del personaje),
+  - asigna las acciones y contextos en BP_DriverCharacter y BP_ArgenTruckPlayerController
+    (las acciones del camión las asigna setup_truck_mule.py en BP_TruckMule),
   - se asegura de que BP_ArgenTruckGameMode use el HUD de C++ (AArgenTruckHUD).
 Al final relee todo para verificar.
 
@@ -23,7 +22,6 @@ CONTEXTS = "/Game/ArgenTruck/Input/Contexts"
 BP_DRIVER = "/Game/ArgenTruck/Characters/Driver/BP_DriverCharacter"
 BP_PC = "/Game/ArgenTruck/Core/BP_ArgenTruckPlayerController"
 BP_GAMEMODE = "/Game/ArgenTruck/Core/BP_ArgenTruckGameMode"
-BP_TRUCK = "/Game/ArgenTruck/Vehicles/Trucks/Proto/BP_TruckProto"
 
 eal = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -122,16 +120,6 @@ cdo.set_editor_property("on_foot_mapping_contexts", [imc_on_foot, imc_mouse_look
 cdo.set_editor_property("vehicle_mapping_contexts", [imc_vehicle, imc_mouse_look])
 save_bp(bp)
 
-bp, cdo = cdo_of(BP_TRUCK)
-cdo.set_editor_property("mouse_look_action", ia_mouse_look)
-cdo.set_editor_property("look_action", ia_look)
-cdo.set_editor_property("exit_action", ia_exit)
-cdo.set_editor_property("toggle_camera_action", ia_toggle)
-exit_point = cdo.get_editor_property("exit_point")
-loc = exit_point.get_editor_property("relative_location")
-exit_point.set_editor_property("relative_location", unreal.Vector(loc.x, loc.y, 0.0))
-save_bp(bp)
-
 hud_class = unreal.load_class(None, "/Script/ArgenTruck.ArgenTruckHUD")
 bp, cdo = cdo_of(BP_GAMEMODE)
 if cdo.get_editor_property("hud_class") != hud_class:
@@ -145,9 +133,6 @@ unreal.log(f"VEHINPUT: IMC_MouseLook = {mappings_of(imc_mouse_look)}")
 unreal.log(f"VEHINPUT: IMC_Vehicle = {mappings_of(imc_vehicle)}")
 checks = [
     (BP_DRIVER, "interact_action", "IA_Interact"),
-    (BP_TRUCK, "exit_action", "IA_ExitVehicle"),
-    (BP_TRUCK, "toggle_camera_action", "IA_ToggleCamera"),
-    (BP_TRUCK, "mouse_look_action", "IA_MouseLook"),
     (BP_GAMEMODE, "hud_class", "ArgenTruckHUD"),
 ]
 for path, prop, expected in checks:
@@ -160,9 +145,6 @@ for prop, expected in [("on_foot_mapping_contexts", ["IMC_OnFoot", "IMC_MouseLoo
     got = [c.get_name() for c in pc_cdo.get_editor_property(prop)]
     if got != expected:
         errors.append(f"BP_ArgenTruckPlayerController.{prop} = {got}")
-exit_z = cdo_of(BP_TRUCK)[1].get_editor_property("exit_point").get_editor_property("relative_location").z
-if abs(exit_z) > 0.5:
-    errors.append(f"ExitPoint z = {exit_z}")
 
 if errors:
     fail("; ".join(errors))

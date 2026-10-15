@@ -1,0 +1,26 @@
+"""Aplica el Data Asset (UTruckSpec) de CADA camión del proyecto a sus clases de rueda.
+
+Correrlo después de editar FrontAxle / RearAxle de un DA_Truck_* en el editor (los valores de
+chasis, motor, caja y volante se aplican solos al dar Play; los de los ejes, no).
+Si se olvida, el camión avisa en el Output Log al empezar ("Rueda ... no coincide ...").
+
+Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py
+"""
+import os
+import sys
+
+import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from truck_spec_tools import apply_spec_to_truck  # noqa: E402
+
+eal = unreal.EditorAssetLibrary
+truck_class = unreal.load_class(None, "/Script/ArgenTruck.TruckVehicle")
+count = 0
+for path in eal.list_assets("/Game/ArgenTruck/Vehicles", recursive=True):
+    asset = eal.load_asset(path)
+    if isinstance(asset, unreal.Blueprint) and unreal.MathLibrary.class_is_child_of(asset.generated_class(), truck_class):
+        for line in apply_spec_to_truck(asset):
+            unreal.log(f"APPLYSPEC: {asset.get_name()}: {line}")
+        count += 1
+unreal.log(f"APPLYSPEC_DONE camiones: {count}")

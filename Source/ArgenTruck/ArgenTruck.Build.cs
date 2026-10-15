@@ -15,7 +15,11 @@ public class ArgenTruck : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"UMG",
-			"Slate"
+			"Slate",
+			// Física de vehículos (Fase 2): AWheeledVehiclePawn, ruedas, motor y caja de Chaos.
+			"ChaosVehicles",
+			"ChaosVehiclesCore",
+			"PhysicsCore"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

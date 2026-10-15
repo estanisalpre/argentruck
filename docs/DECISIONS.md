@@ -147,7 +147,7 @@ de camión gratuitos de internet suelen ser extracciones de ETS2/ATS o réplicas
   manteniendo sus componentes (`DoorInteraction`, `DriverSeat`, `ExitPoint`, `CabinCamera`,
   `ExteriorSpringArm`/`ExteriorCamera`).
 - C++ crea los componentes sin medidas; posiciones y tamaños viven en el Blueprint hijo,
-  generado por script (`create_proto_truck.py`) para que sea reproducible.
+  generado por script (`create_proto_truck.py`, retirado en la Fase 2.2) para que sea reproducible.
 - Medidas de tractor 4x2 típico: 6,5 × 2,5 × 3,9 m, 3,8 m entre ejes, ruedas de 1 m.
   Puerta del conductor a la izquierda (circulación por la derecha).
 - `DoorInteraction` solo bloquea trazas del canal Visibility (lo usará el rayo de
@@ -197,3 +197,97 @@ VS Code, IntelliSense y caché de archivos, que WSL no devuelve a Windows por s�
   el compilador de Unreal reserva mucha memoria virtual por cada PCH.
 - IntelliSense limitado a 2 GB por proceso (`C_Cpp.intelliSenseMemoryLimit`).
 - Preferir el VS Code de Windows con la extensión WSL: la interfaz deja de ocupar memoria de WSL.
+
+## D-015 · Mula de física generada por script en Blender
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Decisión:**
+- La malla de prueba de la Fase 2 se genera con `Tools/Blender/make_truck_mule.py`
+  (Blender 5.2 LTS, sin interfaz, vía `Tools/Scripts/blender.sh`). Las medidas son parámetros
+  al principio del script: tractor 4x2, 3,70 m entre ejes, cubiertas 295/80 R22.5 (1,04 m),
+  duales atrás, quinta rueda a 1,20 m, cabina cab-over de 2,48 m de ancho y 3,90 m de alto.
+- Esqueleto: `root` en el origen (piso, punto medio entre ejes) y `wheel_fl`, `wheel_fr`,
+  `wheel_rl`, `wheel_rr` en el centro de cada rueda (los duales comparten hueso). Todos los
+  huesos apuntan a +Y con giro 0, para llegar a Unreal sin rotación (con `root` apuntando a Z,
+  el centro de masa y la caja de colisión de Chaos quedaban girados 90° y el camión volcaba). Cada rueda
+  está pegada 100 % a su hueso. El modelo final deberá respetar estos nombres.
+- Blender: X adelante, +Y izquierda; en Unreal el lado del conductor queda en -Y.
+- Exportación FBX **en centímetros** (escena con unidad 0,01 y escala ×100 aplicada antes de
+  exportar) y la armadura llamada `Armature` (Unreal no la agrega como hueso extra). Corrección
+  de la Fase 2.2: exportado en metros, el hueso `root` llegaba con escala 100 y Chaos calculaba
+  las ruedas 100 veces más cerca del centro (camión disparado, resortes de 2,8 MN).
+- **Archivos fuente de arte** en `SourceArt/` (fuera de `Content/`, por Git LFS). Los renders
+  de control van a `Saved/Previews/` (no se versionan).
+
+**Consecuencias:** Cambiar medidas = editar un número y regenerar. La verificación visual se
+hace con renders automáticos (Workbench) con una persona de 1,75 m como escala.
+Importación en Unreal (`import_truck_mule.py`, UE 5.8 vía Interchange): los materiales llegan
+como instancias (`MaterialInstanceConstant`) y se renombran a `MI_TruckMule_*`; la opción
+`create_physics_asset` se ignora, así que el Physics Asset se crea aparte (etapa 2.2).
+Dos errores del primer intento, ya corregidos en los scripts: (1) en Blender el color que se
+exporta es el "Base Color" del Principled BSDF, no `diffuse_color` (si no, todo llega blanco);
+(2) renombrar el esqueleto dejó la malla apuntando a un redirector que no se guardó, y la malla
+quedó sin esqueleto. Ahora el script repara referencias, borra redirectores, guarda todo, y
+`check_truck_mule.py` verifica desde el disco en una sesión nueva.
+
+## D-016 · Camión con Chaos Vehicles (Fase 2.2)
+**Fecha:** 2026-10-14 · **Estado:** vigente (valores iniciales, se ajustan probando)
+
+**Decisión:**
+- Plugin `ChaosVehiclesPlugin` (Experimental en UE 5.8) habilitado. `ATruckVehicle` hereda de
+  `AWheeledVehiclePawn`: la raíz es la malla esquelética y todo lo demás cuelga de ella.
+- `BP_TruckMule` (en `Vehicles/Trucks/Mule/`) reemplaza a `BP_TruckProto`, que se retiró.
+  Valores de partida (en `setup_truck_mule.py`, guardados en los BP): 8500 kg, centro de masa
+  en (55, 0, 110) cm; chasis = una caja de 607 × 248 × 345 cm con base a 45 cm; motor 2300 Nm,
+  2200 rpm máx., ralentí 600; caja automática de 9 marchas (12,3 → 1,0) con diferencial 3,4;
+  tracción trasera; ruedas de 52,2 cm de radio, dirección 35°, freno 8000 Nm por rueda,
+  freno de mano 16000 Nm atrás. Suspensión y rigidez lateral escaladas desde los valores de
+  auto de Chaos (×~5,7): sujeto a ajuste.
+  Corrección: el resorte de Chaos está en N/cm. Adelante 5000 N/cm y atrás 3000 N/cm (~5–7 cm
+  de hundimiento quieto, dentro de los 10 cm de recorrido); con 1400 la suspensión hacía tope.
+  Verificado con `simulate_truck.py`: se asienta derecho, 4 ruedas en contacto, ~64/36 % de
+  carga adelante/atrás.
+- La curva de par vive en `SourceArt/Data/Vehicles/Curve_Engine_Torque_Mule.csv` (rpm,fracción)
+  y se importa como `Curve_Engine_Torque_Mule`: Python no puede escribir curvas embebidas.
+- `ATruckVehicle` activa `bSimulatePhysics` en la malla: `AWheeledVehiclePawn` la crea
+  apagada (en la plantilla de Epic se tilda a mano) y sin eso Chaos no simula.
+- Diagnóstico de manejo en el log, 1 vez por segundo con conductor
+  (`argentruck.TruckDiagnostics`, encendido por defecto mientras se ajusta la física).
+- Vidrios: `M_ProtoGlass` (translúcido, dos caras) asignado a la ranura `M_Glass` de la mula por
+  `setup_truck_mule_glass.py`.
+- Sin conductor, Chaos ignora pedales y freno de mano: el camión se deja con `SetParked(true)`
+  al empezar y al bajar; al subir se libera.
+- Se crea el módulo de editor `ArgenTruckEditor` con `UVehicleSetupLibrary` para lo que Python
+  no puede hacer: dejar un solo cuerpo en el Physics Asset, leer/editar ese cuerpo y mapear
+  una tecla con el modificador Negate (A = dirección a la izquierda).
+- Caja automática por ahora: la caja manual con embrague es la etapa 2.5 y depende de la
+  prueba del tren motriz (2.3).
+
+**Pendiente conocido:** las ruedas no giran ni doblan a la vista: falta un Animation Blueprint
+(clase `VehicleAnimationInstance` con el nodo *Wheel Controller*), que se arma en el editor.
+
+
+## D-017 · Especificación de camión en Data Asset y volante simulado
+**Fecha:** 2026-10-14 · **Estado:** vigente
+
+**Contexto:** Los números de física vivían en el Blueprint del camión, cargados por script: un
+segundo camión obligaba a repetirlos. El usuario pidió que la mecánica sea reutilizable por
+todos los camiones y un volante "tipo Euro Truck Simulator".
+
+**Decisión:**
+- `UTruckSpec` (Data Asset `DA_Truck_*`, en `Data/Vehicles/`) concentra masa, centro de masa,
+  aerodinámica, motor (con su curva), caja, ejes (`FTruckAxleSpec`: resorte N/cm,
+  amortiguación, recorrido, barra estabilizadora, neumáticos, frenos, ángulo de dirección) y
+  volante (`FTruckSteeringSpec`). Un camión nuevo = malla + Data Asset + BP hijo de
+  `ATruckVehicle`, sin código.
+- `UTruckMovementComponent` (subclase de `UChaosWheeledVehicleMovementComponent`, que
+  `ATruckVehicle` usa por defecto) aplica chasis, motor y caja desde el Spec justo antes de
+  que Chaos cree la física.
+- Chaos lee suspensión/neumáticos/frenos de la **clase** de rueda: los ejes del Spec se copian
+  a `BP_*_Wheel*` con `apply_truck_spec.py` (todos los camiones del proyecto). Al empezar,
+  el camión avisa en el log si una rueda no coincide con su Spec.
+- **Volante simulado** en `ATruckVehicle` (tick solo con conductor): mientras se mantiene A/D
+  gira progresivamente (360°/s detenido → 90°/s a 80 km/h); al soltar vuelve solo al centro
+  (15°/s detenido → 240°/s desde 40 km/h). 720° por lado = ruedas a 35°. Las ruedas siguen
+  al volante; el retardo propio de Chaos en la dirección se anula. Al bajarse, el volante
+  queda donde estaba. HUD y diagnóstico muestran el ángulo del volante.

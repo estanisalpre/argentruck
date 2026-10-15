@@ -10,6 +10,7 @@ UPROJECT_WIN="$(wslpath -w "$PROJECT_ROOT/$PROJECT_NAME.uproject")"
 UBT_EXE="$UE_ROOT/Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.exe"
 EDITOR_CMD_EXE="$UE_ROOT/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
 EDITOR_EXE="$UE_ROOT/Engine/Binaries/Win64/UnrealEditor.exe"
+BLENDER_EXE="${BLENDER_EXE:-/mnt/c/Program Files/Blender Foundation/Blender 5.2/blender.exe}"
 
 editor_running() {
 	tasklist.exe 2>/dev/null | grep -qi '^UnrealEditor'
