@@ -432,3 +432,124 @@ reposo; engancha; separación 0,0 cm andando a 24 km/h; articulación hasta 47°
   (pie a −15 cm): suelto, el perno rey descansa ~3 cm sobre la quinta rueda.
   `Coupling.CoupledKingpinLift` permite además levantar el frente unos cm (hoy 0).
 - Sin ayudas para la marcha atrás (líneas, cámara trasera): decisión de diseño, por realismo.
+
+## D-023 · Trabajos: contratos en tabla, subsistema de trabajos y tablero
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Contratos** = filas `FCargoContract` en `DT_Contracts` (`Data/Cargo`), importada desde
+  `SourceArt/Data/Jobs/DT_Contracts.csv` (fuente de verdad; se reimporta con
+  `setup_jobs.py`). Campos: mercadería, peso (kg), zona de origen/destino (Id + nombre),
+  pago en pesos, plazo (min) y descuento por minuto de demora. **Valores de prueba, no tarifas
+  reales.** Cargas compatibles con un semi furgón: yerba mate y cemento en bolsas, alimentos
+  envasados (los granos a granel irán con un semi tolva).
+- **`UJobSubsystem`** (GameInstance): el trabajo en curso (`FActiveJob`: contrato, etapa
+  `PickUp` / `InTransit` / `Delivered`, hora de aceptación) y el plazo. De a un trabajo.
+  (La etapa "cargar en dársena" se reemplazó por "buscar el semi ya cargado": ver D-024.)
+- **`AJobBoard`** (interactuable con F, `BP_JobBoard` frente al depósito): ofrece hasta 3
+  contratos de su tabla. Menú provisorio en el HUD: 1/2/3 acepta, Retroceso cierra (Esc
+  corta el Play en el editor); se cierra solo al alejarse 4 m o subir a un vehículo.
+- HUD: objetivo del trabajo arriba a la izquierda ("Cargá en ..." / "Llevá la carga a ...")
+  con el tiempo restante (en rojo si hay demora).
+- Documentación legal (carta de porte, balanzas): fuera de esta fase; solo con fuentes
+  argentinas verificadas (regla 7).
+
+## D-024 · Un semi cargado por contrato (estilo ETS2) y física con carga
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión (pedido del usuario):** como en Euro Truck, cada contrato ofrecido tiene **su semi
+ya cargado estacionado en la playa**; al aceptar, hay que ir a buscarlo con el camión y
+engancharlo. Reemplaza la etapa 4.2 "dársena de carga con F".
+- **Contrato → semi:** columna `TrailerClass` en `DT_Contracts.csv` (`TSoftClassPtr` a
+  `BP_TrailerMule` por ahora; más adelante, tolva, tanque, etc.).
+- **`AJobBoard::TrailerSlots`** (relativos al tablero, editables con widget en el mapa): al
+  empezar, el tablero hace aparecer el semi de cada oferta en su lugar (aparición diferida) y le
+  pone la carga (`ATrailerVehicle::SetCargo`: contrato + kg). Hoy: perno rey en x = 25 m,
+  y = 52 / 60 / 68 m, mirando a +X. `setup_jobs.py` los configura y **saca el semi suelto**
+  `Trailer_Mule` del mapa; `setup_trailer_mule.py` ya no coloca ninguno (salvo `--place`).
+- **Carga en la física:** `IVehicleSpecProvider` suma `GetCargoMassKg()` /
+  `GetCargoCenterOfMass()` (centro de la carga en `UTrailerSpec::CargoCenterOfMass`, 2,40 m de
+  alto). `UTruckMovementComponent::ApplyMass` suma la masa y promedia el centro de masa.
+  Ejemplo: 7 t + 26 t de cemento = 33 t con el centro a ~2,1 m. Como los componentes se crean
+  antes de que termine la aparición diferida, `SetCargo` llama a `RefreshMass()`, que actualiza
+  el cuerpo ya creado (**no** `RecreatePhysicsState`: duplicaba la suspensión de Chaos).
+- **Reglas del enganche:** un semi de contrato solo se engancha si es el del trabajo aceptado
+  (`UJobSubsystem::CanCoupleTrailer`; si no: "Ese semi es de otro trabajo"). Enganchar el del
+  trabajo pasa a "Llevá la carga a ..." (`InTransit`); soltarlo antes de entregar vuelve a
+  "Buscá el semi". HUD: "Buscá el semi (a N m) y engancharlo".
+- **Resortes para carga** (`migrate_loaded_springs.py`): tridem del semi 720 → **2700 N/cm**
+  y eje trasero del tractor 2200 → **6000 N/cm**. Con 33 t, el tridem lleva ~20 t y la quinta
+  rueda ~13 t: con los valores viejos hacían tope y el piso del semi se apoyaba en el chasis.
+  Contra: vacíos son más duros (se hunden ~3 cm).
+- **Freno automático de Chaos desactivado en semis** (`StopThreshold = 0`): Chaos frena a fondo
+  a todo vehículo casi quieto (< 10 cm/s) sin acelerador ni freno. Un semi nunca acelera:
+  cargado, el tractor no lograba sacarlo de ese umbral y quedaba clavado (0,2 km/h, motor en
+  ralentí). Suelto lo sigue frenando `SetParked`.
+
+**Medido (simulaciones, sin jugar):** semis de 25 / 31 / 33 t estacionados quietos;
+`simulate_coupling` con el de 33 t: engancha, llega a 16,6 km/h, dobla, frena y desengancha;
+`simulate_truck_drive` (solo el camión) sin cambios notables (cabeceo al frenar -1,9°);
+`simulate_jackknife`: con `JackknifeAngle = 135,6°` (valor actual del DA) el semi choca contra
+la cabina a ~125° y no se desengancha solo. El usuario decide dejarlo así (2026-10-15).
+
+**Validado en editor** (2026-10-15): el usuario aceptó un contrato, enganchó su semi cargado y
+lo arrastró.
+
+## D-025 · Destino lejano, garita de seguridad y dársenas sin marcas
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión (pedido del usuario):** entregar como en un acopio real.
+- **"Acopio del Sur"** a ~2,9 km del depósito (la ruta se extendió hasta x = 3,1 km), al sur
+  de la ruta: acceso, playa, galpón con 8 portones numerados **A1..A8 en la pared** y cartel en
+  la entrada. Lo arma `setup_destination.py` (re-ejecutable: borra y rehace las carpetas
+  `Acopio` y `Environment/RoadExt` del mapa).
+- **Garita** (`AGateGuard`, `BP_GateGuard`): hay que bajarse y hablar con Seguridad (F). Si se
+  trae el semi del trabajo enganchado (a menos de 200 m), asigna al azar una dársena libre del
+  destino: "Andá a la Puerta A5". Si no, contesta según el caso (no hay nada a tu nombre, traé
+  el semi, ya te dije la A5, ya está descargado).
+- **Dársenas** (`ADeliveryBay`, `BP_DeliveryBay`), una por portón, **sin marcas en el piso**.
+  5 tienen un semi de decorado (`SkeletalMeshActor` con la malla de la mula: sólido, no se
+  engancha); las libres (A3, A5, A7) quedan entre dos semis, a 2,5 m de cada uno. Un
+  rectángulo invisible de 15,5 x 3,8 m comprueba que las 4 esquinas de la planta del semi
+  (caja de la malla) estén adentro y que esté detenido (< 1 km/h): ~±0,65 m de costado y
+  ~±1 m de largo de margen; torcido 8° ya no entra.
+- Bien estacionado y enganchado: **brillo verde difuminado** en el piso (plano con
+  `M_BayGlow`: verde sin luz; rectangular con bordes difuminados y suave —brillo 1, opacidad
+  0,35—, a pedido del usuario tras probarlo: el primero era un óvalo muy intenso) y HUD "Bien estacionado
+  [J] Desenganchar". Desenganchar ahí = **entregado** (`Delivered`, se congela el plazo, la
+  dársena queda ocupada con ese semi, que ya no se puede volver a enganchar). Soltarlo en otro
+  lado vuelve a "Buscá el semi" (la dársena asignada se mantiene).
+- El trabajo sigue en curso hasta **cobrar** (4.4, en una caja): no se toma otro antes.
+- HUD: flecha + distancia hacia el objetivo (tu semi, o la garita del destino). La dársena NO
+  tiene flecha: se busca por el número del portón.
+- La "carta de porte" u otro papel con la dársena queda fuera: requisitos legales solo con
+  fuentes argentinas verificadas (regla 7). Por ahora Seguridad lo dice de palabra.
+
+**Medido (`simulate_delivery.py`, sin jugar):** semi de 33 t puesto en la Puerta A5 — derecho
+y 40 cm corrido: estacionado; 1 m corrido, girado 8° o 2 m afuera: no. 5/5.
+
+**Validado en editor** (2026-10-15): garita, dársenas, brillo y entrega con J.
+
+## D-026 · Caja de pago y billetera
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Caja** (`APayDesk`, `BP_PayDesk`) en el acopio, a la izquierda entrando a la playa, con
+  cartel "CAJA". Con la carga entregada, se habla con el cajero (F) y se **cobra**:
+  `UJobSubsystem::CompleteJob` calcula el pago, lo suma a la billetera y **cierra el trabajo**
+  (no se puede cobrar dos veces; recién ahí se puede tomar otro).
+- **Descuento por demora:** `LatePenaltyPerMinute` por minuto (o fracción) pasado del plazo al
+  momento de la **entrega**, sin bajar de $0. Ejemplo: $1.050.000, 3 min tarde, 2 %/min ->
+  -6 % -> $987.000. El cajero lo dice ("Llegaste 3 min tarde: -6 %").
+- **Billetera** (`UWalletSubsystem`, `Gameplay/Economy/`): pesos en `int64`, empieza en $0, se
+  ve arriba a la derecha del HUD. Vive en la GameInstance: dura toda la partida pero **todavía
+  no se guarda al cerrar el juego** (llega con el guardado de partida, pendiente).
+  `UWalletSubsystem::FormatPesos` es el formato único de pesos ("$1.150.000").
+- Al cobrar, el semi descargado **se retira** (se destruye: "se lo lleva otro chofer") y su
+  dársena queda libre; el tablero pone un semi nuevo, cargado, en su lugar de la playa la
+  próxima vez que se toma ese contrato.
+- HUD con la carga entregada: "cobrá en la caja de ..." con flecha hacia la caja.
+
+**Validado en editor** (2026-10-15): circuito completo de la Fase 4 (tablero -> semi ->
+viaje -> garita -> dársena -> caja -> plata en el HUD).
+

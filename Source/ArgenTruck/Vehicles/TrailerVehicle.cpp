@@ -2,7 +2,6 @@
 // Semirremolque de Chaos: malla con física, animación de ruedas y frenado estando suelto.
 
 #include "Vehicles/TrailerVehicle.h"
-#include "ChaosVehicleMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Vehicles/TrailerSpec.h"
 #include "Vehicles/TruckAnimInstance.h"
@@ -32,6 +31,25 @@ ATrailerVehicle::ATrailerVehicle(const FObjectInitializer& ObjectInitializer)
 const UVehicleSpec* ATrailerVehicle::GetVehicleSpec() const
 {
 	return Spec;
+}
+
+FVector ATrailerVehicle::GetCargoCenterOfMass() const
+{
+	return Spec ? Spec->CargoCenterOfMass : FVector::ZeroVector;
+}
+
+void ATrailerVehicle::SetCargo(FName ContractId, float WeightKg)
+{
+	JobContractId = ContractId;
+	CargoMassKg = FMath::Max(WeightKg, 0.f);
+
+	// Los componentes (y la física) se crean apenas aparece el actor, aun en aparición diferida:
+	// se actualizan masa y centro de masa del cuerpo ya creado (rearmar toda la física de Chaos
+	// dejaba la suspensión duplicada y las ruedas frenadas).
+	if (UTruckMovementComponent* Movement = Cast<UTruckMovementComponent>(GetVehicleMovementComponent()))
+	{
+		Movement->RefreshMass();
+	}
 }
 
 void ATrailerVehicle::BeginPlay()

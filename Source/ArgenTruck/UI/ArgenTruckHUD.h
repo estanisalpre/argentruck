@@ -20,6 +20,18 @@ public:
 	virtual void DrawHUD() override;
 
 private:
+	/** Trabajo en curso (arriba a la izquierda) y menú del tablero de trabajos (al centro). */
+	void DrawJobInfo();
+
+	/**
+	 * Flecha hacia un objetivo (respecto de la cámara) y su distancia, en X/Y de pantalla.
+	 * Ejemplo: DrawTargetArrow(Garita, "Garita de Acopio del Sur", 30, 58) -> "↗ Garita...: 2,8 km".
+	 */
+	void DrawTargetArrow(const FVector& Target, const FText& Label, float X, float Y);
+
+	/** El subsistema de trabajos (o nullptr). */
+	const class UJobSubsystem* Jobs() const;
+
 	/** Escribe un texto centrado horizontalmente a la altura Y (en píxeles). */
 	void DrawCenteredText(const FText& Text, float Y, const FLinearColor& Color);
 };

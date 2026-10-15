@@ -9,7 +9,7 @@ import unreal
 
 MAP_PATH = "/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot"
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-st = {"t": 0.0, "next": 0.0, "started": False, "done": False, "handle": None, "phase": "settle",
+st = {"trailer": None, "truck": None, "t": 0.0, "next": 0.0, "started": False, "done": False, "handle": None, "phase": "settle",
       "max_art": 0.0, "uncoupled_at": None, "art_at_uncouple": None}
 
 
@@ -34,8 +34,12 @@ def tick(delta):
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
     if world is None:
         return
-    found = {a.get_class().get_name(): a for a in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Pawn)}
-    truck, trailer = found.get("BP_TruckMule_C"), found.get("BP_TrailerMule_C")
+    # Hay varios semis (uno por contrato): se elige UNO al principio y se sigue siempre ese.
+    if st.get("trailer") is None:
+        pawns = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Pawn)
+        st["truck"] = next((a for a in pawns if a.get_class().get_name() == "BP_TruckMule_C"), None)
+        st["trailer"] = next((a for a in pawns if a.get_class().get_name() == "BP_TrailerMule_C"), None)
+    truck, trailer = st["truck"], st["trailer"]
     if not truck or not trailer:
         st["done"] = True
         finish("JACK_RESULT ERROR: falta camión o semi")

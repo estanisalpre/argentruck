@@ -18,6 +18,14 @@ class UTruckMovementComponent : public UChaosWheeledVehicleMovementComponent
 {
 	GENERATED_BODY()
 
+public:
+	/**
+	 * Vuelve a calcular masa y centro de masa (Spec + carga) y los aplica al cuerpo que YA existe,
+	 * sin rearmar la física. Ejemplo: un semi aparece vacío (7 t), se le asigna la carga de un
+	 * contrato y pasa a 31 t.
+	 */
+	void RefreshMass();
+
 protected:
 	/** Aplica el Spec del camión y recién después deja que Chaos cree el vehículo. */
 	virtual void OnCreatePhysicsState() override;
@@ -25,6 +33,9 @@ protected:
 private:
 	/** Copia los valores del vehículo (no los de las ruedas) a la configuración de Chaos. */
 	void ApplySpec(const UVehicleSpec& VehicleSpec);
+
+	/** Masa y centro de masa: los del Spec más la carga del dueño, si lleva (ver ApplySpec). */
+	void ApplyMass(const UVehicleSpec& VehicleSpec);
 
 	/**
 	 * Chaos lee las ruedas de su CLASE (BP_*_Wheel*), no del Spec. Si no coinciden, avisa en

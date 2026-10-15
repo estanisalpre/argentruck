@@ -26,13 +26,49 @@ void UTruckMovementComponent::OnCreatePhysicsState()
 	}
 }
 
-void UTruckMovementComponent::ApplySpec(const UVehicleSpec& VehicleSpec)
+void UTruckMovementComponent::ApplyMass(const UVehicleSpec& VehicleSpec)
 {
-	// Común a todo vehículo: masa y centro de masa fijos (no los calcula Chaos desde la caja de
-	// colisión) y aerodinámica.
+	// Masa y centro de masa fijos (no los calcula Chaos desde la caja de colisión).
 	Mass = VehicleSpec.MassKg;
 	bEnableCenterOfMassOverride = true;
 	CenterOfMassOverride = VehicleSpec.CenterOfMass;
+
+	// Carga (p. ej. un semi con 24 t): suma masa y corre el centro de masa hacia la carga.
+	// Ejemplo: semi de 7 t con centro a 1,70 m + carga de 24 t con centro a 2,40 m -> 31 t con
+	// centro a ~2,24 m de altura (promedio ponderado por las masas).
+	if (const IVehicleSpecProvider* Provider = Cast<IVehicleSpecProvider>(GetOwner()))
+	{
+		const float CargoKg = Provider->GetCargoMassKg();
+		if (CargoKg > 0.f)
+		{
+			CenterOfMassOverride = (VehicleSpec.CenterOfMass * VehicleSpec.MassKg + Provider->GetCargoCenterOfMass() * CargoKg)
+				/ (VehicleSpec.MassKg + CargoKg);
+			Mass = VehicleSpec.MassKg + CargoKg;
+		}
+	}
+}
+
+void UTruckMovementComponent::RefreshMass()
+{
+	const IVehicleSpecProvider* Provider = Cast<IVehicleSpecProvider>(GetOwner());
+	const UVehicleSpec* Spec = Provider ? Provider->GetVehicleSpec() : nullptr;
+	if (!Spec)
+	{
+		return;
+	}
+	ApplyMass(*Spec);
+	// Si la física ya existe, se le pasan los valores nuevos (Chaos escala también la inercia).
+	// Si todavía no, los toma solo al crearla (OnCreatePhysicsState).
+	if (UpdatedPrimitive && UpdatedPrimitive->GetBodyInstance())
+	{
+		UpdateMassProperties(UpdatedPrimitive->GetBodyInstance());
+	}
+}
+
+void UTruckMovementComponent::ApplySpec(const UVehicleSpec& VehicleSpec)
+{
+	// Común a todo vehículo: masa (con carga, si lleva), centro de masa y aerodinámica.
+	ApplyMass(VehicleSpec);
 	DragCoefficient = VehicleSpec.DragCoefficient;
 
 	const UTruckSpec* TruckSpec = Cast<UTruckSpec>(&VehicleSpec);
@@ -43,6 +79,10 @@ void UTruckMovementComponent::ApplySpec(const UVehicleSpec& VehicleSpec)
 		EngineSetup.MaxTorque = 0.f;
 		bReverseAsBrake = false;
 		bRequiresControllerForInputs = false;
+		// Chaos frena A FONDO a todo vehículo casi quieto (< StopThreshold) sin acelerador ni
+		// freno. Un semi nunca acelera: enganchado y arrancando despacio quedaba frenado y el
+		// tractor no lo podía mover (cargado). Suelto lo frena SetParked; enganchado, el tractor.
+		StopThreshold = 0.f;
 		return;
 	}
 	const UTruckSpec& Spec = *TruckSpec;

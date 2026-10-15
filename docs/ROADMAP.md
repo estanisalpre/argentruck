@@ -9,7 +9,7 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | 1 | Personaje e interacción | Validada (1.1–1.4); falta limpieza 1.1b |
 | 2 | Vehículo (Chaos Vehicles, motor, caja secuencial) | Validada (2026-10-14); tablero, luces y freno de estacionamiento al final |
 | 3 | Remolque | Validada en editor (2026-10-15) |
-| 4 | Primer trabajo | — |
+| 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
 | 5 | Inmersión (necesidades, mate, descanso) | — |
 | 6 | Mundo argentino (primera región) | — |
 | 7 | Simulación ampliada | — |
@@ -142,4 +142,24 @@ Fase 3 validada en editor (2026-10-15). (La etapa 3 "manejo del conjunto" quedó
    pedidos: desenganche por "tijera" a 100°, colisión camión-semi, semi nivelado al enganchar
    (resorte trasero del tractor a 2200 N/cm); validados en editor (2026-10-15).
    Sin ayudas de marcha atrás (decisión de diseño).
+
+## Fase 4 — Primer trabajo (rama `fase-4/trabajos`)
+
+Objetivo del día: circuito completo de un trabajo — elegir contrato, buscar el semi cargado,
+viajar, entregar y cobrar. Pesos argentinos (valores de prueba).
+
+1. ✅ **Tablero de trabajos**: `DT_Contracts` desde CSV, `UJobSubsystem`, `BP_JobBoard` frente
+   al depósito, menú con 1/2/3 y objetivo en el HUD (D-023). Validado en editor (2026-10-15).
+2. ✅ **Semi cargado por contrato** (estilo ETS2, pedido del usuario; reemplaza la "dársena de
+   carga") — validado en editor (2026-10-15): un semi por oferta en la playa,
+   con el peso de la carga en la física; solo se engancha el del trabajo aceptado; resortes y
+   freno automático de Chaos ajustados para 25–33 t (D-024).
+3. ✅ **Acopio de destino y descarga** (validado en editor, 2026-10-15):
+   "Acopio del Sur" a ~2,9 km; garita donde Seguridad asigna una puerta (A1..A8); dársenas sin
+   marcas entre semis estacionados; brillo verde + J para desenganchar = entregado (D-025).
+4. ✅ **Pago y billetera** (validado en editor, 2026-10-15): caja
+   en el acopio, se cobra una sola vez con descuento por demora, plata en el HUD; el semi
+   descargado se retira y el tablero repone otro (D-026). La plata aún no se guarda al cerrar.
+
+Fuera de esta fase: documentación legal real (regla 7), combustible/peajes, guardado de partida.
 

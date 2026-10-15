@@ -22,6 +22,8 @@
 #include "Vehicles/TruckEngineSoundComponent.h"
 #include "Vehicles/TrailerVehicle.h"
 #include "EngineUtils.h"
+#include "Engine/GameInstance.h"
+#include "Gameplay/Jobs/JobSubsystem.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
 
 // Diagnóstico de manejo en el log (ver ATruckVehicle::LogDiagnostics). Encendido mientras
@@ -668,6 +670,13 @@ void ATruckVehicle::ToggleCoupling()
 	}
 	else if (ATrailerVehicle* Candidate = FindCouplingCandidate())
 	{
+		// Los semis de la playa son de un contrato: solo se engancha el del trabajo aceptado.
+		const UJobSubsystem* Jobs = GetGameInstance() ? GetGameInstance()->GetSubsystem<UJobSubsystem>() : nullptr;
+		if (Jobs && !Jobs->CanCoupleTrailer(Candidate))
+		{
+			ShowDriverMessage(NSLOCTEXT("TruckVehicle", "NotYourTrailer", "Ese semi es de otro trabajo"));
+			return;
+		}
 		CoupleTrailer(Candidate);
 	}
 	else
@@ -714,6 +723,10 @@ bool ATruckVehicle::CoupleTrailer(ATrailerVehicle* Trailer)
 
 	CoupledTrailer = Trailer;
 	Trailer->SetCoupled(true);
+	if (UJobSubsystem* Jobs = GetGameInstance() ? GetGameInstance()->GetSubsystem<UJobSubsystem>() : nullptr)
+	{
+		Jobs->OnTrailerCoupled(Trailer);  // si es el semi del trabajo: "Llevá la carga a ..."
+	}
 	ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Coupled", "Semi enganchado"));
 	UE_LOG(LogArgenTruck, Log, TEXT("Enganchado %s"), *GetNameSafe(Trailer));
 	return true;
@@ -743,6 +756,15 @@ bool ATruckVehicle::UncoupleTrailer(bool bForce)
 	}
 	Trailer->SetCoupled(false);
 	CoupledTrailer = nullptr;
+	UJobSubsystem* Jobs = GetGameInstance() ? GetGameInstance()->GetSubsystem<UJobSubsystem>() : nullptr;
+	if (Jobs && Jobs->OnTrailerUncoupled(Trailer))
+	{
+		// Ejemplo: "Carga entregada en Acopio del Sur. Falta cobrar".
+		ShowDriverMessage(FText::Format(NSLOCTEXT("TruckVehicle", "Delivered", "Carga entregada en {0}. Falta cobrar"),
+			Jobs->GetActiveJob().Contract.DestinationLabel));
+		UE_LOG(LogArgenTruck, Log, TEXT("Desenganchado %s (entregado)"), *GetNameSafe(Trailer));
+		return true;
+	}
 	ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Uncoupled", "Semi desenganchado"));
 	UE_LOG(LogArgenTruck, Log, TEXT("Desenganchado %s"), *GetNameSafe(Trailer));
 	return true;

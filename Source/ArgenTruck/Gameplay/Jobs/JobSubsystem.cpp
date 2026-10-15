@@ -1,0 +1,126 @@
+// JobSubsystem.cpp
+// Estado del trabajo en curso.
+
+#include "Gameplay/Jobs/JobSubsystem.h"
+#include "ArgenTruck.h"
+#include "Gameplay/Jobs/DeliveryBay.h"
+#include "Gameplay/Economy/WalletSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Vehicles/TrailerVehicle.h"
+#include "Engine/World.h"
+
+bool UJobSubsystem::AcceptContract(FName ContractId, const FCargoContract& Contract, ATrailerVehicle* Trailer, double NowSeconds)
+{
+	if (HasActiveJob())
+	{
+		return false;
+	}
+
+	ActiveJob = FActiveJob();
+	ActiveJob.ContractId = ContractId;
+	ActiveJob.Contract = Contract;
+	ActiveJob.Stage = EJobStage::PickUp;
+	ActiveJob.AcceptedTimeSeconds = NowSeconds;
+	ActiveJob.Trailer = Trailer;
+	UE_LOG(LogArgenTruck, Log, TEXT("Trabajo aceptado: %s (%s, %.0f kg)"), *ContractId.ToString(),
+		*Contract.Cargo.ToString(), Contract.WeightKg);
+	return true;
+}
+
+double UJobSubsystem::GetSecondsLeft(double NowSeconds) const
+{
+	const double Limit = ActiveJob.Contract.TimeLimitMinutes * 60.0;
+	const double End = ActiveJob.Stage == EJobStage::Delivered ? ActiveJob.DeliveredTimeSeconds : NowSeconds;
+	return Limit - (End - ActiveJob.AcceptedTimeSeconds);
+}
+
+bool UJobSubsystem::CanCoupleTrailer(const ATrailerVehicle* Trailer) const
+{
+	if (!Trailer || Trailer->GetJobContractId().IsNone())
+	{
+		return true;  // semi libre (sin contrato)
+	}
+	// Semi de un contrato: solo si es el del trabajo en curso y todavía no se entregó.
+	return (ActiveJob.Stage == EJobStage::PickUp || ActiveJob.Stage == EJobStage::InTransit)
+		&& ActiveJob.Trailer.Get() == Trailer;
+}
+
+void UJobSubsystem::OnTrailerCoupled(ATrailerVehicle* Trailer)
+{
+	if (HasActiveJob() && ActiveJob.Stage == EJobStage::PickUp && ActiveJob.Trailer.Get() == Trailer)
+	{
+		ActiveJob.Stage = EJobStage::InTransit;
+		UE_LOG(LogArgenTruck, Log, TEXT("Trabajo %s: semi enganchado, en viaje"), *ActiveJob.ContractId.ToString());
+	}
+}
+
+bool UJobSubsystem::OnTrailerUncoupled(ATrailerVehicle* Trailer)
+{
+	if (ActiveJob.Stage != EJobStage::InTransit || !Trailer || ActiveJob.Trailer.Get() != Trailer)
+	{
+		return false;
+	}
+	// Bien estacionado en SU dársena: entregado. La dársena queda ocupada con este semi.
+	ADeliveryBay* Bay = ActiveJob.AssignedBay.Get();
+	if (Bay && Bay->IsTrailerParked(Trailer))
+	{
+		ActiveJob.Stage = EJobStage::Delivered;
+		ActiveJob.DeliveredTimeSeconds = Trailer->GetWorld()->GetTimeSeconds();
+		Bay->SetOccupied(true);
+		UE_LOG(LogArgenTruck, Log, TEXT("Trabajo %s: entregado en %s"), *ActiveJob.ContractId.ToString(), *Bay->GetBayLabel().ToString());
+		return true;
+	}
+	// Soltado en otro lado: hay que volver a engancharlo (la dársena asignada se mantiene).
+	ActiveJob.Stage = EJobStage::PickUp;
+	return false;
+}
+
+void UJobSubsystem::AssignBay(ADeliveryBay* Bay)
+{
+	ActiveJob.AssignedBay = Bay;
+}
+
+bool UJobSubsystem::IsJobTrailerParkedInBay() const
+{
+	const ATrailerVehicle* Trailer = ActiveJob.Trailer.Get();
+	const ADeliveryBay* Bay = ActiveJob.AssignedBay.Get();
+	return ActiveJob.Stage == EJobStage::InTransit && Trailer && Bay && Trailer->IsCoupled() && Bay->IsTrailerParked(Trailer);
+}
+
+int64 UJobSubsystem::CompleteJob(int32& OutLateMinutes, int32& OutDiscountPercent)
+{
+	OutLateMinutes = 0;
+	OutDiscountPercent = 0;
+	if (ActiveJob.Stage != EJobStage::Delivered)
+	{
+		return 0;
+	}
+
+	// Demora: minutos (o fracción) pasados del plazo al momento de la ENTREGA.
+	// Ejemplo: entregado 2:10 tarde -> 3 min.
+	const double Left = GetSecondsLeft(ActiveJob.DeliveredTimeSeconds);
+	OutLateMinutes = Left < 0.0 ? FMath::CeilToInt(-Left / 60.0) : 0;
+	const double Factor = FMath::Max(0.0, 1.0 - ActiveJob.Contract.LatePenaltyPerMinute * OutLateMinutes);
+	OutDiscountPercent = FMath::RoundToInt((1.0 - Factor) * 100.0);
+	const int64 Paid = FMath::RoundToInt64(ActiveJob.Contract.PayARS * Factor);
+
+	if (UWalletSubsystem* Wallet = GetGameInstance()->GetSubsystem<UWalletSubsystem>())
+	{
+		Wallet->AddMoney(Paid);
+	}
+
+	// El semi descargado se retira (se lo lleva otro chofer) y la dársena queda libre.
+	if (ADeliveryBay* Bay = ActiveJob.AssignedBay.Get())
+	{
+		Bay->SetOccupied(false);
+	}
+	if (ATrailerVehicle* Trailer = ActiveJob.Trailer.Get())
+	{
+		Trailer->Destroy();
+	}
+	UE_LOG(LogArgenTruck, Log, TEXT("Trabajo %s cobrado: $%lld (demora %d min, -%d %%)"), *ActiveJob.ContractId.ToString(),
+		Paid, OutLateMinutes, OutDiscountPercent);
+	ActiveJob = FActiveJob();
+	return Paid;
+}
+

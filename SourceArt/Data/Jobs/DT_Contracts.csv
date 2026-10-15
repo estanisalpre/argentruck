@@ -1,0 +1,4 @@
+﻿---,Cargo,WeightKg,OriginZone,OriginLabel,DestinationZone,DestinationLabel,PayARS,TimeLimitMinutes,LatePenaltyPerMinute,TrailerClass
+YerbaMate,"Yerba mate en bolsas",24000,Depot_Dock,"Depósito Central",Acopio_Dock,"Acopio del Sur",1150000,25,0.02,/Game/ArgenTruck/Vehicles/Trailers/Mule/BP_TrailerMule.BP_TrailerMule_C
+Cemento,"Cemento en bolsas",26000,Depot_Dock,"Depósito Central",Acopio_Dock,"Acopio del Sur",1050000,25,0.02,/Game/ArgenTruck/Vehicles/Trailers/Mule/BP_TrailerMule.BP_TrailerMule_C
+Alimentos,"Alimentos envasados",18000,Depot_Dock,"Depósito Central",Acopio_Dock,"Acopio del Sur",900000,20,0.02,/Game/ArgenTruck/Vehicles/Trailers/Mule/BP_TrailerMule.BP_TrailerMule_C

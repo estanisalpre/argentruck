@@ -23,6 +23,13 @@ public:
 		DragCoefficient = 0.5f;
 	}
 
+	/**
+	 * Centro de masa de la carga, cm (relativo al semi). Ejemplo en la mula: en el medio de la
+	 * caja, a 2,4 m de altura (carga apoyada en el piso de 1,40 m).
+	 */
+	UPROPERTY(EditAnywhere, Category="Carga")
+	FVector CargoCenterOfMass = FVector(-577.f, 0.f, 240.f);
+
 	/** Suspensión, neumáticos y frenos de todos los ejes del semi. */
 	UPROPERTY(EditAnywhere, Category="Ejes")
 	FTruckAxleSpec Axle;
