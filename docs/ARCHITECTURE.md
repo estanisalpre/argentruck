@@ -60,7 +60,9 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `AFuelPump` (`Gameplay/Economy/`) | Surtidor con playero: carga el tanque del camión y cobra (D-028) | — |
 | `AShopCounter` / `FShopItem` (`Gameplay/Economy/`) | Minimercado: productos de DT_ShopItems que calman necesidades (D-029) | — |
 | `UDriverNeedsComponent` / `UDriverNeedsSpec` (`Gameplay/Needs/`) | Cansancio, hambre y sed del chofer, parpadeos, microsueños y efecto de dormir (D-029, D-030) | 5.4: el reloj del día reemplaza la escala provisoria. |
-| `ADayNightCycle` (`World/`) | Reloj del juego (día, hora, escala) y sol/luna/exposición/niebla según la hora (D-031) | — |
+| `ADayNightCycle` (`World/`) | Reloj y calendario del juego (fecha desde 1/1/2026, hora, escala, estación) y sol real (NOAA), luna, exposición y niebla (D-031, D-032) | — |
+| `AWeatherSystem` / `UWeatherSpec` / `FClimateMonth` (`World/`) | Clima: estado del tiempo sorteado por mes (datos SMN), temperatura, nubes, luz y gris; telón de lluvia, relámpagos y viento con ráfagas (D-033, D-034) | Efectos en el camión (piso mojado, viento lateral). |
+| `UWeatherSoundComponent` (`World/`) | Lluvia y truenos sintetizados (provisorio) (D-034) | Grabaciones reales. |
 | `AHotelDesk` (`Gameplay/Needs/`) | Recepción del hotel: cobra y hace dormir (D-030); la cucheta (H) la maneja el PlayerController | — |
 | `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida: plata, camión, jugador y trabajo (D-027) | Más datos (combustible, necesidades) en próximas versiones. |
 | `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024) | — |

@@ -11,8 +11,9 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
 | 5 | Inmersión (guardado, combustible, necesidades, mate, descanso) | En curso (`fase-5/inmersion`) |
-| 6 | Mundo argentino (primera región) | — |
-| 7 | Simulación ampliada | — |
+| 6 | Clima (calendario, sol real, tiempo, temperatura, lluvia) | En curso (`fase-6/clima`) |
+| 7 | Mundo argentino (primera región) | — |
+| 8 | Simulación ampliada | — |
 
 ---
 
@@ -180,8 +181,26 @@ en qué gastarse.
    2b. ✅ **Dormir** (validado en editor, 2026-10-15): cucheta con H (-50
        puntos) u hotel pago (todo a 0), desde 80 % de cansancio; 3 cafés por descanso; las 8 h
        corren para el plazo (D-030).
-3. **Reloj del día** (hecho, revisado con capturas, pendiente de probar): amanecer, día,
+3. ✅ **Reloj del día** (validado en editor, 2026-10-15; la noche se aclaró en D-032): amanecer, día,
    atardecer y noche con sol argentino (al norte a mediodía), luna, exposición y niebla;
    hora en el HUD; dormir adelanta el reloj (D-031).
 4. **Mate** (al final de la fase, pedido del usuario; la comida ya está en el minimercado).
+
+## Fase 6 — Clima (rama `fase-6/clima`)
+
+Pedido del usuario (2026-10-15): fecha real con estaciones, cinco estados del tiempo
+(soleado, nublado, tapado, lluvia, tormenta), temperatura según datos reales; base para la
+física y el desgaste del camión más adelante. Datos: normales 1991-2020 del SMN.
+
+1. ✅ **Calendario y sol real** (validado en editor, 2026-10-15): 1/1/2026,
+   estaciones del hemisferio sur, sol con ecuaciones de NOAA (salida y puesta reales) (D-032).
+2. ✅ **Temperatura** (validado en editor, 2026-10-15): normales del SMN, ciclo
+   del día, variación diaria y efecto del tiempo (D-033).
+3. ✅ **Estados del tiempo** (validado en editor, 2026-10-15): sorteo por mes
+   con datos del SMN, nubes, luz, gris, niebla; HUD y comandos (D-033).
+4. **Lluvia, relámpagos y viento** (hecho, revisado con capturas, pendiente de probar y de
+   oír): telones de lluvia, gotas en la pantalla y en los vidrios, relámpagos y refucilos,
+   truenos con la demora del sonido, golpeteo en la chapa en la cabina, ráfagas (D-034, con
+   ajustes tras la primera prueba).
+5. (Futuro) Efectos en el camión: piso mojado, viento lateral, desgaste.
 

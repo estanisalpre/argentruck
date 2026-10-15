@@ -23,6 +23,7 @@
 #include "Gameplay/Economy/ShopCounter.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "World/DayNightCycle.h"
+#include "World/WeatherSystem.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Camera/PlayerCameraManager.h"
@@ -230,14 +231,34 @@ void AArgenTruckHUD::DrawJobInfo()
 		DrawText(Money, FLinearColor(0.4f, 1.f, 0.5f), Canvas->ClipX - Width - 30.f, 30.f, GEngine->GetMediumFont());
 	}
 
-	// Reloj debajo de la plata. Ejemplo: "Día 2  -  19:40  -  Atardecer".
+	// Fecha y reloj debajo de la plata, alineados a la derecha. Ejemplo:
+	//   "Jueves 15 de enero de 2026  -  Verano"
+	//   "19:40  -  Atardecer  -  Nublado  -  27 °C"
 	if (const ADayNightCycle* Clock = ADayNightCycle::Get(this))
 	{
-		const FString ClockText = FText::Format(NSLOCTEXT("ArgenTruckHUD", "Clock", "Día {0}  -  {1}  -  {2}"), FText::AsNumber(Clock->GetDay()),
-			Clock->GetClockText(), ADayNightCycle::GetPhaseText(Clock->GetPhase())).ToString();
-		float Width = 0.f, Height = 0.f;
-		GetTextSize(ClockText, Width, Height, GEngine->GetMediumFont());
-		DrawText(ClockText, FLinearColor(1.f, 1.f, 1.f, 0.85f), Canvas->ClipX - Width - 30.f, 56.f, GEngine->GetMediumFont());
+		const FString DateLine = FText::Format(NSLOCTEXT("ArgenTruckHUD", "DateLine", "{0}  -  {1}"), Clock->GetDateText(),
+			ADayNightCycle::GetSeasonText(Clock->GetSeason())).ToString();
+		FText TimeLine = FText::Format(NSLOCTEXT("ArgenTruckHUD", "TimeLine", "{0}  -  {1}"), Clock->GetClockText(),
+			ADayNightCycle::GetPhaseText(Clock->GetPhase()));
+		if (const AWeatherSystem* Weather = AWeatherSystem::Get(this))
+		{
+			TimeLine = FText::Format(NSLOCTEXT("ArgenTruckHUD", "TimeWeatherLine", "{0}  -  {1}  -  {2} °C"), TimeLine,
+				AWeatherSystem::GetWeatherText(Weather->GetWeather()), FText::AsNumber(FMath::RoundToInt(Weather->GetTemperature())));
+			// Viento fuerte (más de 30 km/h). Ejemplo: "...  -  Viento 65 km/h".
+			if (Weather->GetWindKmh() > 30.f)
+			{
+				TimeLine = FText::Format(NSLOCTEXT("ArgenTruckHUD", "Wind", "{0}  -  Viento {1} km/h"), TimeLine,
+					FText::AsNumber(FMath::RoundToInt(Weather->GetWindKmh())));
+			}
+		}
+		float Y = 56.f;
+		for (const FString& Line : {DateLine, TimeLine.ToString()})
+		{
+			float Width = 0.f, Height = 0.f;
+			GetTextSize(Line, Width, Height, GEngine->GetMediumFont());
+			DrawText(Line, FLinearColor(1.f, 1.f, 1.f, 0.85f), Canvas->ClipX - Width - 30.f, Y, GEngine->GetMediumFont());
+			Y += 24.f;
+		}
 	}
 
 	// "Partida guardada" debajo del reloj, durante 2 s después de cada guardado.
@@ -249,7 +270,7 @@ void AArgenTruckHUD::DrawJobInfo()
 			const FString Saved = NSLOCTEXT("ArgenTruckHUD", "Saved", "Partida guardada").ToString();
 			float Width = 0.f, Height = 0.f;
 			GetTextSize(Saved, Width, Height, GEngine->GetMediumFont());
-			DrawText(Saved, FLinearColor(1.f, 1.f, 1.f, 0.6f), Canvas->ClipX - Width - 30.f, 82.f, GEngine->GetMediumFont());
+			DrawText(Saved, FLinearColor(1.f, 1.f, 1.f, 0.6f), Canvas->ClipX - Width - 30.f, 106.f, GEngine->GetMediumFont());
 		}
 	}
 	UFont* Font = GEngine->GetMediumFont();

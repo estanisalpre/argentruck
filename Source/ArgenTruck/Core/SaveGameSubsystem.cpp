@@ -14,6 +14,7 @@
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "World/DayNightCycle.h"
+#include "World/WeatherSystem.h"
 #include "Gameplay/Jobs/JobBoard.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
 #include "Kismet/GameplayStatics.h"
@@ -83,6 +84,14 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 	{
 		Save->ClockDay = Clock->GetDay();
 		Save->ClockHour = Clock->GetHour();
+	}
+
+	// Clima.
+	if (const AWeatherSystem* Weather = AWeatherSystem::Get(World))
+	{
+		Save->bHasWeather = true;
+		Save->Weather = Weather->GetWeather();
+		Save->WeatherDailyAnomaly = Weather->GetDailyAnomaly();
 	}
 
 	// Necesidades del chofer.
@@ -161,6 +170,12 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	if (ADayNightCycle* Clock = ADayNightCycle::Get(World); Clock && Save->ClockDay > 0)
 	{
 		Clock->SetTime(Save->ClockDay, Save->ClockHour);
+	}
+
+	// 0b. Clima (después del reloj: la variación del día va con la fecha).
+	if (AWeatherSystem* Weather = AWeatherSystem::Get(World); Weather && Save->bHasWeather)
+	{
+		Weather->RestoreState(Save->Weather, Save->WeatherDailyAnomaly);
 	}
 
 	// 1. Plata.

@@ -695,7 +695,8 @@ queda para el final de la fase (pedido del usuario).
   medianoche). El cielo (SkyAtmosphere, ya en el mapa) se colorea solo según la altura del sol.
 - El sol mantiene su intensidad hasta -1° y se apaga a -8°: el cielo toma de él el color del
   amanecer y del atardecer (la primera versión lo apagaba en el horizonte y no había color).
-- **Luna**: luz direccional propia del reloj (segunda luz del cielo), azulada, 0,08 lux, opuesta
+- **Luna**: luz direccional propia del reloj (segunda luz del cielo), azulada, 0,08 lux (0,15
+  desde D-032: la noche era demasiado oscura), opuesta
   al sol; se prende entre +2° y -6° de sol, así el crepúsculo no queda más oscuro que la noche.
 - **Exposición** (post-proceso del reloj, en todo el mapa): EV100 mínimo 1, máximo 16. Sin el
   mínimo, la cámara "aclaraba" la noche hasta parecer de día.
@@ -712,4 +713,152 @@ queda para el final de la fase (pedido del usuario).
 nubes; 18:30 sol bajo al oeste y luz cálida; 19:30 nubes rojizas y cielo apagándose; 20:30 casi
 negro; 23:00 noche azulada con luna. `test_save.sh`: el reloj vuelve en el día 3 a las 21:00.
 Pendiente: las luces del camión (pospuestas por el usuario) hacen falta para manejar de noche.
+
+## D-032 · Calendario y sol astronómico (Fase 6.1)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- El reloj (`ADayNightCycle`) pasa a ser **calendario**: partida nueva el **1 de enero de 2026**
+  (configurable); el día N es esa fecha + N-1 días (años bisiestos incluidos, con `FDateTime`).
+  HUD: "Jueves 15 de enero de 2026 - Verano". Estaciones astronómicas del hemisferio sur:
+  verano 21/12, otoño 21/3, invierno 21/6, primavera 22/9.
+- **Sol real**: ecuaciones de la NOAA (General Solar Position Calculations): ecuación del
+  tiempo, declinación, ángulo horario -> altura y azimut, y salida y puesta (-0,833°). Lugar por
+  defecto Buenos Aires (-34,6°, -58,4°), huso UTC-3. Reemplaza las horas fijas de salida y
+  puesta y las alturas a mano de D-031. Resultado (15 de cada mes): enero 05:55-20:09, junio
+  07:58-17:49 (coincide con las tablas de salida y puesta de Buenos Aires).
+- Noche más clara (pedido del usuario): luna 0,08 -> 0,15 lux.
+- Comando `ArgenTruck.Fecha 15/07`.
+
+## D-033 · Clima: estados, temperatura y datos del SMN (Fase 6.2-6.3)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Fuente de datos:** normales climatológicas 1991-2020 del **Servicio Meteorológico Nacional**
+para Buenos Aires Observatorio (OMM 87585), presentadas a la OMM (archivo de NOAA/NCEI, ver
+`SourceArt/Data/Climate/README.md`). Región pampeana como región por defecto.
+**Dato que corrige una idea previa:** en la región pampeana el invierno es la época **más
+seca** (junio 4,9 días con lluvia y 61 mm; enero 7,5 días y 134 mm); las lluvias se concentran
+en verano, otoño temprano y primavera. Hay regiones donde llueve más en invierno (cordillera
+patagónica), que irán con su propia tabla cuando haya mapa de esas zonas.
+
+**Decisión:**
+- `DT_Climate_Pampa` (`FClimateMonth`, desde `DT_Climate_Pampa.csv`): por mes, máxima y mínima
+  medias, días con lluvia >= 1 mm, lluvia total, nubosidad (octas), horas de sol, días con
+  helada y con granizo (todo del SMN) y `StormShare` (parte de la lluvia que es tormenta:
+  **supuesto de diseño**, el archivo no trae días con tormenta).
+- **5 estados** (`EWeatherKind`): soleado, nublado, tapado, lluvia, tormenta. Cómo es cada uno
+  en `DA_Weather` (`UWeatherSpec`, `FWeatherLook`): nubes del motor (`Cloud_GlobalCoverage`,
+  `Cloud_GlobalDensity`, `StormClouds` del material de nubes volumétricas), cuánto sol pasa,
+  gris (quita saturación y vuelve gris la niebla: sin eso el cielo cubierto se veía azul),
+  compensación de exposición (si no, la cámara aclaraba la tormenta), niebla, efecto en la
+  máxima y la mínima, lluvia (0..1), viento y duración.
+- **Sorteo por mes** (`AWeatherSystem`, `World/`): probabilidad de lluvia/tormenta/tapado según
+  los días con lluvia del mes y `RainyDayWetFraction` (0,35: en un día con lluvia llueve ~8 h;
+  supuesto de diseño); nublado vs soleado según las octas. Ejemplo: enero 57 % soleado, 25 %
+  nublado, 10 % tapado, 5 % lluvia, 4 % tormenta; junio 35/47/12/5/1. No se larga a llover con
+  sol: antes se tapa. Cambia cada 0,5-10 h de juego según el estado, con 40 min de transición.
+  **Escalera** (desde 2026-10-15, pedido del usuario: "no puede pasar a tormenta de la nada"):
+  el tiempo solo se mueve de a un escalón por cambio, Soleado <-> Nublado <-> Tapado <-> Lluvia
+  <-> Tormenta, o se queda. Las probabilidades de subir y bajar salen de las del mes y de la
+  duración media de cada estado (visitas = fracción de tiempo / duración; entre vecinos, lo que
+  sube = lo que baja), así el promedio de largo plazo sigue siendo el del SMN. Verificado: una
+  simulación de 200.000 cambios da exactamente las fracciones del SMN para enero y junio sin
+  saltos, y en el juego (`simulate_weather_ladder.py`, reloj x20000) 0 saltos. Partida nueva:
+  estado sorteado directo con las probabilidades del mes. `ArgenTruck.ClimaInfo` muestra la
+  escalera de cada mes.
+- **Temperatura**: máxima y mínima normales del día (interpoladas entre meses), mínima a la
+  salida del sol y máxima a las 15 (curva coseno), + variación propia de cada día (desvío 3 °C,
+  se parece al día anterior en 0,6) + efecto del tiempo (soleado +1 de máxima; tapado -4 de
+  máxima y +1,5 de mínima; tormenta -6/-1). Verificado: 15/1 soleado 19,9 °C a las 6 y 31,3 a
+  las 15; 15/7 7,6 y 16,8 (normales SMN: 20,2/30,1 y 7,5/15,5).
+- HUD: "19:40 - Atardecer - Nublado - 27 °C". Partida: guarda estado y variación del día
+  (versión 6).
+- Comandos: `ArgenTruck.Clima Tormenta` (o `... Lluvia suave` con transición) y
+  `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log).
+- Lluvia, viento y temperatura quedan expuestos (`GetRainIntensity`, `GetWindKmh`,
+  `GetTemperature`) para la física y el desgaste del camión más adelante.
+
+**Revisado con capturas** (`capture_weather.py`): soleado (pocas nubes, cielo azul), nublado
+(nubes grandes), tapado (gris parejo), lluvia y tormenta (gris oscuro). **Validado en
+editor** (2026-10-15).
+
+## D-034 · Lluvia, relámpagos, truenos y viento (Fase 6.4)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Lluvia visible** sin partículas ni arte nuevo: un **telón** (cilindro de 10 m de diámetro y
+  14 m de alto, `RainCurtain` de `AWeatherSystem`) que sigue a la cámara del jugador, con el
+  material `M_Rain` (nodo HLSL, `setup_weather.py`): dos capas de trazos que caen a 7,5-11 m/s
+  (lluvia real ~9 m/s), 35-60 cm de trazo, inclinados por el viento. Cantidad, largo y opacidad
+  según la intensidad: el tapado es llovizna (pocas gotas finas), la tormenta un aguacero. Lo
+  tapan las cosas más cercanas (cabina, semi). Brillo según la luz del día, compensado por el
+  oscurecimiento del clima (si no, en la tormenta no se veían) y más fuerte con un relámpago.
+- **Relámpagos** (`LightningLight`, luz direccional blanco-azulada sin sombras): 1 a 3 pulsos
+  de 0,06-0,18 s; brillo según la distancia (1 km = 30 lux, 3 veces el sol). Frecuencia por
+  estado (`LightningPerMinute`, al azar con distribución exponencial): tormenta 5/min a
+  0,5-8 km; lluvia 0,5/min a 4-14 km; tapado 1/min a 16-30 km = **refucilos** sin trueno.
+- **Truenos y lluvia sintetizados** (`UWeatherSoundComponent`, provisorio como el motor): el
+  trueno llega con la demora real del sonido (343 m/s: a 3 km, ~9 s) y es más fuerte y seco
+  cuanto más cerca; la lluvia es ruido filtrado según la intensidad y se oye apagada dentro de
+  la cabina. Para reemplazar por grabaciones.
+- **Viento con ráfagas**: el medio del estado (tormenta 45 km/h) + ráfagas por ruido suave
+  (`GustFactor`, tormenta hasta +80 % = ~80 km/h); dirección al azar en cada cambio, las
+  tormentas desde el sudoeste (pampero). `GetWindVelocity()` listo para empujar el camión.
+  HUD: "Viento 45 km/h" cuando pasa de 30.
+- Comando `ArgenTruck.Rayo 2` (relámpago a 2 km).
+
+**Revisado con capturas con Play real** (`test_save.sh capture_rain.py RAINCAP`; en Simulate no
+hay cámara de jugador y el telón no se ve): tapado = llovizna, lluvia, tormenta = aguacero
+inclinado; tormenta de noche con relámpago. Un error encontrado así: el parámetro del material
+se llamaba distinto en el script y en el C++ y la intensidad no cambiaba nada. El **sonido no
+se puede verificar sin oírlo**.
+
+**Ajustes tras probarlo (2026-10-15, pedidos del usuario):**
+- **La lluvia se cortaba en un círculo** (un solo telón de 5 m: borde donde tocaba el piso y
+  nada más allá). Ahora son **tres telones** (5, 15 y 40 m de radio; los lejanos más tenues) y
+  las gotas se desvanecen en 1,5 m al tocar el piso (`DepthFade`). Cada telón pasa su altura
+  (`CurtainHeight`) para mantener la velocidad real de las gotas.
+- **Gotas en la pantalla** (a pie o con la cámara exterior; no en la cabina): post-proceso
+  `M_ScreenRainDrops` (después del tonemapper): grilla de gotas que aparecen, se quedan y se
+  secan; cada una es una lente (refracta la imagen) con brillo al centro y borde un poco más
+  oscuro; pocas con llovizna, bastantes con tormenta, siempre chicas. La pantalla se moja en
+  ~2 s y se seca en ~8 s; bajo techo (traza hacia arriba) no se moja. Consola:
+  `ArgenTruck.GotasPantalla 0/1`.
+- **Vidrios mojados en la cabina**: `M_ProtoGlass` dibuja gotas (posición local del vidrio,
+  viajan con el camión) según el parámetro `Rain` de `MPC_Weather`, que pone el clima.
+- **Truenos sin saturar**: volumen 0,55, de cerca como mucho 0,7 y limitador suave al final.
+- **Sonido de lluvia**: en el tapado solo gotas sueltas sobre el piso; el "shhh" aparece con
+  lluvia de verdad. En la cabina: lluvia apagada + golpeteo metálico en la chapa (dos modos de
+  resonancia, ~50 ms), de ~4 a ~200 golpes por segundo según la intensidad.
+- **Lluvia y tormenta más luminosas de día** (sol 0,35 / 0,25; exposición -0,2 / -0,5).
+- **Relámpagos con envolvente**: cada pulso sube y se apaga de a poco (exponencial); el
+  refucilo del tapado se ilumina en ~0,2 s y se apaga en ~1,5 s, tenue, a veces con un segundo
+  resplandor.
+
+**Errores encontrados con las capturas** (para no repetirlos):
+1. Un material que **no compila** se reemplaza por el material por defecto **sin avisar en
+   pantalla** (se veía un marco de piedra): revisar `Failed to compile Material` en el log.
+2. El nodo SceneTexture recibe coordenadas **del visor** y las convierte solo; convertirlas
+   antes las corre y tiñe la imagen.
+3. `delete_all_material_expressions` deja nodos viejos: los materiales generados por script se
+   borran y se crean de cero. Una máscara de canal (ComponentMask) quedó con R, G y B activos
+   aunque se pidió solo B: para separar canales, mejor un nodo HLSL chico.
+- **Gotas que se deslizan** (pedido del usuario, con un video de referencia): el efecto de
+  pantalla pasó a ser "lluvia sobre vidrio": gotas que bajan a los tirones (avance + frenadas)
+  con un leve zigzag, dejando un **rastro de gotitas** que se borra; cada una vive 2-4 s y, al
+  terminar, la siguiente nace **en otro lugar al azar** (el sorteo usa el número de ciclo), o
+  no nace. Más gotitas quietas, también en lugares nuevos en cada ciclo. Cantidad según la
+  lluvia. Verificado con dos capturas seguidas (posiciones distintas, rastros visibles); el
+  movimiento se juzga jugando.
+- **Forma de las gotas** (pedido del usuario: se veían muy redondas, con borde negro y efecto
+  "ojo de pez"): las que se deslizan tienen forma de **lágrima** (media esfera abajo, cola que
+  se afina hacia arriba); las quietas, **contorno irregular** (el radio varía con el ángulo).
+  Zigzag al doble, con dos ondas mezcladas. Refracción a la mitad y más fuerte al centro que en
+  el borde (sin "ojo de pez"); casi sin borde oscuro; menos brillo propio (más transparentes).
+- **Sonido de gotas sueltas y golpeteo en la chapa: sacados** (al usuario le sonaban mal
+  sintetizados). Queda el "shhh" continuo (con llovizna al ~45 %) y, en la cabina, apagado. Los
+  sonidos de lluvia, truenos y viento se van a reemplazar por **grabaciones con licencia
+  comercial** que busca el usuario (fuentes y palabras de búsqueda en la conversación del
+  2026-10-15: Sonniss GDC Bundle, Freesound con filtro CC0, Pixabay, Fab; NO la biblioteca
+  gratuita de la BBC, que no permite uso comercial).
 

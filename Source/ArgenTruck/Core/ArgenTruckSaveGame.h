@@ -10,6 +10,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
+#include "World/WeatherSpec.h"
 #include "ArgenTruckSaveGame.generated.h"
 
 UCLASS()
@@ -20,9 +21,21 @@ class UArgenTruckSaveGame : public USaveGame
 public:
 	/** Versión del formato. 1 = plata, camión, jugador y trabajo (5.0); 2 = + gasoil (5.1);
 	 *  3 = + necesidades del chofer (5.2); 4 = + consumos con límite desde el último descanso;
-	 *  5 = + día y hora del reloj (5.4). */
+	 *  5 = + día y hora del reloj (5.4); 6 = + clima (Fase 6). */
 	UPROPERTY()
-	int32 Version = 5;
+	int32 Version = 6;
+
+	// --- Clima ---
+	/** false = archivo viejo: el clima se sortea como en una partida nueva. */
+	UPROPERTY()
+	bool bHasWeather = false;
+
+	UPROPERTY()
+	EWeatherKind Weather = EWeatherKind::Sunny;
+
+	/** Variación de temperatura del día, °C. */
+	UPROPERTY()
+	float WeatherDailyAnomaly = 0.f;
 
 	// --- Reloj ---
 	/** Día de la partida (0 = archivo viejo, sin reloj: queda la hora de partida nueva). */

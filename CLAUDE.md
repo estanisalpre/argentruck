@@ -65,6 +65,9 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimp
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_day_night.py --gui   # Pone el reloj del día en el mapa (sol, niebla)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_day_night.py --gui-tick   # Capturas a 8 horas -> Saved/Screenshots/DayNight
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_weather.py --gui     # DA_Weather + DT_Climate_Pampa + M_Rain, MPC_Weather, M_ScreenRainDrops + clima en el mapa
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_truck_mule_glass.py  # Vidrio del camión (con gotas de lluvia; después de setup_weather)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_weather.py --gui-tick   # Capturas de los 5 estados + chequeo de sol/temperatura
 Tools/Scripts/test_save.sh [prueba.py] [patrón]   # Prueba con Play real (guardado por defecto; respalda y restaura Partida.sav)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_needs.py --gui   # DA_DriverNeeds en el personaje + reimporta DT_ShopItems.csv
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui   # Rehace el Acopio del Sur (ruta extendida, garita, dársenas, caja)
@@ -126,7 +129,9 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             AShopCounter + FShopItem (minimercado, DT_ShopItems)
   Gameplay/Needs/           UDriverNeedsComponent (en el personaje) + UDriverNeedsSpec (DA_DriverNeeds),
                             AHotelDesk (hotel); dormir en la cucheta (H) lo maneja el PlayerController
-  World/                    ADayNightCycle (reloj del día: hora, sol, luna, exposición; uno por mapa)
+  World/                    ADayNightCycle (reloj y calendario: fecha, hora, sol real, luna, exposición),
+                            AWeatherSystem + UWeatherSpec (DA_Weather) + FClimateMonth (DT_Climate_*, SMN),
+                            UWeatherSoundComponent (lluvia y truenos sintetizados)
   UI/                       AArgenTruckHUD (HUD provisional en Canvas)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input)
@@ -187,7 +192,21 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - **Chaos frena a fondo a todo vehículo casi quieto sin acelerador ni freno** (`StopThreshold`,
   10 cm/s). En semis está en 0 (si no, cargado no se puede arrastrar; D-024).
 - **Comandos de consola de prueba** (con el juego andando, consola o "Cmd" del Output Log):
-  `ArgenTruck.Hora 19:30`, `ArgenTruck.Escala 300` (reloj; 10 = normal).
+  `ArgenTruck.Hora 19:30`, `ArgenTruck.Escala 300` (reloj; 10 = normal), `ArgenTruck.Fecha 15/07`,
+  `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
+  `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
+  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla).
+- **La lluvia (telón) sigue a la cámara del JUGADOR**: en Simulate no se ve. Para capturas con
+  lluvia usar Play real: `Tools/Scripts/test_save.sh Tools/EditorPython/capture_rain.py RAINCAP`.
+- **Parámetros de material**: el nombre en el script que crea el material y en el C++ que lo
+  cambia tienen que coincidir (p. ej. `RainAmount`); si no, el cambio no hace nada y no avisa.
+- **Materiales por script**: si no compilan, Unreal usa el material por defecto SIN avisar en
+  pantalla: buscar `Failed to compile Material` en el log después de crearlos. Crearlos de cero
+  (borrar el asset): `delete_all_material_expressions` deja nodos viejos. En post-proceso, el
+  nodo SceneTexture recibe coordenadas del VISOR (ScreenPosition.ViewportUV), sin convertir.
+  Para separar canales, un nodo HLSL chico (una ComponentMask quedó con R, G y B activos).
+- **Datos reales del clima**: normales 1991-2020 del SMN en el archivo de NOAA/NCEI (WMO
+  Normals, Región 3, Argentina, un CSV por estación). Ver `SourceArt/Data/Climate/README.md`.
 - **Revisar cosas visuales sin jugar**: `unreal.AutomationLibrary.take_high_res_screenshot` en
   Simulate (con `set_level_viewport_camera_info` para la cámara) guarda PNG que Claude puede
   mirar; ver `capture_day_night.py`. Contar cuadros, no segundos (una captura demora).
@@ -212,7 +231,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `simulate_coupling.py --gui-tick` (engancha, maneja, desengancha; mide el conjunto) y
   `simulate_jackknife.py --gui-tick` (retrocede doblado hasta la tijera) y
   `simulate_delivery.py --gui-tick` (pone un semi en la Puerta A5 bien y mal estacionado) y
-  `simulate_fuel.py --gui-tick` (consumo, quedarse sin gasoil y carga en el surtidor).
+  `simulate_fuel.py --gui-tick` (consumo, quedarse sin gasoil y carga en el surtidor) y
+  `simulate_weather_ladder.py --gui-tick` (el tiempo cambia de a un escalón, reloj acelerado).
 - **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
@@ -247,10 +267,10 @@ puerta, dársenas sin marcas, brillo verde + J = entregado; D-025) validado. 4.4
 pago, descuento por demora, billetera en el HUD; D-026) validado: **Fase 4 validada
 (2026-10-15)** y mergeada a `main`. Pendientes de la fase según VISION: documentación (carta
 de porte, solo con fuentes argentinas verificadas) y gastos.
-Fase 5 (inmersión) en curso en `fase-5/inmersion`: 5.0 guardado de partida (D-027) y 5.1
-gasoil y estación de servicio con playero (D-028) validados; la posición del jugador al cargar
-se corrigió después (falta re-probarla). 5.2 necesidades (cansancio, hambre, sed, parpadeos y
-microsueños, minimercado; D-029) validado. 5.2b dormir (cucheta H / hotel, 3 cafés por
-descanso; D-030) validado. 5.3 reloj del día (amanecer/día/atardecer/noche; D-031) hecho y
-revisado con capturas, pendiente de probar. Siguiente: mate (al final de la fase).
+Fase 5 (inmersión): 5.0 guardado, 5.1 gasoil y estación, 5.2 necesidades, dormir y 5.3 reloj
+del día validados y mergeados a `main` (D-027 a D-031). Pendiente de la fase: mate (al final).
+Fase 6 (clima) en curso en `fase-6/clima`: calendario y sol real (D-032), temperatura y estados
+del tiempo con datos del SMN (D-033) validados. 6.4 lluvia, relámpagos, truenos y viento (D-034)
+hecho y revisado con capturas, pendiente de probar (y de oír: el sonido no se verifica por
+script). Siguiente: efectos del clima en el camión (piso mojado, viento lateral, desgaste).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.
