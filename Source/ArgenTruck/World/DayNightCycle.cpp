@@ -88,15 +88,124 @@ void ADayNightCycle::AdvanceHours(float Hours)
 
 EDayPhase ADayNightCycle::GetPhase() const
 {
-	if (FMath::Abs(Hour - SunriseHour) <= 1.f)
+	const float Sunrise = GetSunriseHour();
+	const float Sunset = GetSunsetHour();
+	if (FMath::Abs(Hour - Sunrise) <= 1.f)
 	{
 		return EDayPhase::Dawn;
 	}
-	if (FMath::Abs(Hour - SunsetHour) <= 1.f)
+	if (FMath::Abs(Hour - Sunset) <= 1.f)
 	{
 		return EDayPhase::Dusk;
 	}
-	return (Hour > SunriseHour && Hour < SunsetHour) ? EDayPhase::Day : EDayPhase::Night;
+	return (Hour > Sunrise && Hour < Sunset) ? EDayPhase::Day : EDayPhase::Night;
+}
+
+FDateTime ADayNightCycle::GetDate() const
+{
+	return FDateTime(StartYear, StartMonth, StartDayOfMonth) + FTimespan::FromDays(Day - 1);
+}
+
+ESeason ADayNightCycle::GetSeason() const
+{
+	// Fechas astronómicas aproximadas del hemisferio sur (equinoccios y solsticios).
+	const FDateTime Date = GetDate();
+	const int32 Key = Date.GetMonth() * 100 + Date.GetDay();  // Ejemplo: 21 de junio -> 621
+	if (Key >= 1221 || Key < 321) { return ESeason::Summer; }
+	if (Key < 621) { return ESeason::Autumn; }
+	if (Key < 922) { return ESeason::Winter; }
+	return ESeason::Spring;
+}
+
+FText ADayNightCycle::GetSeasonText(ESeason Season)
+{
+	switch (Season)
+	{
+	case ESeason::Summer: return NSLOCTEXT("DayNight", "Summer", "Verano");
+	case ESeason::Autumn: return NSLOCTEXT("DayNight", "Autumn", "Otoño");
+	case ESeason::Winter: return NSLOCTEXT("DayNight", "Winter", "Invierno");
+	default: return NSLOCTEXT("DayNight", "Spring", "Primavera");
+	}
+}
+
+FText ADayNightCycle::GetDateText() const
+{
+	static const TCHAR* Days[] = {TEXT("Lunes"), TEXT("Martes"), TEXT("Miércoles"), TEXT("Jueves"), TEXT("Viernes"), TEXT("Sábado"), TEXT("Domingo")};
+	static const TCHAR* Months[] = {TEXT("enero"), TEXT("febrero"), TEXT("marzo"), TEXT("abril"), TEXT("mayo"), TEXT("junio"), TEXT("julio"),
+		TEXT("agosto"), TEXT("septiembre"), TEXT("octubre"), TEXT("noviembre"), TEXT("diciembre")};
+	const FDateTime Date = GetDate();
+	return FText::FromString(FString::Printf(TEXT("%s %d de %s de %d"), Days[(int32)Date.GetDayOfWeek()], Date.GetDay(),
+		Months[Date.GetMonth() - 1], Date.GetYear()));
+}
+
+void ADayNightCycle::SetDate(int32 DayOfMonth, int32 Month)
+{
+	// Mismo año en curso. Ejemplo: SetDate(15, 7) -> 15 de julio.
+	const int32 Year = GetDate().GetYear();
+	if (!FDateTime::Validate(Year, Month, DayOfMonth, 0, 0, 0, 0))
+	{
+		return;
+	}
+	const FDateTime Start(StartYear, StartMonth, StartDayOfMonth);
+	Day = FMath::Max(1, (FDateTime(Year, Month, DayOfMonth) - Start).GetDays() + 1);
+	UpdateLighting();
+}
+
+void ADayNightCycle::GetSunTimes(const FDateTime& Date, float& OutSunrise, float& OutSunset) const
+{
+	float Elevation, Azimuth;
+	ComputeSun(Date, 12.f, Elevation, Azimuth, &OutSunrise, &OutSunset);
+}
+
+float ADayNightCycle::GetSunriseHour() const
+{
+	float Elevation, Azimuth, Sunrise = 6.f, Sunset = 20.f;
+	ComputeSun(GetDate(), 12.f, Elevation, Azimuth, &Sunrise, &Sunset);
+	return Sunrise;
+}
+
+float ADayNightCycle::GetSunsetHour() const
+{
+	float Elevation, Azimuth, Sunrise = 6.f, Sunset = 20.f;
+	ComputeSun(GetDate(), 12.f, Elevation, Azimuth, &Sunrise, &Sunset);
+	return Sunset;
+}
+
+void ADayNightCycle::ComputeSun(const FDateTime& Date, float LocalHour, float& OutElevation, float& OutAzimuth,
+	float* OutSunrise, float* OutSunset) const
+{
+	// Ecuaciones de la NOAA (General Solar Position Calculations). Ángulos en radianes.
+	// 1. Año fraccional, ecuación del tiempo (min) y declinación del sol.
+	const double DaysInYear = FDateTime::IsLeapYear(Date.GetYear()) ? 366.0 : 365.0;
+	const double Gamma = 2.0 * PI / DaysInYear * (Date.GetDayOfYear() - 1 + (LocalHour - UtcOffsetHours - 12.0) / 24.0);
+	const double EqTime = 229.18 * (0.000075 + 0.001868 * FMath::Cos(Gamma) - 0.032077 * FMath::Sin(Gamma)
+		- 0.014615 * FMath::Cos(2 * Gamma) - 0.040849 * FMath::Sin(2 * Gamma));
+	const double Decl = 0.006918 - 0.399912 * FMath::Cos(Gamma) + 0.070257 * FMath::Sin(Gamma) - 0.006758 * FMath::Cos(2 * Gamma)
+		+ 0.000907 * FMath::Sin(2 * Gamma) - 0.002697 * FMath::Cos(3 * Gamma) + 0.00148 * FMath::Sin(3 * Gamma);
+	const double Lat = FMath::DegreesToRadians((double)Latitude);
+
+	// 2. Hora solar verdadera y ángulo horario. Ejemplo, Buenos Aires: el mediodía solar cae
+	//    ~12:50 (está al oeste de su huso horario).
+	const double TimeOffset = EqTime + 4.0 * Longitude - 60.0 * UtcOffsetHours;
+	const double SolarMinutes = LocalHour * 60.0 + TimeOffset;
+	const double HourAngle = FMath::DegreesToRadians(SolarMinutes / 4.0 - 180.0);
+
+	// 3. Altura y azimut (desde el norte, hacia el este).
+	const double CosZenith = FMath::Clamp(FMath::Sin(Lat) * FMath::Sin(Decl) + FMath::Cos(Lat) * FMath::Cos(Decl) * FMath::Cos(HourAngle), -1.0, 1.0);
+	OutElevation = 90.f - FMath::RadiansToDegrees(FMath::Acos(CosZenith));
+	const double AzFromSouth = FMath::Atan2(FMath::Sin(HourAngle), FMath::Cos(HourAngle) * FMath::Sin(Lat) - FMath::Tan(Decl) * FMath::Cos(Lat));
+	OutAzimuth = FMath::Fmod(FMath::RadiansToDegrees(AzFromSouth) + 180.f + 360.f, 360.f);
+
+	// 4. Salida y puesta (sol a -0,833°, con la refracción).
+	if (OutSunrise || OutSunset)
+	{
+		const double CosH0 = FMath::Clamp((FMath::Cos(FMath::DegreesToRadians(90.833)) - FMath::Sin(Lat) * FMath::Sin(Decl))
+			/ (FMath::Cos(Lat) * FMath::Cos(Decl)), -1.0, 1.0);
+		const double H0 = FMath::RadiansToDegrees(FMath::Acos(CosH0));
+		const double NoonMinutes = 720.0 - TimeOffset;  // mediodía solar, hora local
+		if (OutSunrise) { *OutSunrise = (NoonMinutes - 4.0 * H0) / 60.0; }
+		if (OutSunset) { *OutSunset = (NoonMinutes + 4.0 * H0) / 60.0; }
+	}
 }
 
 FText ADayNightCycle::GetClockText() const
@@ -118,25 +227,12 @@ FText ADayNightCycle::GetPhaseText(EDayPhase Phase)
 
 void ADayNightCycle::UpdateLighting()
 {
-	// 1. Dónde está el sol. De día recorre de este (azimut 90°) a oeste (270°) pasando por el
-	//    NORTE (0°) a mediodía, subiendo hasta NoonElevation. De noche sigue por el sur, bajo el
-	//    horizonte. Azimut: 0 = norte (+Y), 90 = este (+X).
-	// Ejemplo: 13:00 con sol de 6:30 a 19:30 -> mitad del día -> 65° de altura, al norte.
-	const float DayLength = FMath::Max(SunsetHour - SunriseHour, 1.f);
-	float Elevation;
-	float Azimuth;
-	if (Hour >= SunriseHour && Hour <= SunsetHour)
-	{
-		const float F = (Hour - SunriseHour) / DayLength;
-		Elevation = NoonElevation * FMath::Sin(PI * F);
-		Azimuth = 90.f - 180.f * F;
-	}
-	else
-	{
-		const float G = FMath::Fmod(Hour - SunsetHour + 24.f, 24.f) / (24.f - DayLength);
-		Elevation = -MidnightDepth * FMath::Sin(PI * G);
-		Azimuth = 270.f - 180.f * G;
-	}
+	// 1. Dónde está el sol, de verdad, para esta fecha, hora y lugar.
+	// Ejemplo: 15 de enero a las 13:00 en Buenos Aires -> ~77° de altura, casi al norte.
+	float Elevation = 0.f;
+	float Azimuth = 0.f;
+	ComputeSun(GetDate(), Hour, Elevation, Azimuth);
+	SunElevation = Elevation;
 	const float ElevRad = FMath::DegreesToRadians(Elevation);
 	const float AzRad = FMath::DegreesToRadians(Azimuth);
 	// Vector hacia el sol (X = este, Y = norte, Z = arriba); la luz apunta al revés.
@@ -155,18 +251,21 @@ void ADayNightCycle::UpdateLighting()
 		Sun->SetActorRotation(SunRotation);
 		if (UDirectionalLightComponent* SunLight = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 		{
-			SunLight->SetIntensity(SunIntensity * SunFactor);
+			SunLight->SetIntensity(SunIntensity * SunFactor * WeatherSunFactor);  // las nubes tapan el sol
 		}
 	}
 	Moon->SetWorldRotation((ToSun).Rotation());  // del lado opuesto al sol
-	Moon->SetIntensity(MoonIntensity * MoonFactor);
+	Moon->SetIntensity(MoonIntensity * MoonFactor * FMath::Lerp(0.4f, 1.f, WeatherSunFactor));  // y la luna
 	Moon->SetLightColor(MoonColor);
 
 	// 3. Niebla: de noche casi no brilla.
 	if (Fog)
 	{
 		const float FogFactor = FMath::Lerp(NightFogFactor, 1.f, FMath::Clamp((Elevation + 6.f) / 12.f, 0.f, 1.f));
-		Fog->GetComponent()->SetFogInscatteringColor(DayFogColor * FogFactor);
+		// Con cielo gris (clima), la niebla pasa a gris del mismo brillo.
+		const float Luma = DayFogColor.GetLuminance();
+		const FLinearColor FogColor = FMath::Lerp(DayFogColor, FLinearColor(Luma, Luma, Luma), WeatherGreyness);
+		Fog->GetComponent()->SetFogInscatteringColor(FogColor * FogFactor);
 	}
 
 	// 4. Exposición: la cámara se adapta, pero sin pasar de estos límites.
@@ -232,6 +331,23 @@ namespace
 			}
 			Clock->SetTime(Clock->GetDay(), NewHour);
 			UE_LOG(LogTemp, Log, TEXT("Reloj: día %d, %s"), Clock->GetDay(), *Clock->GetClockText().ToString());
+		}));
+
+	/** ArgenTruck.Fecha 15/07 -> salta a esa fecha del año en curso (misma hora). */
+	FAutoConsoleCommandWithWorldAndArgs GSetDateCommand(
+		TEXT("ArgenTruck.Fecha"),
+		TEXT("Pone la fecha (día/mes del año en curso). Ejemplo: ArgenTruck.Fecha 15/07"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			ADayNightCycle* Clock = FindRunningClock(World);
+			FString D, M;
+			if (!Clock || Args.Num() < 1 || !Args[0].Split(TEXT("/"), &D, &M))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Uso (con el juego andando): ArgenTruck.Fecha 15/07"));
+				return;
+			}
+			Clock->SetDate(FCString::Atoi(*D), FCString::Atoi(*M));
+			UE_LOG(LogTemp, Log, TEXT("Fecha: %s"), *Clock->GetDateText().ToString());
 		}));
 
 	/** ArgenTruck.Escala 300 -> el tiempo corre 300 veces más rápido que el real (10 = normal). */

@@ -14,6 +14,7 @@
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Gameplay/Needs/DriverNeedsComponent.h"
 #include "World/DayNightCycle.h"
+#include "World/WeatherSystem.h"
 #include "Gameplay/Jobs/JobBoard.h"
 #include "Gameplay/Jobs/JobSubsystem.h"
 #include "Kismet/GameplayStatics.h"
@@ -85,6 +86,14 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		Save->ClockHour = Clock->GetHour();
 	}
 
+	// Clima.
+	if (const AWeatherSystem* Weather = AWeatherSystem::Get(World))
+	{
+		Save->bHasWeather = true;
+		Save->Weather = Weather->GetWeather();
+		Save->WeatherDailyAnomaly = Weather->GetDailyAnomaly();
+	}
+
 	// Necesidades del chofer.
 	if (const UDriverNeedsComponent* Needs = PC->GetDriver() ? PC->GetDriver()->GetNeeds() : nullptr)
 	{
@@ -107,6 +116,10 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 	}
 
 	const UJobSubsystem* Jobs = GI->GetSubsystem<UJobSubsystem>();
+	if (Jobs)
+	{
+		Save->LastWaybillNumber = Jobs->GetLastWaybillNumber();
+	}
 	if (Jobs && Jobs->HasActiveJob())
 	{
 		const FActiveJob& Job = Jobs->GetActiveJob();
@@ -114,6 +127,7 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		Save->JobContractId = Job.ContractId;
 		Save->JobStage = Job.Stage;
 		Save->JobSecondsLeft = Jobs->GetSecondsLeft(World->GetTimeSeconds());
+		Save->JobWaybill = Job.Waybill;
 		if (const ADeliveryBay* Bay = Job.AssignedBay.Get())
 		{
 			Save->AssignedBayLabel = Bay->GetBayLabel().ToString();
@@ -163,6 +177,12 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 		Clock->SetTime(Save->ClockDay, Save->ClockHour);
 	}
 
+	// 0b. Clima (después del reloj: la variación del día va con la fecha).
+	if (AWeatherSystem* Weather = AWeatherSystem::Get(World); Weather && Save->bHasWeather)
+	{
+		Weather->RestoreState(Save->Weather, Save->WeatherDailyAnomaly);
+	}
+
 	// 1. Plata.
 	if (UWalletSubsystem* Wallet = GI->GetSubsystem<UWalletSubsystem>())
 	{
@@ -183,6 +203,10 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	// 3. Trabajo: el semi es el que el tablero estacionó para ese contrato; se lo lleva a donde
 	//    quedó y, si iba enganchado, se lo vuelve a enganchar.
 	UJobSubsystem* Jobs = GI->GetSubsystem<UJobSubsystem>();
+	if (Jobs)
+	{
+		Jobs->SetLastWaybillNumber(Save->LastWaybillNumber);
+	}
 	if (Save->bHasJob && Jobs)
 	{
 		bool bRestored = false;
@@ -208,7 +232,8 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 					break;
 				}
 			}
-			Jobs->RestoreJob(Save->JobContractId, Offers[Index], Trailer, Save->JobStage, Save->JobSecondsLeft, Bay, World->GetTimeSeconds());
+			Jobs->RestoreJob(Save->JobContractId, Offers[Index], Trailer, Save->JobStage, Save->JobSecondsLeft, Bay, World->GetTimeSeconds(),
+				Save->JobWaybill);
 			if (Save->bTrailerCoupled && Truck)
 			{
 				Truck->CoupleTrailer(Trailer);

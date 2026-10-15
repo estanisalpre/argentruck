@@ -52,6 +52,29 @@ public:
 	void OpenJobBoard(AJobBoard* Board);
 	void CloseJobBoard();
 
+	/**
+	 * Tabla con la carta de porte (TAB, a pie o al volante): la saca o la guarda (el HUD la anima
+	 * entrando desde la izquierda). Sin trabajo se ve la tabla sola; con trabajo, la carta de
+	 * porte. Con la tabla afuera, el mouse no gira la cámara: la rueda acerca la hoja y el mouse
+	 * la mueve para leer otra parte.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Jobs")
+	void ToggleClipboard();
+
+	/** ¿Está afuera la tabla? Lo usa el HUD. */
+	UFUNCTION(BlueprintPure, Category="Jobs")
+	bool IsClipboardOpen() const { return bClipboardOpen; }
+
+	/** Aumento pedido para la hoja (1 = sin zoom). Ejemplo: 2 pasos de rueda de 4 -> 1,4. */
+	float GetClipboardZoom() const { return 1.f + ClipboardZoomStep / static_cast<float>(FMath::Max(ZoomSteps, 1)) * (ClipboardMaxZoom - 1.f); }
+
+	/** Qué parte de la hoja acercada se mira: -1..1 en X e Y (0, 0 = el centro; Y 1 = arriba). */
+	FVector2D GetClipboardPan() const { return ClipboardPan; }
+
+	/** Rueda del mouse: con la tabla afuera acerca la hoja; si no, zoom chico de la cámara. */
+	UFUNCTION(BlueprintCallable, Category="Camera")
+	void ZoomStep(int32 Delta);
+
 	/** Tablero abierto ahora (o nulo). Lo usa el HUD. */
 	AJobBoard* GetOpenJobBoard() const { return OpenBoard.Get(); }
 
@@ -114,8 +137,31 @@ protected:
 	/** Al salir (cerrar el juego o parar Play): último guardado de la partida. */
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	/**
+	 * Guiños con ´ (izquierdo) y + (derecho), reconocidos por el CARÁCTER que escriben (su nombre
+	 * cambia según la distribución del teclado; la ´ es "tecla muerta"). Con
+	 * ArgenTruck.MostrarTeclas 1 se ve en pantalla el nombre de cada tecla apretada.
+	 */
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+
 	/** Cada cuadro: cierra el tablero si el jugador se alejó o subió a un vehículo. */
 	virtual void PlayerTick(float DeltaTime) override;
+
+	/** Zoom de la cámara con la rueda: aumento máximo (x1,5 = "un poco", para ver algo en detalle). */
+	UPROPERTY(EditDefaultsOnly, Category="Camera", meta=(ClampMin="1", ClampMax="3"))
+	float WorldMaxZoom = 1.5f;
+
+	/** Aumento máximo de la hoja de la tabla. */
+	UPROPERTY(EditDefaultsOnly, Category="Camera", meta=(ClampMin="1", ClampMax="3"))
+	float ClipboardMaxZoom = 1.8f;
+
+	/** Pasos de rueda desde sin zoom hasta el máximo (cámara y tabla). */
+	UPROPERTY(EditDefaultsOnly, Category="Camera", meta=(ClampMin="1"))
+	int32 ZoomSteps = 4;
+
+	/** Cuánto se mueve la hoja acercada por cada unidad de movimiento del mouse. */
+	UPROPERTY(EditDefaultsOnly, Category="Camera", meta=(ClampMin="0"))
+	float ClipboardPanSpeed = 0.01f;
 
 	/** Distancia máxima al tablero para mantener el menú abierto, cm. */
 	UPROPERTY(EditDefaultsOnly, Category="Jobs", meta=(Units="cm"))
@@ -147,11 +193,21 @@ private:
 	void OnMenuOption3() { OnMenuOption(3); }
 	void OnMenuOption4() { OnMenuOption(4); }
 	void OnMenuOption5() { OnMenuOption(5); }
-	void OnMenuClose() { CloseJobBoard(); CloseShop(); }
+	void OnMenuClose() { CloseJobBoard(); CloseShop(); if (bClipboardOpen) { ToggleClipboard(); } }
+	void OnWheelUp() { ZoomStep(1); }
+	void OnWheelDown() { ZoomStep(-1); }
+
+	/** El zoom de la cámara (se crea al primer uso de la rueda). */
+	UPROPERTY(Transient)
+	TObjectPtr<class UZoomCameraModifier> ZoomModifier;
 	void OnSleepKey() { SleepInBunk(); }
 
 	/** Despierta: aplica la noche, devuelve el control y avisa. */
 	void WakeUp();
+
+	bool bClipboardOpen = false;
+	int32 ClipboardZoomStep = 0;
+	FVector2D ClipboardPan = FVector2D::ZeroVector;
 
 	bool bSleeping = false;
 	bool bSleepingAtHotel = false;

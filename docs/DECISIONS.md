@@ -695,7 +695,8 @@ queda para el final de la fase (pedido del usuario).
   medianoche). El cielo (SkyAtmosphere, ya en el mapa) se colorea solo según la altura del sol.
 - El sol mantiene su intensidad hasta -1° y se apaga a -8°: el cielo toma de él el color del
   amanecer y del atardecer (la primera versión lo apagaba en el horizonte y no había color).
-- **Luna**: luz direccional propia del reloj (segunda luz del cielo), azulada, 0,08 lux, opuesta
+- **Luna**: luz direccional propia del reloj (segunda luz del cielo), azulada, 0,08 lux (0,15
+  desde D-032: la noche era demasiado oscura), opuesta
   al sol; se prende entre +2° y -6° de sol, así el crepúsculo no queda más oscuro que la noche.
 - **Exposición** (post-proceso del reloj, en todo el mapa): EV100 mínimo 1, máximo 16. Sin el
   mínimo, la cámara "aclaraba" la noche hasta parecer de día.
@@ -713,3 +714,312 @@ nubes; 18:30 sol bajo al oeste y luz cálida; 19:30 nubes rojizas y cielo apagá
 negro; 23:00 noche azulada con luna. `test_save.sh`: el reloj vuelve en el día 3 a las 21:00.
 Pendiente: las luces del camión (pospuestas por el usuario) hacen falta para manejar de noche.
 
+## D-032 · Calendario y sol astronómico (Fase 6.1)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- El reloj (`ADayNightCycle`) pasa a ser **calendario**: partida nueva el **1 de enero de 2026**
+  (configurable); el día N es esa fecha + N-1 días (años bisiestos incluidos, con `FDateTime`).
+  HUD: "Jueves 15 de enero de 2026 - Verano". Estaciones astronómicas del hemisferio sur:
+  verano 21/12, otoño 21/3, invierno 21/6, primavera 22/9.
+- **Sol real**: ecuaciones de la NOAA (General Solar Position Calculations): ecuación del
+  tiempo, declinación, ángulo horario -> altura y azimut, y salida y puesta (-0,833°). Lugar por
+  defecto Buenos Aires (-34,6°, -58,4°), huso UTC-3. Reemplaza las horas fijas de salida y
+  puesta y las alturas a mano de D-031. Resultado (15 de cada mes): enero 05:55-20:09, junio
+  07:58-17:49 (coincide con las tablas de salida y puesta de Buenos Aires).
+- Noche más clara (pedido del usuario): luna 0,08 -> 0,15 lux.
+- Comando `ArgenTruck.Fecha 15/07`.
+
+## D-033 · Clima: estados, temperatura y datos del SMN (Fase 6.2-6.3)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Fuente de datos:** normales climatológicas 1991-2020 del **Servicio Meteorológico Nacional**
+para Buenos Aires Observatorio (OMM 87585), presentadas a la OMM (archivo de NOAA/NCEI, ver
+`SourceArt/Data/Climate/README.md`). Región pampeana como región por defecto.
+**Dato que corrige una idea previa:** en la región pampeana el invierno es la época **más
+seca** (junio 4,9 días con lluvia y 61 mm; enero 7,5 días y 134 mm); las lluvias se concentran
+en verano, otoño temprano y primavera. Hay regiones donde llueve más en invierno (cordillera
+patagónica), que irán con su propia tabla cuando haya mapa de esas zonas.
+
+**Decisión:**
+- `DT_Climate_Pampa` (`FClimateMonth`, desde `DT_Climate_Pampa.csv`): por mes, máxima y mínima
+  medias, días con lluvia >= 1 mm, lluvia total, nubosidad (octas), horas de sol, días con
+  helada y con granizo (todo del SMN) y `StormShare` (parte de la lluvia que es tormenta:
+  **supuesto de diseño**, el archivo no trae días con tormenta).
+- **5 estados** (`EWeatherKind`): soleado, nublado, tapado, lluvia, tormenta. Cómo es cada uno
+  en `DA_Weather` (`UWeatherSpec`, `FWeatherLook`): nubes del motor (`Cloud_GlobalCoverage`,
+  `Cloud_GlobalDensity`, `StormClouds` del material de nubes volumétricas), cuánto sol pasa,
+  gris (quita saturación y vuelve gris la niebla: sin eso el cielo cubierto se veía azul),
+  compensación de exposición (si no, la cámara aclaraba la tormenta), niebla, efecto en la
+  máxima y la mínima, lluvia (0..1), viento y duración.
+- **Sorteo por mes** (`AWeatherSystem`, `World/`): probabilidad de lluvia/tormenta/tapado según
+  los días con lluvia del mes y `RainyDayWetFraction` (0,35: en un día con lluvia llueve ~8 h;
+  supuesto de diseño); nublado vs soleado según las octas. Ejemplo: enero 57 % soleado, 25 %
+  nublado, 10 % tapado, 5 % lluvia, 4 % tormenta; junio 35/47/12/5/1. No se larga a llover con
+  sol: antes se tapa. Cambia cada 0,5-10 h de juego según el estado, con 40 min de transición.
+  **Escalera** (desde 2026-10-15, pedido del usuario: "no puede pasar a tormenta de la nada"):
+  el tiempo solo se mueve de a un escalón por cambio, Soleado <-> Nublado <-> Tapado <-> Lluvia
+  <-> Tormenta, o se queda. Las probabilidades de subir y bajar salen de las del mes y de la
+  duración media de cada estado (visitas = fracción de tiempo / duración; entre vecinos, lo que
+  sube = lo que baja), así el promedio de largo plazo sigue siendo el del SMN. Verificado: una
+  simulación de 200.000 cambios da exactamente las fracciones del SMN para enero y junio sin
+  saltos, y en el juego (`simulate_weather_ladder.py`, reloj x20000) 0 saltos. Partida nueva:
+  estado sorteado directo con las probabilidades del mes. `ArgenTruck.ClimaInfo` muestra la
+  escalera de cada mes.
+- **Temperatura**: máxima y mínima normales del día (interpoladas entre meses), mínima a la
+  salida del sol y máxima a las 15 (curva coseno), + variación propia de cada día (desvío 3 °C,
+  se parece al día anterior en 0,6) + efecto del tiempo (soleado +1 de máxima; tapado -4 de
+  máxima y +1,5 de mínima; tormenta -6/-1). Verificado: 15/1 soleado 19,9 °C a las 6 y 31,3 a
+  las 15; 15/7 7,6 y 16,8 (normales SMN: 20,2/30,1 y 7,5/15,5).
+- HUD: "19:40 - Atardecer - Nublado - 27 °C". Partida: guarda estado y variación del día
+  (versión 6).
+- Comandos: `ArgenTruck.Clima Tormenta` (o `... Lluvia suave` con transición) y
+  `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log).
+- Lluvia, viento y temperatura quedan expuestos (`GetRainIntensity`, `GetWindKmh`,
+  `GetTemperature`) para la física y el desgaste del camión más adelante.
+
+**Revisado con capturas** (`capture_weather.py`): soleado (pocas nubes, cielo azul), nublado
+(nubes grandes), tapado (gris parejo), lluvia y tormenta (gris oscuro). **Validado en
+editor** (2026-10-15).
+
+## D-034 · Lluvia, relámpagos, truenos y viento (Fase 6.4)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Decisión:**
+- **Lluvia visible** sin partículas ni arte nuevo: un **telón** (cilindro de 10 m de diámetro y
+  14 m de alto, `RainCurtain` de `AWeatherSystem`) que sigue a la cámara del jugador, con el
+  material `M_Rain` (nodo HLSL, `setup_weather.py`): dos capas de trazos que caen a 7,5-11 m/s
+  (lluvia real ~9 m/s), 35-60 cm de trazo, inclinados por el viento. Cantidad, largo y opacidad
+  según la intensidad: el tapado es llovizna (pocas gotas finas), la tormenta un aguacero. Lo
+  tapan las cosas más cercanas (cabina, semi). Brillo según la luz del día, compensado por el
+  oscurecimiento del clima (si no, en la tormenta no se veían) y más fuerte con un relámpago.
+- **Relámpagos** (`LightningLight`, luz direccional blanco-azulada sin sombras): 1 a 3 pulsos
+  de 0,06-0,18 s; brillo según la distancia (1 km = 30 lux, 3 veces el sol). Frecuencia por
+  estado (`LightningPerMinute`, al azar con distribución exponencial): tormenta 5/min a
+  0,5-8 km; lluvia 0,5/min a 4-14 km; tapado 1/min a 16-30 km = **refucilos** sin trueno.
+- **Truenos y lluvia sintetizados** (`UWeatherSoundComponent`, provisorio como el motor): el
+  trueno llega con la demora real del sonido (343 m/s: a 3 km, ~9 s) y es más fuerte y seco
+  cuanto más cerca; la lluvia es ruido filtrado según la intensidad y se oye apagada dentro de
+  la cabina. Para reemplazar por grabaciones.
+- **Viento con ráfagas**: el medio del estado (tormenta 45 km/h) + ráfagas por ruido suave
+  (`GustFactor`, tormenta hasta +80 % = ~80 km/h); dirección al azar en cada cambio, las
+  tormentas desde el sudoeste (pampero). `GetWindVelocity()` listo para empujar el camión.
+  HUD: "Viento 45 km/h" cuando pasa de 30.
+- Comando `ArgenTruck.Rayo 2` (relámpago a 2 km).
+
+**Revisado con capturas con Play real** (`test_save.sh capture_rain.py RAINCAP`; en Simulate no
+hay cámara de jugador y el telón no se ve): tapado = llovizna, lluvia, tormenta = aguacero
+inclinado; tormenta de noche con relámpago. Un error encontrado así: el parámetro del material
+se llamaba distinto en el script y en el C++ y la intensidad no cambiaba nada. El **sonido no
+se puede verificar sin oírlo**.
+
+**Ajustes tras probarlo (2026-10-15, pedidos del usuario):**
+- **La lluvia se cortaba en un círculo** (un solo telón de 5 m: borde donde tocaba el piso y
+  nada más allá). Ahora son **tres telones** (5, 15 y 40 m de radio; los lejanos más tenues) y
+  las gotas se desvanecen en 1,5 m al tocar el piso (`DepthFade`). Cada telón pasa su altura
+  (`CurtainHeight`) para mantener la velocidad real de las gotas.
+- **Gotas en la pantalla** (a pie o con la cámara exterior; no en la cabina): post-proceso
+  `M_ScreenRainDrops` (después del tonemapper): grilla de gotas que aparecen, se quedan y se
+  secan; cada una es una lente (refracta la imagen) con brillo al centro y borde un poco más
+  oscuro; pocas con llovizna, bastantes con tormenta, siempre chicas. La pantalla se moja en
+  ~2 s y se seca en ~8 s; bajo techo (traza hacia arriba) no se moja. Consola:
+  `ArgenTruck.GotasPantalla 0/1`.
+- **Vidrios mojados en la cabina**: `M_ProtoGlass` dibuja gotas (posición local del vidrio,
+  viajan con el camión) según el parámetro `Rain` de `MPC_Weather`, que pone el clima.
+- **Truenos sin saturar**: volumen 0,55, de cerca como mucho 0,7 y limitador suave al final.
+- **Sonido de lluvia**: en el tapado solo gotas sueltas sobre el piso; el "shhh" aparece con
+  lluvia de verdad. En la cabina: lluvia apagada + golpeteo metálico en la chapa (dos modos de
+  resonancia, ~50 ms), de ~4 a ~200 golpes por segundo según la intensidad.
+- **Lluvia y tormenta más luminosas de día** (sol 0,35 / 0,25; exposición -0,2 / -0,5).
+- **Relámpagos con envolvente**: cada pulso sube y se apaga de a poco (exponencial); el
+  refucilo del tapado se ilumina en ~0,2 s y se apaga en ~1,5 s, tenue, a veces con un segundo
+  resplandor.
+
+**Errores encontrados con las capturas** (para no repetirlos):
+1. Un material que **no compila** se reemplaza por el material por defecto **sin avisar en
+   pantalla** (se veía un marco de piedra): revisar `Failed to compile Material` en el log.
+2. El nodo SceneTexture recibe coordenadas **del visor** y las convierte solo; convertirlas
+   antes las corre y tiñe la imagen.
+3. `delete_all_material_expressions` deja nodos viejos: los materiales generados por script se
+   borran y se crean de cero. Una máscara de canal (ComponentMask) quedó con R, G y B activos
+   aunque se pidió solo B: para separar canales, mejor un nodo HLSL chico.
+- **Gotas que se deslizan** (pedido del usuario, con un video de referencia): el efecto de
+  pantalla pasó a ser "lluvia sobre vidrio": gotas que bajan a los tirones (avance + frenadas)
+  con un leve zigzag, dejando un **rastro de gotitas** que se borra; cada una vive 2-4 s y, al
+  terminar, la siguiente nace **en otro lugar al azar** (el sorteo usa el número de ciclo), o
+  no nace. Más gotitas quietas, también en lugares nuevos en cada ciclo. Cantidad según la
+  lluvia. Verificado con dos capturas seguidas (posiciones distintas, rastros visibles); el
+  movimiento se juzga jugando.
+- **Forma de las gotas** (pedido del usuario: se veían muy redondas, con borde negro y efecto
+  "ojo de pez"): las que se deslizan tienen forma de **lágrima** (media esfera abajo, cola que
+  se afina hacia arriba); las quietas, **contorno irregular** (el radio varía con el ángulo).
+  Zigzag al doble, con dos ondas mezcladas. Refracción a la mitad y más fuerte al centro que en
+  el borde (sin "ojo de pez"); casi sin borde oscuro; menos brillo propio (más transparentes).
+- **Sonido de gotas sueltas y golpeteo en la chapa: sacados** (al usuario le sonaban mal
+  sintetizados). Queda el "shhh" continuo (con llovizna al ~45 %) y, en la cabina, apagado. Los
+  sonidos de lluvia, truenos y viento se van a reemplazar por **grabaciones con licencia
+  comercial** que busca el usuario (fuentes y palabras de búsqueda en la conversación del
+  2026-10-15: Sonniss GDC Bundle, Freesound con filtro CC0, Pixabay, Fab; NO la biblioteca
+  gratuita de la BBC, que no permite uso comercial).
+
+## D-035 · Luces y limpiaparabrisas (reutilizables por cualquier vehículo)
+**Fecha:** 2026-10-15 · **Estado:** vigente (se adelantó del "final" de la Fase 2, pedido del usuario)
+
+**Decisión:**
+- **Datos**: `UVehicleLightsSpec` (Data Asset `DA_Lights_*`): lista de luces (`FVehicleLampDef`:
+  función, hueso, posición y orientación en el espacio de la malla, tamaño del vidrio, color,
+  brillo y luz proyectada opcional —foco o puntual, candelas, alcance, conos, inclinación,
+  perfil IES—) y escobillas (`FVehicleWiperDef`: eje, largo, reposo y barrido). Un vehículo
+  nuevo solo necesita su Data Asset (`setup_vehicle_lights.py` tiene los de las mulas).
+- **`UVehicleLightsComponent`** (`Vehicles/Lights/`): crea vidrios (cubo con `M_VehicleLamp`:
+  color oscuro apagado, emisivo al prender) y luces (focos con perfil IES del motor:
+  `NarrowComplex` las bajas, `Narrow1000` las altas, `90Degree` marcha atrás). Las luces van
+  pegadas a su hueso (las de la cabina se mecen con ella).
+- **Teclas**: **L** apagadas -> posición -> bajas -> altas; **K** altas mientras se aprieta y
+  "señas de luces" con un toque (mínimo 0,3 s); **B** balizas; **P** limpiaparabrisas apagado
+  -> intermitente (cada 5 s) -> lento (1,6 s) -> rápido (0,95 s); **´ / +** guiño izquierdo /
+  derecho. ´ y + cambian de nombre según el teclado (y la ´ es tecla muerta): el
+  PlayerController las reconoce por el carácter (`InputKey`), con nombres de respaldo;
+  `ArgenTruck.MostrarTeclas 1` muestra el nombre de cada tecla.
+- **Lógica real**: guiños a 87 por minuto (reglamento 60-120) y **auto-cancelación** al
+  enderezar el volante después de girar más de 90°; balizas sobre los guiños; **freno siempre**
+  (aunque las luces estén apagadas; la calavera queda tenue con las de posición); marcha atrás
+  con la R; altas = bajas + altas (como en un camión).
+- **Semi**: tiene el mismo componente; enganchado recibe la corriente y copia el estado del
+  camión en cada cuadro (guiños en sincronía); suelto, apagado.
+- **Limpiaparabrisas**: escobillas que barren el parabrisas (curva suave, terminan el barrido
+  al apagar) y, al pasar, publican `WipeTime` en `MPC_Weather`: el vidrio borra sus gotas del
+  parabrisas (no de las ventanillas) y se vuelven a formar en 4 s (llovizna) a 1,2 s (tormenta).
+- **Mulas**: camión 25 luces (bajas, altas, posición, guiños adelante/costado/atrás, 5 de gálibo
+  en el techo, laterales, calaveras, marcha atrás) + 2 escobillas; semi 22 (calaveras, guiños,
+  marcha atrás, gálibo blancas adelante y rojas atrás, 6 laterales por lado —la última roja—).
+- **Escala de luz**: el mundo usa un sol de 10 lux (no físico); con faros de intensidad real,
+  de día iluminaban el piso más que el sol. Se compensa con la luz del día (`DaylightLightFactor`
+  0,03 para la luz proyectada, `DaylightLensFactor` 0,4 para los vidrios); al atardecer y de
+  noche, pleno. Pasar el mundo a escala física (sol ~100.000 lux) queda como mejora futura.
+
+**Revisado con capturas** (`test_save.sh capture_lights.py LIGHTCAP`, Play real): de noche, frente
+con bajas y altas (haz con forma IES, gálibo ámbar), cola del semi frenando con guiño (al
+principio los focos pegados al vidrio pintaban toda la chapa: ahora son focos que miran hacia
+afuera), costado con laterales; de día con lluvia, escobilla barriendo y gotas en el parabrisas.
+Sin probar por script: las teclas ´ y + (se reconocen al apretarlas).
+
+**Ajuste tras probarlo** (2026-10-15, pedido del usuario: "desde la cabina se super ilumina el
+vidrio"; "difuminar mucho más los bordes"):
+- Las luces de los vehículos **no iluminan lo translúcido** (`SetAffectTranslucentLighting(false)`):
+  Unreal ilumina vidrios y lluvia con una grilla gruesa y, con el faro a centímetros del
+  parabrisas, el vidrio se veía lechoso desde la cabina.
+- Faros **sin perfil IES** (dibujaba anillos en el piso), núcleo chico y cono exterior ancho
+  (bajas 4°/55°, altas 2°/32°): bordes muy difuminados. Intensidades para la exposición
+  nocturna del juego: bajas 3.000 cd, altas 10.000 cd (con 10.000/40.000 el piso de adelante
+  quedaba blanco quemado). Casi sin dispersión en la niebla (0,05). De día, la luz proyectada
+  queda al 0,8 %. Fuentes con tamaño (sombras de borde suave).
+- Revisado con capturas desde la cabina: tapado de día con bajas (sin velo) y noche con altas
+  (ruta iluminada con degradé suave).
+
+
+## D-036 · Carta de porte en la tabla del chofer (TAB)
+
+**Contexto**: pendiente de la Fase 4 ("documentación: carta de porte, solo con fuentes
+argentinas verificadas"). El usuario pidió verla con TAB, en una hoja agarrada a una tabla:
+sin viaje, la tabla sola; con trabajo, la carta; al cobrar, desaparece.
+
+**Qué dice la ley** (investigado el 2026-10-15):
+- **Código Civil y Comercial**, arts. 1296 a 1300: el cargador debe indicar el contenido de la
+  carga, identificar los bultos, el destino y el destinatario (1296). La **carta de porte** es
+  el documento firmado por el cargador con esos datos y lo convenido; emitirla prueba que el
+  transportista recibió la carga (1298). Puede pedirse un segundo ejemplar (1299); sin carta de
+  porte, vale una "guía" como recibo (1300). El cargador responde por datos falsos (1297).
+- **Ley 24.653** (transporte automotor de cargas): el transporte entre jurisdicciones requiere
+  carta de porte o contrato de ejecución continuada.
+- **Decreto 1035/2002**, art. 4 (texto actualizado por el Decreto 1109/2024): lo único exigible
+  para circular es RTO, licencia, documento de transporte (carta de porte o guía), cédula,
+  seguro, documentación de mercancías peligrosas y permisos especiales.
+- **Granos**: aparte, con la **Carta de Porte Electrónica** de ARCA (RG Conjunta 5017/2021 y
+  modificatorias), con número CTG. No se usa todavía (no hay cargas de granos).
+- Conclusión: para **carga general** (yerba, cemento, alimentos) la ley dice QUÉ datos lleva,
+  pero **no hay un formulario oficial**: el diseño de la hoja es propio.
+
+Fuentes: argentina.gob.ar (Decreto 1035/2002 actualizado, RG 5235), arca.gob.ar (Carta de porte
+electrónica de granos), conceptosjuridicos.com/ar y codigocivilonline.com.ar (arts. 1296 y
+1298 del CCyC).
+
+**Decisión**:
+- La hoja tiene: número de talonario (`0001-00000017`), "ORIGINAL", fecha, hora y lugar de
+  emisión; remitente y destinatario (razón social, CUIT, domicilio); transportista, chofer
+  (DNI), dominios del tractor y del semi (formato Mercosur); mercadería (bultos, embalaje,
+  descripción, peso); lugares de carga y entrega; flete, plazo como hora del reloj y descuento
+  por demora; firmas.
+- Se va **firmando con el juego**: el remitente al emitirla (con el sello de su empresa), el
+  transportista al enganchar el semi (recibió la carga) y el destinatario al entregar, con
+  sello rojo "RECIBIDO CONFORME", fecha, hora y dársena. La dársena que da Seguridad aparece
+  anotada en birome. Al cobrar, la carta queda en el destino y la tabla vuelve a estar vacía.
+- **Datos fuera del código**: remitente, destinatario, bultos y dominio del semi son columnas
+  nuevas de `DT_Contracts.csv`; el transportista (el jugador) está en `UWaybillSettings`
+  (Configuración del proyecto > Juego > Carta de porte, guardado en `DefaultGame.ini`).
+- **Todo ficticio**: empresas inventadas, CUIT con dígito verificador inválido, DNI y dominios
+  inventados; la hoja lo aclara al pie.
+- Lo variable (número, emisión, plazo, recepción) va en `FWaybill` dentro del trabajo y se
+  guarda con la partida (**versión 7**, también el último número usado). Partidas viejas con
+  trabajo: se emite una carta al cargar.
+- Dibujada con Canvas (como el resto del HUD provisional) en `ArgenTruckHUD_Clipboard.cpp`;
+  escala con el alto de la pantalla. TAB es tecla fija (como H y los menús); Retroceso también
+  la cierra.
+
+**Revisado con capturas** (`test_save.sh capture_waybill.py WAYBILL`, Play real, 5/5): tabla
+vacía, carta emitida, en viaje con dársena, entregada con sello y, después de cobrar, tabla
+vacía otra vez.
+
+## D-037 · Tabla animada con zoom, datos del chofer y zoom de cámara con la rueda
+
+**Contexto**: pedido del usuario tras ver la carta de porte (2026-10-15): que la tabla entre
+animada desde la izquierda y se vaya con TAB, poder acercar la carta para leerla, tener los
+datos del jugador en algún lugar (ficticios por ahora) y, sin la tabla, un zoom chico de la
+cámara con la rueda, a pie y en el camión.
+
+**Decisión**:
+- **Animación**: el HUD lleva `ClipboardSlide` (0 guardada .. 1 afuera): entra en 0,45 s con
+  curva que frena al llegar (ease out cúbica) y vuelve a la izquierda en 0,3 s. El fondo se
+  oscurece con ella.
+- **Zoom de la hoja**: con la tabla afuera la rueda acerca en 4 pasos hasta x1,8 (suavizado) y
+  la mirada queda bloqueada (`SetIgnoreLookInput`): el mouse elige qué parte de la tabla se ve
+  (paneo de -1 a 1 por eje, limitado a lo que sobra de pantalla). Al guardarla vuelve a x1.
+- **Datos del chofer**: cinta de papel pegada abajo de la tabla, "escrita con fibrón" (nombre,
+  DNI, empresa, CUIT, patente del tractor), visible siempre. Hoy salen de `UWaybillSettings`
+  (ficticios). **Pendiente**: tomarlos del perfil del jugador cuando exista "Nueva partida".
+- **Zoom de cámara**: `UZoomCameraModifier`, un modificador de cámara del `PlayerCameraManager`
+  que achica el FOV de la cámara activa (sea cual sea): 4 pasos hasta x1,5 (90° -> 67°),
+  suavizado. Así sirve igual a pie, en la cabina y afuera sin tocar cada cámara. Con la tabla
+  afuera, la rueda es solo para la hoja.
+- Valores en el PlayerController (`WorldMaxZoom`, `ClipboardMaxZoom`, `ZoomSteps`,
+  `ClipboardPanSpeed`), editables en `BP_ArgenTruckPlayerController`. Rueda y TAB son teclas
+  fijas (provisorio, como H y los menús).
+
+**Revisado con capturas** (`capture_waybill.py`, 8/8): hoja acercada legible, tabla a mitad de
+la entrada, cinta con datos y FOV 90° -> 67,4° con la rueda a fondo. Sin probar por script: el
+paneo con el mouse (necesita mover el mouse de verdad).
+
+## D-038 · Linterna del chofer (E) y limpieza 1.1b
+
+**Contexto**: pedido del usuario (2026-10-15): con la E prender una linterna, de día o de
+noche, que alumbre hacia donde se mira. En la misma tanda, la limpieza pendiente 1.1b.
+
+**Decisión (linterna)**:
+- `USpotLightComponent` "Flashlight" en `AArgenTruckCharacter`, pegado a la cámara de los ojos
+  (un poco a la derecha y abajo, como en la mano): sigue la mirada sin código extra.
+- Valores de una linterna LED común: 800 cd, 6.000 K, haz de 6°/26°, alcance 25 m, con sombras,
+  sin iluminar lo translúcido (como los faros, D-035). Editables en `BP_DriverCharacter`.
+- De día se baja a `FlashlightDaylightFactor` (5 %; 40 cd al mediodía) con la misma luz del día
+  que los faros: el sol del mundo es de 10 lux (no físico) y a pleno la linterna lavaría el piso.
+  Se puede prender siempre; de día se nota en la sombra o adentro.
+- E solo a pie (`IA_Flashlight` en `IMC_OnFoot`): en el camión la E es el motor. Al subir al
+  camión la linterna se apaga sola. No se guarda en la partida.
+
+**Decisión (1.1b)**: `cleanup_touch.py` saca `BPI_TouchInterface` de `BP_DriverCharacter` con
+`UVehicleSetupLibrary::RemoveBlueprintInterface` (Python no puede quitar interfaces), comprueba
+con el Asset Registry que nadie más use `Input/Touch/*` ni `IA_Jump` y los borra. Cierra la
+consecuencia pendiente de D-007.
+
+**Revisado con capturas** (`test_save.sh capture_flashlight.py FLASHCAP`, 4/4): de noche apagada
+y prendida (círculo de luz con borde suave en el piso y el camión), de día prendida (40 cd) y
+apagada al subir al camión. `verify_project.py`: VERIFY_OK.

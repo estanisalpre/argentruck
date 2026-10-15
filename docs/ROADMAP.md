@@ -6,13 +6,14 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | Fase | Tema | Estado |
 |---|---|---|
 | 0 | Preparación | Validada en editor (2026-10-14) |
-| 1 | Personaje e interacción | Validada (1.1–1.4); falta limpieza 1.1b |
+| 1 | Personaje e interacción | Validada (1.1–1.4); limpieza 1.1b hecha (2026-10-15) |
 | 2 | Vehículo (Chaos Vehicles, motor, caja secuencial) | Validada (2026-10-14); tablero, luces y freno de estacionamiento al final |
 | 3 | Remolque | Validada en editor (2026-10-15) |
 | 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
 | 5 | Inmersión (guardado, combustible, necesidades, mate, descanso) | En curso (`fase-5/inmersion`) |
-| 6 | Mundo argentino (primera región) | — |
-| 7 | Simulación ampliada | — |
+| 6 | Clima (calendario, sol real, tiempo, temperatura, lluvia) | Validada en editor (2026-10-15); sonidos reales y efectos en el camión pendientes |
+| 7 | Mundo argentino (primera región) | — |
+| 8 | Simulación ampliada | — |
 
 ---
 
@@ -49,9 +50,9 @@ Etapas, cada una se valida antes de pasar a la siguiente:
 1. ✅ **Cámara en primera persona a pie** (validada en editor, 2026-10-14). `FirstPersonCamera`
    a ~1,66 m, el cuerpo gira con el mouse, malla propia invisible (`OwnerNoSee`). Se quitó el
    salto (`JumpAction`, `DoJumpStart/End`) por decisión de diseño: por ahora no se salta.
-   1b. Soporte táctil: ya se quitó del PlayerController (junto con la etapa 1.4). Pendiente:
-       borrar `Input/Touch/*` (antes, sacar `BPI_TouchInterface` de `BP_DriverCharacter`) y el
-       mapeo sobrante `IA_Jump` de `IMC_OnFoot` (y el asset `IA_Jump`).
+   1b. ✅ Soporte táctil y salto eliminados (2026-10-15, `cleanup_touch.py`): se sacó
+       `BPI_TouchInterface` de `BP_DriverCharacter` y se borraron `Input/Touch/*` (UI_TouchSimple,
+       UI_Thumbstick, BPI_TouchInterface) e `IA_Jump`, sin usos según el Asset Registry.
 2. **Sistema de interacción.** `IInteractable` (interfaz C++, implementable en Blueprint) +
    `UInteractionComponent` en el personaje: traza desde la cámara, detecta el objeto enfocado,
    expone el texto de acción ("Subir al camión") y ejecuta con `IA_Interact` (tecla F).
@@ -180,8 +181,55 @@ en qué gastarse.
    2b. ✅ **Dormir** (validado en editor, 2026-10-15): cucheta con H (-50
        puntos) u hotel pago (todo a 0), desde 80 % de cansancio; 3 cafés por descanso; las 8 h
        corren para el plazo (D-030).
-3. **Reloj del día** (hecho, revisado con capturas, pendiente de probar): amanecer, día,
+3. ✅ **Reloj del día** (validado en editor, 2026-10-15; la noche se aclaró en D-032): amanecer, día,
    atardecer y noche con sol argentino (al norte a mediodía), luna, exposición y niebla;
    hora en el HUD; dormir adelanta el reloj (D-031).
 4. **Mate** (al final de la fase, pedido del usuario; la comida ya está en el minimercado).
 
+## Fase 6 — Clima (rama `fase-6/clima`)
+
+Pedido del usuario (2026-10-15): fecha real con estaciones, cinco estados del tiempo
+(soleado, nublado, tapado, lluvia, tormenta), temperatura según datos reales; base para la
+física y el desgaste del camión más adelante. Datos: normales 1991-2020 del SMN.
+
+1. ✅ **Calendario y sol real** (validado en editor, 2026-10-15): 1/1/2026,
+   estaciones del hemisferio sur, sol con ecuaciones de NOAA (salida y puesta reales) (D-032).
+2. ✅ **Temperatura** (validado en editor, 2026-10-15): normales del SMN, ciclo
+   del día, variación diaria y efecto del tiempo (D-033).
+3. ✅ **Estados del tiempo** (validado en editor, 2026-10-15): sorteo por mes
+   con datos del SMN, nubes, luz, gris, niebla; HUD y comandos (D-033).
+4. ✅ **Lluvia, relámpagos y viento** (validado en editor, 2026-10-15; el clima cambia en
+   escalera; sonido de lluvia provisorio hasta tener grabaciones): telones de lluvia, gotas en la pantalla y en los vidrios, relámpagos y refucilos,
+   truenos con la demora del sonido, golpeteo en la chapa en la cabina, ráfagas (D-034, con
+   ajustes tras la primera prueba).
+5. (Futuro) Efectos en el camión: piso mojado, viento lateral, desgaste.
+
+## Luces y limpiaparabrisas (adelantado de la Fase 2, en `fase-6/clima`)
+
+✅ Validado en el editor (2026-10-15, D-035): luces del camión y del
+semi (bajas, altas, posición, guiños con auto-cancelación, balizas, freno, marcha atrás,
+laterales, gálibo), señas de luces, limpiaparabrisas de 4 posiciones que borra las gotas.
+Pendiente de la Fase 2 original: tablero de instrumentos y freno de estacionamiento real.
+
+## Carta de porte (pendiente de la Fase 4, en `fase-6/clima`)
+
+Hecho y revisado con capturas, pendiente de probar (2026-10-15, D-036): con **TAB** se ve la
+tabla del chofer. Sin trabajo, la tabla sola; desde que se acepta un contrato, su carta de
+porte (remitente, destinatario, transportista, vehículo, bultos, peso, recorrido, flete, plazo)
+que se va firmando: remitente al emitir, transportista al enganchar, destinatario con sello
+"RECIBIDO CONFORME" al entregar. Al cobrar, la carta queda en el destino. Se guarda con la
+partida (versión 7). Pendiente de la Fase 4: gastos.
+
+Ajustes (2026-10-15, D-037): la tabla entra desde la izquierda y sale con TAB; rueda = acercar
+la hoja (hasta x1,8) y mouse = moverla; cinta abajo con los datos del chofer; sin la tabla, la
+rueda hace un zoom chico de la cámara (x1,5, a pie y en el camión). Revisado con capturas,
+pendiente de probar.
+**Pendiente a futuro**: los datos del chofer (nombre, DNI, empresa, CUIT, patente) hoy son
+ficticios en `UWaybillSettings`; tienen que salir del perfil del jugador (menú "Nueva partida",
+guardado en la partida).
+
+## Linterna del chofer (en `fase-6/clima`)
+
+Hecha y revisada con capturas, pendiente de probar (2026-10-15, D-038): **E** a pie prende y
+apaga una linterna que alumbra hacia donde se mira, de día (tenue) o de noche. Al subir al
+camión se apaga sola (ahí la E es el motor).

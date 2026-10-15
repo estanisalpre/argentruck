@@ -55,14 +55,20 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `AArgenTruckCharacter` | Conductor a pie en primera persona (`FirstPersonCamera`, sin salto) | Fase 1: suma la interacción. |
 | `UJobSubsystem` / `AJobBoard` (`Gameplay/Jobs/`) | Trabajo en curso y tablero de contratos; el tablero estaciona un semi cargado por oferta y el subsistema decide cuál se puede enganchar (D-023, D-024) | 4.3–4.4: entrega, pago. |
 | `UVehicleSpec` / `UTrailerSpec` (`Vehicles/`) | Base común de especificaciones y la del semi (D-021) | — |
+| `FWaybill` / `UWaybillSettings` (`Gameplay/Jobs/`) | Carta de porte del trabajo: número, emisión, plazo y recepción (en `FActiveJob`); datos del transportista en DefaultGame.ini. La dibuja el HUD con TAB (`ArgenTruckHUD_Clipboard.cpp`) (D-036) | Widget (WBP_) cuando la interfaz crezca; datos del jugador desde la partida. |
+| Linterna (`AArgenTruckCharacter`, componente `Flashlight`) | Foco pegado a la cámara a pie, E prende/apaga, tenue de día (D-038) | — |
+| `UZoomCameraModifier` (`Core/`) | Zoom chico con la rueda en cualquier cámara (a pie, cabina, afuera): achica el FOV después de que la cámara lo calcula (D-037) | — |
 | `AGateGuard` / `ADeliveryBay` / `APayDesk` (`Gameplay/Jobs/`) | Garita que asigna dársena, dársena que comprueba el semi bien estacionado y caja donde se cobra (D-025, D-026) | — |
 | `UWalletSubsystem` (`Gameplay/Economy/`) | Plata del jugador (pesos) y formato "$1.150.000" (D-026) | — |
 | `AFuelPump` (`Gameplay/Economy/`) | Surtidor con playero: carga el tanque del camión y cobra (D-028) | — |
 | `AShopCounter` / `FShopItem` (`Gameplay/Economy/`) | Minimercado: productos de DT_ShopItems que calman necesidades (D-029) | — |
 | `UDriverNeedsComponent` / `UDriverNeedsSpec` (`Gameplay/Needs/`) | Cansancio, hambre y sed del chofer, parpadeos, microsueños y efecto de dormir (D-029, D-030) | 5.4: el reloj del día reemplaza la escala provisoria. |
-| `ADayNightCycle` (`World/`) | Reloj del juego (día, hora, escala) y sol/luna/exposición/niebla según la hora (D-031) | — |
+| `ADayNightCycle` (`World/`) | Reloj y calendario del juego (fecha desde 1/1/2026, hora, escala, estación) y sol real (NOAA), luna, exposición y niebla (D-031, D-032) | — |
+| `AWeatherSystem` / `UWeatherSpec` / `FClimateMonth` (`World/`) | Clima: estado del tiempo sorteado por mes (datos SMN), temperatura, nubes, luz y gris; telón de lluvia, relámpagos y viento con ráfagas (D-033, D-034) | Efectos en el camión (piso mojado, viento lateral). |
+| `UWeatherSoundComponent` (`World/`) | Lluvia y truenos sintetizados (provisorio) (D-034) | Grabaciones reales. |
 | `AHotelDesk` (`Gameplay/Needs/`) | Recepción del hotel: cobra y hace dormir (D-030); la cucheta (H) la maneja el PlayerController | — |
-| `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida: plata, camión, jugador y trabajo (D-027) | Más datos (combustible, necesidades) en próximas versiones. |
+| `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida (versión 7): plata, camión y gasoil, jugador y necesidades, trabajo con su carta de porte, reloj y clima (D-027, D-036) | — |
+| `UVehicleLightsComponent` / `UVehicleLightsSpec` (`Vehicles/Lights/`) | Luces y limpiaparabrisas de cualquier vehículo desde su Data Asset (D-035) | — |
 | `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024) | — |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
 | `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |

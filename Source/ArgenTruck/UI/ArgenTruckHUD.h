@@ -38,6 +38,19 @@ private:
 	/** Menú del minimercado, al centro. */
 	void DrawShopMenu();
 
+	/**
+	 * Tabla del chofer (TAB) con la carta de porte del trabajo, si hay uno. Está en
+	 * ArgenTruckHUD_Clipboard.cpp. Ejemplo: con "Cemento" aceptado -> carta N° 0001-00000003.
+	 */
+	void DrawClipboard();
+
+	/** Animación de la tabla: 0 = guardada, 1 = afuera. */
+	float ClipboardSlide = 0.f;
+
+	/** Zoom y paneo de la hoja tal como se ven (suavizados hacia lo que pide el jugador). */
+	float ClipboardZoomShown = 1.f;
+	FVector2D ClipboardPanShown = FVector2D::ZeroVector;
+
 	/** Necesidades del chofer (a pie o al volante), o nullptr. */
 	const class UDriverNeedsComponent* GetDriverNeeds() const;
 

@@ -2,6 +2,7 @@
 // Personaje del camionero cuando anda a pie, siempre en primera persona (decisión D-011).
 // Ejemplo: W/A/S/D camina, el mouse mira y gira el cuerpo.
 // La cámara va a la altura de los ojos y el jugador no ve su propio cuerpo.
+// Lleva una LINTERNA (E, a pie): alumbra hacia donde se mira, de día o de noche (D-038).
 
 #pragma once
 
@@ -12,6 +13,7 @@
 class UCameraComponent;
 class UInteractionComponent;
 class UDriverNeedsComponent;
+class USpotLightComponent;
 class UInputAction;
 struct FInputActionValue;
 
@@ -39,6 +41,14 @@ class AArgenTruckCharacter : public ACharacter
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UDriverNeedsComponent> Needs;
 
+	/**
+	 * Linterna de mano: un foco pegado a la cámara (un poco a la derecha y abajo, como en la mano),
+	 * así apunta siempre a donde se mira. Arranca apagada. Intensidad, cono y color se ajustan en
+	 * BP_DriverCharacter (componente Flashlight).
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<USpotLightComponent> Flashlight;
+
 protected:
 	/** Acción de movimiento (W/A/S/D) o stick izquierdo */
 	UPROPERTY(EditAnywhere, Category="Input")
@@ -56,6 +66,18 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> InteractAction;
 
+	/** Prender / apagar la linterna (E, solo a pie: en el camión la E es el motor). */
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> FlashlightAction;
+
+	/**
+	 * Fuerza de la linterna a pleno sol, fracción de la de noche. El mundo usa un sol de 10 lux
+	 * (no físico, D-035): a plena intensidad, de día la linterna pintaría el piso más que el sol.
+	 * Ejemplo: 0,05 -> de día se nota en la sombra y adentro de un galpón; de noche, pleno.
+	 */
+	UPROPERTY(EditAnywhere, Category="Flashlight", meta=(ClampMin="0", ClampMax="1"))
+	float FlashlightDaylightFactor = 0.05f;
+
 public:
 	/** Crea la cámara y configura el movimiento para primera persona */
 	AArgenTruckCharacter();
@@ -69,6 +91,16 @@ public:
 	/** Necesidades del chofer (HUD, minimercado, guardado). */
 	FORCEINLINE UDriverNeedsComponent* GetNeeds() const { return Needs; }
 
+	/** Prende o apaga la linterna. Ejemplo: al subir al camión se apaga sola. */
+	UFUNCTION(BlueprintCallable, Category="Flashlight")
+	void SetFlashlightOn(bool bOn);
+
+	UFUNCTION(BlueprintPure, Category="Flashlight")
+	bool IsFlashlightOn() const { return bFlashlightOn; }
+
+	/** Con la linterna prendida, ajusta su fuerza a la luz del día. */
+	virtual void Tick(float DeltaSeconds) override;
+
 protected:
 	/** Conecta cada acción de input con su función.*/
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
@@ -81,6 +113,17 @@ protected:
 
 	/** Al apretar F: usa el objeto enfocado, si hay alguno. */
 	void Interact();
+
+	/** Al apretar E: prende o apaga la linterna. */
+	void ToggleFlashlight() { SetFlashlightOn(!bFlashlightOn); }
+
+	virtual void BeginPlay() override;
+
+private:
+	bool bFlashlightOn = false;
+
+	/** Intensidad de noche (la del componente en el BP); de día se multiplica por el factor. */
+	float FlashlightNightIntensity = 0.f;
 
 public:
 	/** Mueve al personaje relativo a donde mira. */
