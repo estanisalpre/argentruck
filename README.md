@@ -20,6 +20,21 @@ Abrir `ArgenTruck.uproject` (Unreal ofrece compilar el módulo la primera vez) o
 compilar con `Tools/Scripts/build.sh`. La primera apertura compila shaders y tarda bastante;
 las siguientes son mucho más rápidas.
 
+## Contenido de terceros (no está en el repositorio)
+
+Los mapas de las regiones usan cuatro packs de Fab que NO se suben a git (unos 8 GB; licencia de
+Fab). Después de clonar, agregarlos al proyecto desde la biblioteca de Fab (botón "Agregar al
+proyecto" del Epic Games Launcher), cada uno en su carpeta de `Content/`:
+
+| Pack | Carpeta | Para qué |
+|---|---|---|
+| MetaRoad: CitySample | `Content/UnrealDrive_CitySample` | Asfalto, veredas y hormigón (D-049) |
+| Landscape Pro 2.0 Auto-Generated Material | `Content/STF` | Yuyos, pastos, arbustos y árboles (D-050) |
+| Grass Material Pack | `Content/GrassMat` | Pasto del suelo y lodo de los caminos (D-050) |
+| Water Materials | `Content/WaterMaterials` | Agua (todavía sin usar) |
+
+Sin ellos el proyecto abre, pero rutas, suelo y plantas se ven con el material por defecto.
+
 ## Documentación
 
 - [Visión y documento maestro](docs/VISION.md)
