@@ -20,8 +20,35 @@
 #include "Kismet/GameplayStatics.h"
 #include "Vehicles/TrailerVehicle.h"
 #include "Vehicles/TruckVehicle.h"
+#include "Core/WorldGround.h"
 
-const FString USaveGameSubsystem::SlotName = TEXT("Partida");
+namespace
+{
+	/**
+	 * Si lo cargado quedó bajo tierra (p. ej. una partida grabada antes de que el mapa tuviera
+	 * relieve), lo sube a la superficie + Lift cm. Ejemplo: camión a 0 m con el terreno a 40 m ->
+	 * aparece a 40,6 m (D-044).
+	 */
+	void LiftIfUnderground(AActor* Actor, double Lift)
+	{
+		double GroundZ = 0.0;
+		if (Actor && WorldGround::IsUnderground(Actor->GetWorld(), Actor->GetActorLocation(), {Actor}, GroundZ))
+		{
+			const FVector From = Actor->GetActorLocation();
+			Actor->SetActorLocation(FVector(From.X, From.Y, GroundZ + Lift), false, nullptr, ETeleportType::TeleportPhysics);
+			UE_LOG(LogArgenTruck, Warning, TEXT("%s estaba bajo tierra (Z %.0f m): se lo sube a la superficie (%.0f m)"),
+				*Actor->GetName(), From.Z / 100.0, GroundZ / 100.0);
+		}
+	}
+}
+
+FString USaveGameSubsystem::GetSlotName(const UWorld* World)
+{
+	// Sin el prefijo de Play in Editor ("UEDPIE_0_"). El mapa de pruebas usa "Partida" (como
+	// antes de haber varios mapas; test_save.sh respalda ese archivo).
+	const FString Map = UGameplayStatics::GetCurrentLevelName(World, true);
+	return Map == TEXT("L_Proto_Depot") || Map.IsEmpty() ? FString(TEXT("Partida")) : FString::Printf(TEXT("Partida_%s"), *Map);
+}
 
 namespace
 {
@@ -139,7 +166,7 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		}
 	}
 
-	if (!UGameplayStatics::SaveGameToSlot(Save, SlotName, 0))
+	if (!UGameplayStatics::SaveGameToSlot(Save, GetSlotName(World), 0))
 	{
 		UE_LOG(LogArgenTruck, Warning, TEXT("No se pudo guardar la partida"));
 		return false;
@@ -158,12 +185,12 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 		return false;  // sin jugador (Simulate): ni se carga ni se va a guardar
 	}
 	bLoadAttempted = true;
-	if (!UGameplayStatics::DoesSaveGameExist(SlotName, 0))
+	if (!UGameplayStatics::DoesSaveGameExist(GetSlotName(World), 0))
 	{
 		UE_LOG(LogArgenTruck, Log, TEXT("No hay partida guardada: se empieza de cero"));
 		return false;
 	}
-	const UArgenTruckSaveGame* Save = Cast<UArgenTruckSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName, 0));
+	const UArgenTruckSaveGame* Save = Cast<UArgenTruckSaveGame>(UGameplayStatics::LoadGameFromSlot(GetSlotName(World), 0));
 	if (!Save)
 	{
 		UE_LOG(LogArgenTruck, Warning, TEXT("La partida guardada no se pudo leer"));
@@ -194,6 +221,7 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	if (Truck && Save->bHasTruck)
 	{
 		Truck->SetActorTransform(Save->TruckTransform, false, nullptr, ETeleportType::TeleportPhysics);
+		LiftIfUnderground(Truck, 60.0);
 		if (Save->TruckFuelLiters >= 0.f)
 		{
 			Truck->SetFuelLiters(Save->TruckFuelLiters);
@@ -222,6 +250,7 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 				continue;
 			}
 			Trailer->SetActorTransform(Save->TrailerTransform, false, nullptr, ETeleportType::TeleportPhysics);
+			LiftIfUnderground(Trailer, 60.0);
 
 			ADeliveryBay* Bay = nullptr;
 			for (TActorIterator<ADeliveryBay> BayIt(World); BayIt && !Save->AssignedBayLabel.IsEmpty(); ++BayIt)
@@ -263,6 +292,7 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	else if (APawn* Pawn = PC->GetPawn(); Pawn && !Save->PlayerTransform.Equals(FTransform::Identity))
 	{
 		bPlayerPlaced = Pawn->TeleportTo(Save->PlayerTransform.GetLocation(), Save->PlayerTransform.Rotator(), false, true);
+		LiftIfUnderground(Pawn, 100.0);
 		PC->SetControlRotation(Save->PlayerControlRotation);
 	}
 	if (!bPlayerPlaced && Truck)

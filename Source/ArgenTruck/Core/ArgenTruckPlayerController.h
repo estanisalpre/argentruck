@@ -71,7 +71,56 @@ public:
 	/** Qué parte de la hoja acercada se mira: -1..1 en X e Y (0, 0 = el centro; Y 1 = arriba). */
 	FVector2D GetClipboardPan() const { return ClipboardPan; }
 
-	/** Rueda del mouse: con la tabla afuera acerca la hoja; si no, zoom chico de la cámara. */
+	/**
+	 * Mapa de la Argentina (M, a pie o al volante): lo abre o lo cierra. Con el mapa abierto el
+	 * mouse no gira la cámara: la rueda acerca o aleja y el mouse lo corre. Cierra la tabla.
+	 */
+	/**
+	 * CÁMARA LIBRE (Alt izquierdo, para recorrer el mapa probando): la cámara se despega y vuela
+	 * atravesando todo. Teclado numérico: 8 sube, 2 baja, 5 adelante, 0 atrás, 4 izquierda,
+	 * 6 derecha; mouse para mirar; rueda para la velocidad. El camión y el jugador quedan quietos
+	 * donde estaban. Ver D-046.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Debug")
+	void ToggleFreeCamera();
+
+	UFUNCTION(BlueprintPure, Category="Debug")
+	bool IsFreeCamera() const { return bFreeCamera; }
+
+	/** Velocidad de la cámara libre, km/h. Ejemplo: 400. */
+	float GetFreeCameraSpeedKmh() const { return FreeCameraSpeedKmh; }
+
+	/** Dónde está la cámara libre (o cero). */
+	FVector GetFreeCameraLocation() const;
+
+	/**
+	 * Teclado numérico 9 con la cámara libre: trae el camión (y el semi, si va enganchado) al piso
+	 * debajo de la cámara, mirando hacia donde mira ella, sube al jugador y sale de la cámara libre.
+	 * Ejemplo: volando sobre Arrecifes -> 9 -> al volante en esa calle.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Debug")
+	void BringTruckHere();
+
+	/**
+	 * ENTER: reacomoda el camión que se maneja o, a pie, el más cercano (hasta 40 m), y endereza
+	 * la cámara. Ejemplo: volcado en la banquina -> parado ahí, mirando adelante.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Vehicle")
+	void ResetTruck();
+
+	UFUNCTION(BlueprintCallable, Category="Map")
+	void ToggleMap();
+
+	UFUNCTION(BlueprintPure, Category="Map")
+	bool IsMapOpen() const { return bMapOpen; }
+
+	/** Aumento pedido para el mapa (1 = todo el país). Ejemplo: 3 pasos de rueda -> 1,6^3 = 4,1. */
+	float GetMapZoom() const { return MapZoom; }
+
+	/** Cuánto se corrió el mapa desde su centro, en grados (X = longitud, Y = latitud). */
+	FVector2D GetMapPan() const { return MapPan; }
+
+	/** Rueda del mouse: con el mapa o la tabla abiertos los acerca; si no, zoom chico de la cámara. */
 	UFUNCTION(BlueprintCallable, Category="Camera")
 	void ZoomStep(int32 Delta);
 
@@ -163,6 +212,31 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Camera", meta=(ClampMin="0"))
 	float ClipboardPanSpeed = 0.01f;
 
+	/** Cuánto se agranda el mapa por cada paso de rueda. Ejemplo: 1,6 -> 3 pasos = x4,1. */
+	UPROPERTY(EditDefaultsOnly, Category="Map", meta=(ClampMin="1.1"))
+	float MapZoomPerStep = 1.6f;
+
+	/** Grados que se corre el mapa por unidad de mouse, sin zoom (con zoom, menos). */
+	UPROPERTY(EditDefaultsOnly, Category="Map", meta=(ClampMin="0"))
+	float MapPanSpeed = 0.03f;
+
+	/** Cámara libre: velocidad inicial y límites (km/h), cuánto cambia por paso de rueda y la
+	 * sensibilidad del mouse (grados por unidad de movimiento). */
+	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="1"))
+	float FreeCameraDefaultKmh = 400.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="1"))
+	float FreeCameraMinKmh = 30.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="1"))
+	float FreeCameraMaxKmh = 6000.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="1.01"))
+	float FreeCameraSpeedStep = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="0"))
+	float FreeCameraLookSpeed = 0.12f;
+
 	/** Distancia máxima al tablero para mantener el menú abierto, cm. */
 	UPROPERTY(EditDefaultsOnly, Category="Jobs", meta=(Units="cm"))
 	float JobBoardMaxDistance = 400.f;
@@ -193,7 +267,7 @@ private:
 	void OnMenuOption3() { OnMenuOption(3); }
 	void OnMenuOption4() { OnMenuOption(4); }
 	void OnMenuOption5() { OnMenuOption(5); }
-	void OnMenuClose() { CloseJobBoard(); CloseShop(); if (bClipboardOpen) { ToggleClipboard(); } }
+	void OnMenuClose() { CloseJobBoard(); CloseShop(); if (bClipboardOpen) { ToggleClipboard(); } if (bMapOpen) { ToggleMap(); } }
 	void OnWheelUp() { ZoomStep(1); }
 	void OnWheelDown() { ZoomStep(-1); }
 
@@ -206,6 +280,24 @@ private:
 	void WakeUp();
 
 	bool bClipboardOpen = false;
+	bool bFreeCamera = false;
+	float FreeCameraSpeedKmh = 400.f;
+	FRotator FreeCameraRotation = FRotator::ZeroRotator;
+
+	/** La cámara que vuela (se crea al entrar a la cámara libre y se borra al salir). */
+	UPROPERTY(Transient)
+	TObjectPtr<class ACameraActor> FreeCamera;
+
+	/** Último camión manejado (para traerlo con el 9 aunque se ande a pie). */
+	TWeakObjectPtr<ATruckVehicle> LastTruck;
+
+	/** Mueve la cámara libre con el teclado numérico y el mouse. */
+	void UpdateFreeCamera(float DeltaTime);
+	/** Segundos seguidos cayendo rápido (red de seguridad contra caídas al vacío, D-044). */
+	float FreeFallSeconds = 0.f;
+	bool bMapOpen = false;
+	float MapZoom = 1.f;
+	FVector2D MapPan = FVector2D::ZeroVector;
 	int32 ClipboardZoomStep = 0;
 	FVector2D ClipboardPan = FVector2D::ZeroVector;
 

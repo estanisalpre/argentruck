@@ -25,7 +25,8 @@ public class ArgenTruck : ModuleRules
 			"AudioMixer"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		// RenderCore: la textura blanca para pintar la tierra del mapa de la Argentina (M).
+		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore" });
 
 		// Raíz del módulo: los includes del proyecto se escriben con la ruta del dominio,
 		// p. ej. #include "Core/ArgenTruckGameMode.h". No agregar subcarpetas acá.

@@ -1,0 +1,22 @@
+# Pipeline geográfico de la Fase 7 (D-039): datos abiertos -> formato propio para Unreal.
+# Corre en WSL con uv, fuera de Unreal. Ejemplo:
+#   UV_PROJECT_ENVIRONMENT=~/.cache/argentruck-geo/venv uv run --project Tools/GeoPipeline python Tools/GeoPipeline/build_roads.py
+# (o simplemente Tools/GeoPipeline/run.sh build_roads.py)
+[project]
+name = "argentruck-geopipeline"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "osmium>=4.0",      # leer el extracto .osm.pbf de OpenStreetMap
+    "pyproj>=3.6",      # latitud/longitud -> metros (proyección) y distancias geodésicas
+    "shapely>=2.0",     # geometría: recortes, buffers, largos
+    "matplotlib>=3.8",  # imagen de control del trazado
+    "pyshp>=2.3",       # leer shapefiles (Natural Earth)
+    "mapbox-earcut>=1.0",  # triangular polígonos (la tierra rellena del mapa)
+    "tifffile>=2024.1",    # leer el relieve (GeoTIFF de Copernicus DEM)
+    "imagecodecs>=2024.1", # descomprimir esos GeoTIFF
+    "scipy>=1.12",         # suavizar el relieve
+]
+
+[tool.uv]
+package = false

@@ -21,6 +21,7 @@
 #include "Vehicles/TruckAnimInstance.h"
 #include "Vehicles/TruckEngineSoundComponent.h"
 #include "Vehicles/TrailerVehicle.h"
+#include "Core/WorldGround.h"
 #include "Vehicles/Lights/VehicleLightsComponent.h"
 #include "EngineUtils.h"
 #include "Curves/CurveFloat.h"
@@ -913,3 +914,58 @@ void ATruckVehicle::UpdateLights()
 	}
 }
 
+void ATruckVehicle::ResetUpright()
+{
+	// Hacia dónde apuntaba, en planta (aunque esté volcado). Ejemplo: de costado con la trompa
+	// al norte -> rumbo norte. Si quedó con la trompa para arriba, se usa su costado.
+	FVector Forward = GetActorForwardVector();
+	Forward.Z = 0.0;
+	if (Forward.SizeSquared() < 0.01)
+	{
+		Forward = FVector::CrossProduct(GetActorRightVector(), FVector::UpVector);
+		Forward.Z = 0.0;
+	}
+	const FRotator Upright(0.0, Forward.Rotation().Yaw, 0.0);
+
+	// Piso debajo (sin contar el camión ni el semi): se apoya 60 cm arriba y cae solo. Si no hay
+	// piso debajo (quedó bajo tierra o cayendo al vacío), se busca desde arriba (D-044).
+	ATrailerVehicle* Trailer = CoupledTrailer.Get();
+	FVector Location = GetActorLocation();
+	double GroundZ = 0.0;
+	if (WorldGround::FindGround(GetWorld(), Location, {this, Trailer}, GroundZ))
+	{
+		Location.Z = GroundZ + 60.0;
+	}
+
+	// Lugar del perno rey en el semi (respecto del semi), antes de moverlo.
+	FVector KingpinLocal = FVector::ZeroVector;
+	if (Trailer && Trailer->GetKingpinPoint())
+	{
+		KingpinLocal = Trailer->GetActorTransform().InverseTransformPosition(Trailer->GetKingpinPoint()->GetComponentLocation());
+	}
+
+	auto Freeze = [](AActor* Actor)
+	{
+		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Actor->GetRootComponent()))
+		{
+			Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
+			Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+		}
+	};
+	// Solo se teletransporta y se frena: NO ResetVehicle() de Chaos, que rehace la física del
+	// vehículo (duplica la suspensión y deja las ruedas frenadas, D-024).
+	SetActorLocationAndRotation(Location, Upright, false, nullptr, ETeleportType::TeleportPhysics);
+	Freeze(this);
+	CabSuspension = FCabSuspension();   // la cabina, quieta (sin el bamboleo del vuelco)
+
+	// El semi, derecho detrás: su perno rey justo sobre la quinta rueda.
+	if (Trailer)
+	{
+		const FVector Kingpin = FifthWheel ? FifthWheel->GetComponentLocation() : GetActorLocation();
+		const FVector TrailerLocation = Kingpin - Upright.RotateVector(KingpinLocal);
+		Trailer->SetActorLocationAndRotation(TrailerLocation, Upright, false, nullptr, ETeleportType::TeleportPhysics);
+		Freeze(Trailer);
+	}
+	UE_LOG(LogArgenTruck, Log, TEXT("Camión reacomodado en %s (rumbo %.0f°)%s"), *Location.ToCompactString(), Upright.Yaw,
+		Trailer ? TEXT(" con el semi") : TEXT(""));
+}

@@ -45,6 +45,8 @@ desarrollador senior de UE5 (C++ y Blueprints) y especialista en simulación de 
   (symlink: `~/Projects/argentruck`). La ruta tiene espacios: siempre entre comillas.
 - Motor: `C:\Program Files\Epic Games\UE_5.8` (launcher). Visual Studio 2026.
 - Claude corre en WSL y llama a los ejecutables de Windows (`.exe`) directamente.
+- WSL no tiene `pip`: los scripts de Python fuera de Unreal (p. ej. `Tools/GeoPipeline/`) usan
+  `uv` (`~/.local/bin/uv`, instalado el 2026-10-15) con sus dependencias aisladas.
 - Remoto: `git@github.com:estanisalpre/argentruck.git`, rama `main`, Git LFS para binarios.
 
 ## Comandos
@@ -74,6 +76,14 @@ Tools/Scripts/test_save.sh [prueba.py] [patrón]   # Prueba con Play real (guard
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_needs.py --gui   # DA_DriverNeeds en el personaje + reimporta DT_ShopItems.csv
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_destination.py --gui   # Rehace el Acopio del Sur (ruta extendida, garita, dársenas, caja)
 Tools/Scripts/blender.sh Tools/Blender/make_truck_mule.py --renders <carpeta>   # Regenera la mula + renders
+Tools/GeoPipeline/download.sh                     # Fase 7: baja OSM Argentina (foto fija) + mojones de Vialidad
+Tools/GeoPipeline/run.sh build_roads.py --region rn8_pilar_pergamino   # Grafo de rutas -> SourceArt/Geo/RN8/ (+ informe)
+Tools/GeoPipeline/run.sh build_terrain.py --region rn8_pilar_pergamino  # Relieve + alturas de rutas y puentes (DESPUÉS de build_roads)
+Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzanas y edificios (DESPUÉS de build_terrain)
+Tools/GeoPipeline/run.sh build_country_map.py     # Mapa de la Argentina -> SourceArt/Geo/Argentina/country.json
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_country_map.py          # -> DA_CountryMap (mapa M)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui         # Arma L_Region_RN8 desde SourceArt/Geo/RN8
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_region.py --gui-tick  # Prueba manejo + mapa M (después borrar Partida_L_Region_RN8.sav)
 ```
 
 - **IntelliSense de VS Code**: `.vscode/c_cpp_properties.json` no se versiona; se genera desde
@@ -139,7 +149,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   UI/                       AArgenTruckHUD (HUD provisional en Canvas; la tabla con la carta de
                             porte en ArgenTruckHUD_Clipboard.cpp)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
-                            cuerpos del Physics Asset, modificadores de input)
+                            cuerpos del Physics Asset, modificadores de input, interfaces de BP),
+                            UGeoImportLibrary (country.json -> DA_CountryMap, roads.json -> mallas de ruta)
 Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIONS.md)
   Core/ Characters/ Vehicles/ Interaction/ Input/ UI/ Gameplay/ World/ Audio/ Materials/ Data/ Maps/
 Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (terceros)
@@ -149,11 +160,15 @@ SourceArt/                  Archivos fuente de arte (FBX), fuera de Content/; Gi
 Tools/EditorPython/         Scripts de editor (blockout_tools = funciones comunes de armado de lugares, verify_project, create_prototype_map, setup_vehicle_input,
                             import_truck_mule, check_truck_mule, setup_truck_mule,
                             check_truck_mule_physics, migraciones)
+Tools/GeoPipeline/          Fase 7: datos abiertos -> formato propio (Python con uv, fuera de Unreal; README)
+SourceArt/Geo/<región>/     Salida del pipeline: region.json, roads.json (LFS), kmposts.json, report.md
 docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTIONS
 ```
 
 - Includes del proyecto con ruta de dominio: `#include "Core/ArgenTruckGameMode.h"`.
-- Mapa por defecto (juego y editor): `/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot`.
+- Mapa por defecto (juego y editor): `/Game/ArgenTruck/Maps/Regions/L_Region_RN8` (región real,
+  Fase 7). El de pruebas, `/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot`, sigue para pruebas
+  (los scripts simulate_*/capture_* viejos lo abren por su ruta).
 - GameMode global: `BP_ArgenTruckGameMode` → pawn `BP_DriverCharacter`, controller
   `BP_ArgenTruckPlayerController`.
 
@@ -194,6 +209,21 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   (lo hace `ATruckVehicle`), Chaos no simula y el vehículo queda congelado (0 rpm, sin contacto).
 - **Chaos sin conductor ignora los pedales** (`bRequiresControllerForInputs`): para dejar un
   vehículo frenado sin nadie al volante, usar `SetParked(true)`.
+- **Nanite + colisión compleja**: la colisión sale de la malla de respaldo (fallback), que se
+  simplifica por defecto (dejó una joroba de 1,7 m en una rampa). En mallas generadas: fallback al
+  100 % de triángulos (D-046).
+- **Pruebas de manejo: medir tiempo de juego, no cuadros** (60 a 240 cuadros/s según la máquina).
+- **Cámara libre** para recorrer un mapa probando: Alt izquierdo; teclado numérico 8/2/5/0/4/6;
+  9 trae el camión ahí (D-046).
+- **Mallas generadas grandes** (terreno, rutas): Nanite activado y fuera del trazado de rayos
+  (`visible_in_ray_tracing = False`); si no, avisos de sombras virtuales y de memoria de RT (D-043).
+- **Regenerar un mapa cambia las alturas**: las partidas viejas pueden quedar bajo tierra; la carga
+  las sube a la superficie (`Core/WorldGround.h`, D-044). Probar con `check_underground_load.py`.
+- **Orden del pipeline**: `build_roads.py` → `build_terrain.py` (agrega alturas a roads.json; se
+  niega a correr dos veces sobre el mismo) → `build_towns.py` → `setup_region.py --gui` (~7 min).
+  Anchos de calzada en `Tools/GeoPipeline/road_profiles.json` (lo usan el pipeline y Unreal).
+- **Mover un vehículo de Chaos por código**: `SetActorLocationAndRotation(..., TeleportPhysics)`
+  (con `ResetPhysics` vuelve a donde estaba) y NUNCA `ResetVehicle()` (rehace la física: D-024).
 - **Chaos frena a fondo a todo vehículo casi quieto sin acelerador ni freno** (`StopThreshold`,
   10 cm/s). En semis está en 0 (si no, cargado no se puede arrastrar; D-024).
 - **Comandos de consola de prueba** (con el juego andando, consola o "Cmd" del Output Log):
@@ -222,7 +252,9 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - **Guardado (D-027)**: no se guarda sin jugador ni antes de cargar; el guardado al salir
   va en `AArgenTruckPlayerController::EndPlay` (en el `EndPlay` del GameMode el mundo ya no
   tiene al controlador), y en ese momento el personaje ya está desarmado (posición 0,0,0): la
-  posición del jugador se anota en cada cuadro (`RememberPlayer`). La carga espera al personaje. Para empezar de cero: borrar `Saved/SaveGames/Partida.sav`.
+  posición del jugador se anota en cada cuadro (`RememberPlayer`). La carga espera al personaje. Cada mapa tiene su archivo: `Partida.sav` (L_Proto_Depot),
+  `Partida_<mapa>.sav` (regiones). Para empezar de cero: borrar el del mapa. `test_save.sh`
+  respalda solo `Partida.sav`.
 - **Python no ve `SubsystemBlueprintLibrary`**: para llegar a un subsistema desde Python,
   darle un `static Get(WorldContext)` BlueprintPure (como `UWalletSubsystem::Get`).
 - **Aparición diferida no evita la física**: los componentes (y Chaos) se crean antes de
@@ -290,4 +322,12 @@ con los datos del chofer (ficticios: PENDIENTE tomarlos del perfil del jugador c
 pendiente de probar.
 Linterna del chofer (D-038, misma rama): E a pie, alumbra hacia donde se mira; revisada con
 capturas, pendiente de probar.
+Fase 7 (Argentina 1:1, rutas primero; D-039) en `fase-7/mundo-real`: etapa 0 hecha (fuentes,
+licencias, arquitectura, demarcación argentina). Piloto RN 8 Pilar → Pergamino. Etapa 1
+(pipeline de rutas, D-040) hecha: grafo en `SourceArt/Geo/RN8/`. Adelantado (D-041): mapa de la
+Argentina con la M y `L_Region_RN8` jugable en plano, ahora mapa por defecto (el de pruebas
+`L_Proto_Depot` sigue para pruebas). ENTER reacomoda el camión y las rutas tienen demarcación
+argentina (D-042). Relieve, terraplenes, puentes y distribuidores a distinto nivel (D-043); pueblos y ciudades de
+la región con calles conectadas, manzanas y edificios en gris (D-045), con entradas reales y sin
+casas pegadas a la autopista; cámara libre con Alt (D-046); pendiente de probar.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

@@ -12,7 +12,7 @@ completa solo cuando sus criterios de aceptación se comprobaron en el editor.
 | 4 | Primer trabajo | Validada en editor (2026-10-15); documentación (carta de porte) y gastos pendientes |
 | 5 | Inmersión (guardado, combustible, necesidades, mate, descanso) | En curso (`fase-5/inmersion`) |
 | 6 | Clima (calendario, sol real, tiempo, temperatura, lluvia) | Validada en editor (2026-10-15); sonidos reales y efectos en el camión pendientes |
-| 7 | Mundo argentino (primera región) | — |
+| 7 | Argentina 1:1, rutas primero (piloto RN 8 Pilar → Pergamino) | En curso (`fase-7/mundo-real`): etapas 0-1 hechas; mapa M; RN 8 jugable con relieve, puentes, distribuidores y 26 pueblos |
 | 8 | Simulación ampliada | — |
 
 ---
@@ -233,3 +233,46 @@ guardado en la partida).
 Hecha y revisada con capturas, pendiente de probar (2026-10-15, D-038): **E** a pie prende y
 apaga una linterna que alumbra hacia donde se mira, de día (tenue) o de noche. Al subir al
 camión se apaga sola (ahí la E es el motor).
+
+## Fase 7 — Argentina 1:1, rutas primero (rama `fase-7/mundo-real`)
+
+Plan y fuentes en D-039. Objetivo: rutas reales a escala 1:1 generadas desde datos abiertos
+(OpenStreetMap + mojones de Vialidad + relieve Copernicus), retocables a mano; ciudades en gris.
+Piloto: RN 8 Pilar → Pergamino (~150 km), franja de terreno de ~2 km por lado + horizonte.
+
+0. ✅ **Rama y decisiones** (2026-10-15): fuentes, licencias, arquitectura y demarcación
+   argentina documentadas (D-039).
+1. **Pipeline de rutas** (fuera de Unreal): OSM → grafo propio del corredor; largo vs. mojones
+   oficiales < 1 %; informe de datos faltantes.
+   Hecho, pendiente de revisar (2026-10-15, D-040): `Tools/GeoPipeline/build_roads.py` →
+   `SourceArt/Geo/RN8/` (2.816 tramos, recorrido de 168,5 km). Largo vs. mojones donde el
+   trazado coincide: +0,10 % / +0,18 %; variantes de la autopista nueva informadas aparte.
+   Proyección local por región (0,002 %).
+   Adelantado a pedido (2026-10-15, D-041): **mapa de la Argentina con la M** (provincias, rutas
+   nacionales, ciudades, Malvinas, "Estás en: ...") y **L_Region_RN8 jugable en plano** (rutas
+   reales como cintas, piso plano, camión en el km 55), ahora mapa por defecto. Revisado con
+   capturas, pendiente de probar.
+   Ajustes (2026-10-15, D-042): **ENTER reacomoda el camión** (volcado o trabado) y
+   **demarcación argentina** en todas las rutas (bordes, carriles, eje blanco discontinuo o doble
+   amarilla); fecha de los datos al pie del mapa M. Revisado con capturas, pendiente de probar.
+2. **Terreno** de la franja + horizonte. Hecho, pendiente de probar (2026-10-15, D-043):
+   Copernicus DEM sin árboles ni techos, celdas de 2 km cada 40 m + horizonte, rutas sobre
+   terraplén con taludes. World Partition en `L_Region_RN8`: sigue pendiente (todo cargado).
+3. **Generador de rutas** en Unreal: perfiles por clase, demarcación argentina (adelantada,
+   D-042), terreno aplanado, **puentes y distribuidores a distinto nivel** (OSM `bridge` +
+   `layer`: 151 puentes en el corredor; rampas con pendiente máxima, pilares, barandas).
+   Puentes y distribuidores hechos, pendientes de probar (D-043): 51 tramos de viaducto a
+   6,5 m con rampas de 5 %, 101 puentes sobre agua, 163 pilares, barandas de hormigón.
+   Falta: agua en ríos y arroyos, mejor forma de los cruces a nivel y rotondas.
+4. **Manejable de punta a punta**: rendimiento, memoria, disco por km. Se decide la escala de
+   tiempo (1:1 o reloj acelerado).
+5. **Ciudades grises**, mojones en su km real y carteles. Ciudades hechas, pendientes de probar
+   (2026-10-15, D-045): 26 pueblos y ciudades con sus calles reales, 100 % conectados a la RN 8,
+   6.382 manzanas con vereda, 41.287 edificios de OSM (Pergamino) y 143.793 casas generadas.
+   Faltan mojones visibles y carteles. Ajuste (2026-10-16, D-046): pueblos separados de la
+   autopista con su entrada real; cámara libre (Alt) para recorrer el mapa probando.
+6. **Gameplay** sobre el mapa real (depósitos, acopio, estación, contratos entre ciudades).
+7. **Informe** para escalar al país.
+
+Pendientes de la Fase 7: confirmar las licencias de datos.gob.ar e IGN; pantalla de créditos
+con las atribuciones (OSM, Copernicus).

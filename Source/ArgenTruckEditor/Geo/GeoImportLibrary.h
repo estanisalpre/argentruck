@@ -1,0 +1,194 @@
+// GeoImportLibrary.h
+// Herramientas de editor de la Fase 7 (D-039 a D-041): convierten la salida del pipeline
+// geográfico (SourceArt/Geo, JSON) en assets de Unreal. Se usan desde los scripts de Python
+// (Tools/EditorPython/setup_country_map.py y setup_region.py).
+// Ejemplo (Python):
+//   unreal.GeoImportLibrary.import_country_map("C:/.../country.json", da_country_map)
+//   meshes, locations = unreal.GeoImportLibrary.build_road_meshes(roads, "/Game/.../Roads", ...)
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "GeoImportLibrary.generated.h"
+
+class UCountryMapData;
+class UMaterialInterface;
+class UStaticMesh;
+
+/**
+ * Cómo se ve una clase de ruta en la malla provisoria (plana). Ejemplo: autopista = 3,65 m por
+ * carril + 4 m de banquinas, 10 cm sobre el piso.
+ */
+USTRUCT(BlueprintType)
+struct FRoadClassProfile
+{
+	GENERATED_BODY()
+
+	/** Ancho de cada carril, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ruta")
+	float LaneWidthM = 3.5f;
+
+	/** Ancho extra total (banquinas pavimentadas), m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ruta")
+	float ExtraWidthM = 1.f;
+
+	/** Altura sobre el piso, m: las más importantes van arriba para no "pelearse" en los cruces. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ruta")
+	float HeightM = 0.03f;
+
+	/** ¿Lleva demarcación? (las de tierra nunca). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	bool bMarkings = true;
+
+	/** Ancho de las líneas de borde y de las de eje/carril, m (Manual DNV, tabla 3.2). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float EdgeLineM = 0.15f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float LaneLineM = 0.15f;
+
+	/** Borde izquierdo amarillo (autovía: calzadas separadas pero con cruces); blanco en autopista. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	bool bLeftEdgeYellow = false;
+
+	/** Calle de pueblo: otro material (StreetMaterial), sin pintura. Ejemplo: residential. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ruta")
+	bool bStreet = false;
+};
+
+/**
+ * Reglas comunes de la demarcación (Manual de Señalamiento Horizontal de la DNV, D-039).
+ * Ejemplo: trazos de 3 m cada 12 m; doble amarilla en curvas de menos de 450 m de radio.
+ */
+USTRUCT(BlueprintType)
+struct FRoadMarkingStyle
+{
+	GENERATED_BODY()
+
+	/** Trazo pintado y vacío de las líneas discontinuas, m (rural: 3 / 9). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float DashM = 3.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float GapM = 9.f;
+
+	/** Altura de la pintura sobre la calzada, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float PaintHeightM = 0.015f;
+
+	/** En rutas de doble mano: curvas más cerradas que esto llevan doble amarilla (no se puede pasar). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float NoPassingRadiusM = 450.f;
+
+	/** La doble amarilla empieza y termina esto antes y después de la curva o el puente, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float NoPassingExtendM = 100.f;
+
+	/** Sin pintura a menos de esto de un cruce (ahí se juntan las calzadas), m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float JunctionClearM = 15.f;
+
+	/** Separación entre las dos líneas de la doble amarilla, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Demarcación")
+	float DoubleLineGapM = 0.12f;
+};
+
+/**
+ * Obras de la ruta: terraplenes, puentes y pilares (D-043).
+ * Ejemplo: talud 1:3 (por cada metro de alto, 3 de ancho); viaducto con tablero de 1,2 m,
+ * barandas de hormigón de 0,9 m y pilares de 1,2 m cada 30 m.
+ */
+USTRUCT(BlueprintType)
+struct FRoadStructureStyle
+{
+	GENERATED_BODY()
+
+	/** Ancho del talud del terraplén por metro de alto. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obras")
+	float SlopeRatio = 3.f;
+
+	/** Espesor del tablero de los puentes, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obras")
+	float DeckThicknessM = 1.2f;
+
+	/** Baranda de hormigón (tipo New Jersey simplificada): alto y ancho, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obras")
+	float BarrierHeightM = 0.9f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obras")
+	float BarrierWidthM = 0.4f;
+
+	/** Pilares: cada cuánto, de qué lado y desde qué altura libre bajo el tablero se ponen, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obras")
+	float PillarSpacingM = 30.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obras")
+	float PillarSizeM = 1.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obras")
+	float PillarMinClearanceM = 2.f;
+};
+
+UCLASS()
+class UGeoImportLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Llena el Data Asset del mapa de la Argentina con SourceArt/Geo/Argentina/country.json.
+	 * Devuelve false si el archivo no se pudo leer. Ejemplo: 24 provincias, 144 rutas, 578 ciudades.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static bool ImportCountryMap(const FString& JsonFile, UCountryMapData* Target);
+
+	/**
+	 * Arma las mallas de las rutas de una región desde su roads.json: cada tramo es una cinta del
+	 * ancho de su clase (carriles x ancho + banquinas) a la altura de cada punto ("z", si
+	 * build_terrain.py la calculó), con su DEMARCACIÓN (Manual de la DNV, ver Style), los TALUDES
+	 * del terraplén hasta el piso ("zg") y, en los puentes, tablero, barandas y pilares
+	 * (Structures). Todo cortado en celdas cuadradas de
+	 * CellSizeM metros (una malla por celda, con colisión). Devuelve las mallas creadas y, en
+	 * OutLocations, dónde va cada una (centro de su celda, en cm).
+	 * Profiles: clase de OSM sin "_link" -> perfil ("motorway", "primary"...); "default" para el resto.
+	 * Ejemplo: RN 8 con celdas de 2 km -> ~250 mallas en /Game/ArgenTruck/World/Regions/RN8/Roads.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static TArray<UStaticMesh*> BuildRoadMeshes(const FString& RoadsJsonFile, const FString& PackageFolder,
+		const TMap<FString, FRoadClassProfile>& Profiles, const FRoadMarkingStyle& Style, const FRoadStructureStyle& Structures,
+		UMaterialInterface* PavedMaterial, UMaterialInterface* UnpavedMaterial, UMaterialInterface* WhitePaint,
+		UMaterialInterface* YellowPaint, UMaterialInterface* EmbankmentMaterial, UMaterialInterface* ConcreteMaterial,
+		UMaterialInterface* StreetMaterial, float CellSizeM, TArray<FVector>& OutLocations);
+
+	/**
+	 * Arma las MANZANAS (vereda con cordón) y los EDIFICIOS de OSM de una región desde
+	 * towns_geom.json (build_towns.py), en celdas de CellSizeM, con colisión.
+	 * Ejemplo: RN 8 -> 6.382 manzanas y 41.287 edificios (casi todos de Pergamino).
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static TArray<UStaticMesh*> BuildTownMeshes(const FString& TownsJsonFile, const FString& PackageFolder,
+		UMaterialInterface* SidewalkMaterial, UMaterialInterface* WallMaterial, UMaterialInterface* RoofMaterial,
+		float CellSizeM, TArray<FVector>& OutLocations);
+
+	/**
+	 * Pone las CASAS GENERADAS de towns_geom.json como instancias de una caja (una sola malla
+	 * repetida: liviano aunque sean 140.000): un actor por celda con un componente de instancias.
+	 * Crea la caja (SM_HouseBox, Nanite) en PackageFolder. Devuelve cuántas casas puso.
+	 * Ejemplo: Arrecifes -> 14.299 cajas de 8-12 m de frente, 1 o 2 pisos.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo", meta=(WorldContext="WorldContextObject"))
+	static int32 SpawnHouseInstances(UObject* WorldContextObject, const FString& TownsJsonFile, const FString& PackageFolder,
+		UMaterialInterface* Material, float CellSizeM, const FString& FolderPath);
+
+	/**
+	 * Arma el TERRENO de una región desde terrain.json + terrain.u16 (build_terrain.py): celdas de
+	 * detalle (las de la cabecera, con un punto cada "spacing_m") cerca de las rutas y, debajo de
+	 * todo, celdas grandes de "horizonte" (HorizonCellM, un punto cada HorizonSpacingM) hundidas
+	 * HorizonDropM para que donde hay detalle no se vean. Todas con colisión.
+	 * Ejemplo: RN 8 -> 460 celdas de 2 km (cada 40 m) + ~130 de horizonte de 10 km (cada 400 m).
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static TArray<UStaticMesh*> BuildTerrainMeshes(const FString& TerrainJsonFile, const FString& PackageFolder,
+		UMaterialInterface* Material, float HorizonCellM, float HorizonSpacingM, float HorizonDropM, TArray<FVector>& OutLocations);
+};

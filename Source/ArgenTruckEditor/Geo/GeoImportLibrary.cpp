@@ -1,0 +1,1010 @@
+// GeoImportLibrary.cpp
+// Lectura de los JSON del pipeline geográfico y armado de mallas de rutas.
+
+#include "Geo/GeoImportLibrary.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "Geo/CountryMapData.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/Package.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+
+namespace
+{
+	TSharedPtr<FJsonObject> LoadJson(const FString& File)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *File))
+		{
+			UE_LOG(LogTemp, Error, TEXT("No se pudo leer %s"), *File);
+			return nullptr;
+		}
+		TSharedPtr<FJsonObject> Root;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+		{
+			UE_LOG(LogTemp, Error, TEXT("JSON inválido: %s"), *File);
+			return nullptr;
+		}
+		return Root;
+	}
+
+	/** [lon, lat] (o [x, y]) -> FVector2D. */
+	FVector2D Point2(const TArray<TSharedPtr<FJsonValue>>& P)
+	{
+		return FVector2D(P[0]->AsNumber(), P[1]->AsNumber());
+	}
+
+	FVector2D Point2(const TSharedPtr<FJsonValue>& Value)
+	{
+		return Point2(Value->AsArray());
+	}
+
+	/** [[lon, lat], ...] -> FMapPolyline. */
+	FMapPolyline Polyline(const TArray<TSharedPtr<FJsonValue>>& Points)
+	{
+		FMapPolyline Out;
+		Out.Points.Reserve(Points.Num());
+		for (const TSharedPtr<FJsonValue>& P : Points)
+		{
+			Out.Points.Add(Point2(P));
+		}
+		return Out;
+	}
+
+	/** Grupos de triángulos (= materiales) de cada malla de ruta. */
+	enum ERoadGroup : int32 { GroupPaved = 0, GroupUnpaved, GroupWhite, GroupYellow, GroupEmbankment, GroupConcrete, GroupStreet, GroupCount };
+	const TCHAR* const GroupSlots[GroupCount] = {TEXT("Paved"), TEXT("Unpaved"), TEXT("WhitePaint"), TEXT("YellowPaint"),
+		TEXT("Embankment"), TEXT("Concrete"), TEXT("Street")};
+
+	/** Lo que se acumula en una celda: por grupo, vértices (relativos al centro), normales e índices. */
+	struct FCellMesh
+	{
+		TArray<FVector3f> Vertices[GroupCount];
+		TArray<FVector3f> Normals[GroupCount];
+		TArray<int32> Indices[GroupCount];
+	};
+
+	/**
+	 * Eje de un tramo en cm de Unreal, con la distancia acumulada, la normal "a la derecha del
+	 * dibujo" (con el inglete de las esquinas ya aplicado), la altura de la calzada (Z) y la del
+	 * campo (Ground) en cada punto.
+	 */
+	struct FRoadLine
+	{
+		TArray<FVector2D> Points;
+		TArray<FVector2D> Normals;
+		TArray<double> Z;
+		TArray<double> Ground;
+		TArray<double> Dist;
+
+		double Length() const { return Dist.Last(); }
+
+		/** Todo a la distancia S. Ejemplo: S = 1500 cm -> 15 m después del inicio. */
+		void Sample(double S, FVector2D& OutPoint, FVector2D& OutNormal, double& OutZ, double& OutGround) const
+		{
+			int32 I = 0;
+			while (I + 2 < Dist.Num() && Dist[I + 1] < S)
+			{
+				++I;
+			}
+			const double Span = FMath::Max(Dist[I + 1] - Dist[I], 1e-6);
+			const double T = FMath::Clamp((S - Dist[I]) / Span, 0.0, 1.0);
+			OutPoint = FMath::Lerp(Points[I], Points[I + 1], T);
+			OutNormal = FMath::Lerp(Normals[I], Normals[I + 1], T);
+			OutZ = FMath::Lerp(Z[I], Z[I + 1], T);
+			OutGround = FMath::Lerp(Ground[I], Ground[I + 1], T);
+		}
+	};
+
+	/**
+	 * Guarda un UStaticMesh (un grupo de triángulos por material), con colisión "compleja como
+	 * simple" (el camión pisa los triángulos). Ejemplo: SM_Road_-12_3 con asfalto, pintura, taludes.
+	 */
+	UStaticMesh* WriteMesh(const FString& PackageFolder, const FString& Name, const FCellMesh& Cell, int32 NumGroups,
+		UMaterialInterface* const* Materials, const TCHAR* const* Slots, float UVScaleCm)
+	{
+		UPackage* Package = CreatePackage(*(PackageFolder / Name));
+		UStaticMesh* Mesh = NewObject<UStaticMesh>(Package, *Name, RF_Public | RF_Standalone);
+		for (int32 Group = 0; Group < NumGroups; ++Group)
+		{
+			Mesh->GetStaticMaterials().Add(FStaticMaterial(Materials[Group], Slots[Group], Slots[Group]));
+		}
+		FStaticMeshSourceModel& Source = Mesh->AddSourceModel();
+		Source.BuildSettings.bRecomputeNormals = false;
+		Source.BuildSettings.bRecomputeTangents = true;
+		Source.BuildSettings.bGenerateLightmapUVs = false;
+
+		FMeshDescription* Description = Mesh->CreateMeshDescription(0);
+		FStaticMeshAttributes Attributes(*Description);
+		Attributes.Register();
+		TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+		UVs.SetNumChannels(1);
+		TPolygonGroupAttributesRef<FName> SlotNames = Attributes.GetPolygonGroupMaterialSlotNames();
+		for (int32 Group = 0; Group < NumGroups; ++Group)
+		{
+			const FPolygonGroupID GroupId = Description->CreatePolygonGroup();
+			SlotNames[GroupId] = Slots[Group];
+			const TArray<FVector3f>& V = Cell.Vertices[Group];
+			TArray<FVertexInstanceID> Instances;
+			Instances.Reserve(V.Num());
+			for (int32 Index = 0; Index < V.Num(); ++Index)
+			{
+				const FVertexID Vertex = Description->CreateVertex();
+				Positions[Vertex] = V[Index];
+				const FVertexInstanceID Instance = Description->CreateVertexInstance(Vertex);
+				Normals[Instance] = Cell.Normals[Group].IsValidIndex(Index) ? Cell.Normals[Group][Index] : FVector3f::UpVector;
+				UVs.Set(Instance, 0, FVector2f(V[Index].X, V[Index].Y) / UVScaleCm);
+				Instances.Add(Instance);
+			}
+			const TArray<int32>& I = Cell.Indices[Group];
+			for (int32 T = 0; T + 2 < I.Num(); T += 3)
+			{
+				Description->CreateTriangle(GroupId, {Instances[I[T]], Instances[I[T + 1]], Instances[I[T + 2]]});
+			}
+		}
+		Mesh->CommitMeshDescription(0);
+		// Nanite: cientos de mallas grandes (terreno, rutas) sin Nanite saturan las sombras
+		// virtuales ("Nanite page marking queue overflow"). Ver D-043.
+		Mesh->GetNaniteSettings().bEnabled = true;
+		// La colisión "compleja" de una malla Nanite sale de su malla de respaldo (fallback), que
+		// por defecto se SIMPLIFICA: en una rampa de viaducto eso dejó una joroba de 1,7 m que
+		// volcaba el camión (D-046). Respaldo con el 100 % de los triángulos = colisión exacta.
+		Mesh->GetNaniteSettings().FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
+		Mesh->GetNaniteSettings().FallbackPercentTriangles = 1.0f;
+		Mesh->CreateBodySetup();
+		Mesh->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
+		Mesh->Build(true);
+		Mesh->PostEditChange();
+		FAssetRegistryModule::AssetCreated(Mesh);
+		Package->MarkPackageDirty();
+		return Mesh;
+	}
+
+	/** Une intervalos [a, b] que se pisan. Ejemplo: [0,5] [3,9] [12,14] -> [0,9] [12,14]. */
+	TArray<FVector2D> MergeIntervals(TArray<FVector2D> In)
+	{
+		In.Sort([](const FVector2D& A, const FVector2D& B) { return A.X < B.X; });
+		TArray<FVector2D> Out;
+		for (const FVector2D& R : In)
+		{
+			if (!Out.IsEmpty() && R.X <= Out.Last().Y)
+			{
+				Out.Last().Y = FMath::Max(Out.Last().Y, R.Y);
+			}
+			else
+			{
+				Out.Add(R);
+			}
+		}
+		return Out;
+	}
+}
+
+bool UGeoImportLibrary::ImportCountryMap(const FString& JsonFile, UCountryMapData* Target)
+{
+	const TSharedPtr<FJsonObject> Root = LoadJson(JsonFile);
+	if (!Root || !Target)
+	{
+		return false;
+	}
+	Target->Modify();
+	Target->Country.Reset();
+	for (const TSharedPtr<FJsonValue>& Ring : Root->GetArrayField(TEXT("country")))
+	{
+		Target->Country.Add(Polyline(Ring->AsArray()));
+	}
+	Target->LandTriangles.Reset();
+	for (const TSharedPtr<FJsonValue>& P : Root->GetArrayField(TEXT("land_triangles")))
+	{
+		Target->LandTriangles.Add(Point2(P));
+	}
+	Target->Provinces.Reset();
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("provinces")))
+	{
+		const TSharedPtr<FJsonObject> Obj = Value->AsObject();
+		FMapProvince& Province = Target->Provinces.AddDefaulted_GetRef();
+		Province.Name = Obj->GetStringField(TEXT("name"));
+		Province.Iso = Obj->GetStringField(TEXT("iso"));
+		Province.Label = Point2(Obj->GetArrayField(TEXT("label")));
+		for (const TSharedPtr<FJsonValue>& Ring : Obj->GetArrayField(TEXT("rings")))
+		{
+			Province.Rings.Add(Polyline(Ring->AsArray()));
+		}
+	}
+	Target->Routes.Reset();
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("routes")))
+	{
+		const TSharedPtr<FJsonObject> Obj = Value->AsObject();
+		FMapRoute& Route = Target->Routes.AddDefaulted_GetRef();
+		Route.Ref = Obj->GetStringField(TEXT("ref"));
+		for (const TSharedPtr<FJsonValue>& Line : Obj->GetArrayField(TEXT("polylines")))
+		{
+			Route.Lines.Add(Polyline(Line->AsArray()));
+		}
+	}
+	Target->Cities.Reset();
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("cities")))
+	{
+		const TSharedPtr<FJsonObject> Obj = Value->AsObject();
+		FMapCity& City = Target->Cities.AddDefaulted_GetRef();
+		City.Name = Obj->GetStringField(TEXT("name"));
+		City.LonLat = Point2(Obj->GetArrayField(TEXT("lonlat")));
+		City.Population = static_cast<int32>(Obj->GetNumberField(TEXT("population")));
+		City.bCity = Obj->GetStringField(TEXT("place")) == TEXT("city");
+		City.bCapital = Obj->GetBoolField(TEXT("capital"));
+	}
+	Target->Labels.Reset();
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("labels")))
+	{
+		const TSharedPtr<FJsonObject> Obj = Value->AsObject();
+		FMapLabel& Label = Target->Labels.AddDefaulted_GetRef();
+		Label.Name = Obj->GetStringField(TEXT("name"));
+		Label.LonLat = Point2(Obj->GetArrayField(TEXT("lonlat")));
+	}
+	TArray<FString> Attribution;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("attribution")))
+	{
+		Attribution.Add(Value->AsString());
+	}
+	Target->Attribution = FString::Join(Attribution, TEXT("  -  "));
+	Target->MarkPackageDirty();
+	UE_LOG(LogTemp, Log, TEXT("Mapa de la Argentina: %d provincias, %d rutas, %d ciudades, %d triángulos de tierra"),
+		Target->Provinces.Num(), Target->Routes.Num(), Target->Cities.Num(), Target->LandTriangles.Num() / 3);
+	return true;
+}
+
+TArray<UStaticMesh*> UGeoImportLibrary::BuildRoadMeshes(const FString& RoadsJsonFile, const FString& PackageFolder,
+	const TMap<FString, FRoadClassProfile>& Profiles, const FRoadMarkingStyle& Style, const FRoadStructureStyle& Structures,
+	UMaterialInterface* PavedMaterial, UMaterialInterface* UnpavedMaterial, UMaterialInterface* WhitePaint,
+	UMaterialInterface* YellowPaint, UMaterialInterface* EmbankmentMaterial, UMaterialInterface* ConcreteMaterial,
+	UMaterialInterface* StreetMaterial, float CellSizeM, TArray<FVector>& OutLocations)
+{
+	TArray<UStaticMesh*> Meshes;
+	OutLocations.Reset();
+	const TSharedPtr<FJsonObject> Root = LoadJson(RoadsJsonFile);
+	if (!Root)
+	{
+		return Meshes;
+	}
+	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;   // cm
+	const FRoadClassProfile Fallback;
+	TMap<FIntPoint, FCellMesh> Cells;
+	double TotalKm = 0.0;
+	double PaintKm = 0.0;
+	int32 Pillars = 0;
+	const TArray<TSharedPtr<FJsonValue>>& Edges = Root->GetArrayField(TEXT("edges"));
+
+	// Cuántos tramos llegan a cada nodo: 3 o más = cruce (ahí no se pinta).
+	TMap<FString, int32> Degree;
+	for (const TSharedPtr<FJsonValue>& EdgeValue : Edges)
+	{
+		Degree.FindOrAdd(EdgeValue->AsObject()->GetStringField(TEXT("from")))++;
+		Degree.FindOrAdd(EdgeValue->AsObject()->GetStringField(TEXT("to")))++;
+	}
+
+	// Un cuadrilátero 3D (A0-A1 al principio, B0-B1 al final) en la celda de su centro, mirando
+	// hacia Facing (arriba, afuera...). Vértices relativos al centro de la celda (precisión: lejos
+	// del origen los números en cm son enormes).
+	auto AddQuad = [&](const FVector& A0, const FVector& A1, const FVector& B0, const FVector& B1, int32 Group, const FVector& Facing)
+	{
+		const FVector Mid = (A0 + A1 + B0 + B1) * 0.25;
+		const FIntPoint Key(FMath::FloorToInt(Mid.X / Cell), FMath::FloorToInt(Mid.Y / Cell));
+		const FVector Center((Key.X + 0.5) * Cell, (Key.Y + 0.5) * Cell, 0.0);
+		FCellMesh& Mesh = Cells.FindOrAdd(Key);
+		TArray<FVector3f>& V = Mesh.Vertices[Group];
+		const int32 Base = V.Num();
+		for (const FVector& P : {A0, A1, B0, B1})
+		{
+			V.Add(FVector3f(P - Center));
+		}
+		// En los números de Unreal, la cara de adelante es la que da producto vectorial opuesto a
+		// hacia donde mira (probado con la calzada: al revés, no se ve desde arriba y se atraviesa).
+		FVector3f Normal = FVector3f(Facing).GetSafeNormal();
+		auto AddTri = [&](int32 A, int32 B, int32 C)
+		{
+			const FVector3f Cross = FVector3f::CrossProduct(V[Base + B] - V[Base + A], V[Base + C] - V[Base + A]);
+			if (FVector3f::DotProduct(Cross, FVector3f(Facing)) <= 0.f)
+			{
+				Mesh.Indices[Group].Append({Base + A, Base + B, Base + C});
+				Normal = (-Cross).GetSafeNormal();
+			}
+			else
+			{
+				Mesh.Indices[Group].Append({Base + A, Base + C, Base + B});
+				Normal = Cross.GetSafeNormal();
+			}
+		};
+		AddTri(0, 1, 2);
+		AddTri(2, 1, 3);
+		for (int32 K = 0; K < 4; ++K)
+		{
+			Mesh.Normals[Group].Add(Normal);
+		}
+	};
+
+	// Caja vertical (pilar): base en Bottom, alto Height, lado Size, girada según Dir.
+	auto AddPillar = [&](const FVector& Bottom, double Height, double Size, const FVector2D& Dir)
+	{
+		const FVector Along(Dir.X * Size * 0.5, Dir.Y * Size * 0.5, 0.0);
+		const FVector Across(-Dir.Y * Size * 0.5, Dir.X * Size * 0.5, 0.0);
+		const FVector Up(0.0, 0.0, Height);
+		const FVector Corners[4] = {Bottom - Along - Across, Bottom + Along - Across, Bottom + Along + Across, Bottom - Along + Across};
+		for (int32 K = 0; K < 4; ++K)
+		{
+			const FVector& P0 = Corners[K];
+			const FVector& P1 = Corners[(K + 1) % 4];
+			const FVector Out = ((P0 + P1) * 0.5 - Bottom).GetSafeNormal2D();
+			AddQuad(P0, P0 + Up, P1, P1 + Up, GroupConcrete, Out);
+		}
+		++Pillars;
+	};
+
+	// Tira sobre la calzada entre las distancias S0 y S1, corrida Offset (cm, + = derecha del
+	// dibujo), a Lift sobre la calzada. Ejemplo: borde derecho continuo de 15 cm a 5,5 m del eje.
+	auto AddStrip = [&](const FRoadLine& Line, double S0, double S1, double Offset, double Width, int32 Group, double Lift)
+	{
+		if (S1 - S0 < 1.0)
+		{
+			return;
+		}
+		TArray<double> Stops = {S0};
+		for (double D : Line.Dist)
+		{
+			if (D > S0 && D < S1)
+			{
+				Stops.Add(D);
+			}
+		}
+		Stops.Add(S1);
+		FVector2D PA, NA;
+		double ZA, GA;
+		Line.Sample(Stops[0], PA, NA, ZA, GA);
+		for (int32 I = 1; I < Stops.Num(); ++I)
+		{
+			FVector2D PB, NB;
+			double ZB, GB;
+			Line.Sample(Stops[I], PB, NB, ZB, GB);
+			const FVector2D A0 = PA + NA * (Offset - Width * 0.5), A1 = PA + NA * (Offset + Width * 0.5);
+			const FVector2D B0 = PB + NB * (Offset - Width * 0.5), B1 = PB + NB * (Offset + Width * 0.5);
+			AddQuad(FVector(A0, ZA + Lift), FVector(A1, ZA + Lift), FVector(B0, ZB + Lift), FVector(B1, ZB + Lift), Group, FVector::UpVector);
+			PA = PB;
+			NA = NB;
+			ZA = ZB;
+		}
+		if (Group == GroupWhite || Group == GroupYellow)
+		{
+			PaintKm += (S1 - S0) / 100000.0;
+		}
+	};
+
+	// Línea discontinua (trazos de DashM cada DashM + GapM) dentro de los intervalos permitidos.
+	auto AddDashed = [&](const FRoadLine& Line, const TArray<FVector2D>& Allowed, double Offset, double Width, int32 Group, double Lift)
+	{
+		const double Dash = Style.DashM * 100.0;
+		const double Module = (Style.DashM + Style.GapM) * 100.0;
+		for (const FVector2D& Range : Allowed)
+		{
+			for (double S = FMath::CeilToDouble(Range.X / Module) * Module; S < Range.Y; S += Module)
+			{
+				AddStrip(Line, S, FMath::Min(S + Dash, Range.Y), Offset, Width, Group, Lift);
+			}
+		}
+	};
+
+	for (const TSharedPtr<FJsonValue>& EdgeValue : Edges)
+	{
+		const TSharedPtr<FJsonObject> Edge = EdgeValue->AsObject();
+		FString Class = Edge->GetStringField(TEXT("highway"));
+		Class.RemoveFromEnd(TEXT("_link"));
+		const FRoadClassProfile* Found = Profiles.Find(Class);
+		const FRoadClassProfile& Profile = Found ? *Found : (Profiles.Contains(TEXT("default")) ? Profiles[TEXT("default")] : Fallback);
+		const FString Surface = Edge->GetStringField(TEXT("surface"));
+		const bool bPaved = !(Surface == TEXT("unpaved") || Surface == TEXT("dirt") || Surface == TEXT("gravel")
+			|| Surface == TEXT("ground") || Surface == TEXT("compacted") || Surface == TEXT("earth") || Surface == TEXT("sand"));
+		const int32 Lanes = FMath::Max(1, static_cast<int32>(Edge->GetNumberField(TEXT("lanes"))));
+		const double LaneW = Profile.LaneWidthM * 100.0;
+		const double Extra = Profile.ExtraWidthM * 100.0;
+		const double Width = Lanes * LaneW + Extra;
+		const double ClassLift = Profile.HeightM * 100.0;   // separa las calzadas que se cruzan a nivel
+		const bool bOneway = Edge->GetBoolField(TEXT("oneway"));
+		const bool bReversed = Edge->GetBoolField(TEXT("reversed"));
+		const bool bBridge = Edge->GetBoolField(TEXT("bridge"));
+		FString BridgeKind;
+		Edge->TryGetStringField(TEXT("bridge_kind"), BridgeKind);
+		const bool bDeck = bBridge;   // tablero de puente (viaducto o sobre agua)
+
+		// Eje en cm de Unreal (X = este, Y = sur), con altura de calzada y de campo por punto (si
+		// build_terrain.py las calculó; si no, plano). Puntos cada 50 m como máximo.
+		FRoadLine Line;
+		const TArray<TSharedPtr<FJsonValue>>& Xy = Edge->GetArrayField(TEXT("xy"));
+		const TArray<TSharedPtr<FJsonValue>>* ZValues = nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* GValues = nullptr;
+		const bool bHasZ = Edge->TryGetArrayField(TEXT("z"), ZValues) && Edge->TryGetArrayField(TEXT("zg"), GValues)
+			&& ZValues->Num() == Xy.Num() && GValues->Num() == Xy.Num();
+		for (int32 Index = 0; Index < Xy.Num(); ++Index)
+		{
+			const FVector2D P = Point2(Xy[Index]);
+			const FVector2D Unreal(P.X * 100.0, -P.Y * 100.0);
+			const double Z = (bHasZ ? (*ZValues)[Index]->AsNumber() * 100.0 : 0.0) + ClassLift;
+			const double G = bHasZ ? (*GValues)[Index]->AsNumber() * 100.0 : 0.0;
+			if (Index > 0)
+			{
+				const FVector2D Prev = Line.Points.Last();
+				const double PrevZ = Line.Z.Last(), PrevG = Line.Ground.Last();
+				const int32 Steps = FMath::CeilToInt(FVector2D::Distance(Prev, Unreal) / 5000.0);
+				for (int32 Step = 1; Step < Steps; ++Step)
+				{
+					const double T = Step / static_cast<double>(Steps);
+					Line.Points.Add(FMath::Lerp(Prev, Unreal, T));
+					Line.Z.Add(FMath::Lerp(PrevZ, Z, T));
+					Line.Ground.Add(FMath::Lerp(PrevG, G, T));
+				}
+			}
+			if (Line.Points.IsEmpty() || FVector2D::Distance(Line.Points.Last(), Unreal) > 1.0)
+			{
+				Line.Points.Add(Unreal);
+				Line.Z.Add(Z);
+				Line.Ground.Add(G);
+			}
+		}
+		if (Line.Points.Num() < 2)
+		{
+			continue;
+		}
+		TotalKm += Edge->GetNumberField(TEXT("length_m")) / 1000.0;
+
+		// Normales con inglete (sin pasarse del doble en curvas muy cerradas) y distancias.
+		const int32 N = Line.Points.Num();
+		for (int32 Index = 0; Index < N; ++Index)
+		{
+			const FVector2D DirIn = (Line.Points[Index] - Line.Points[FMath::Max(Index - 1, 0)]).GetSafeNormal();
+			const FVector2D DirOut = (Line.Points[FMath::Min(Index + 1, N - 1)] - Line.Points[Index]).GetSafeNormal();
+			FVector2D Dir = (DirIn + DirOut).GetSafeNormal();
+			if (Dir.IsNearlyZero())
+			{
+				Dir = DirOut.IsNearlyZero() ? DirIn : DirOut;
+			}
+			const FVector2D Normal(-Dir.Y, Dir.X);
+			const FVector2D RefOut = DirOut.IsNearlyZero() ? DirIn : DirOut;
+			const double Miter = FMath::Clamp(1.0 / FMath::Max(FVector2D::DotProduct(Normal, FVector2D(-RefOut.Y, RefOut.X)), 0.5), 1.0, 2.0);
+			Line.Normals.Add(Normal * Miter);
+			Line.Dist.Add(Index == 0 ? 0.0 : Line.Dist.Last() + FVector2D::Distance(Line.Points[Index - 1], Line.Points[Index]));
+		}
+
+		// --- Calzada, y debajo: taludes del terraplén o el tablero del puente ---
+		const double Slope = Structures.SlopeRatio;
+		const double Deck = Structures.DeckThicknessM * 100.0;
+		for (int32 Index = 0; Index + 1 < N; ++Index)
+		{
+			const FVector2D& PA = Line.Points[Index];
+			const FVector2D& PB = Line.Points[Index + 1];
+			const FVector2D& NA = Line.Normals[Index];
+			const FVector2D& NB = Line.Normals[Index + 1];
+			const double ZA = Line.Z[Index], ZB = Line.Z[Index + 1];
+			const FVector RA(PA + NA * Width * 0.5, ZA), LA(PA - NA * Width * 0.5, ZA);
+			const FVector RB(PB + NB * Width * 0.5, ZB), LB(PB - NB * Width * 0.5, ZB);
+			AddQuad(RA, LA, RB, LB, !bPaved ? GroupUnpaved : (Profile.bStreet ? GroupStreet : GroupPaved), FVector::UpVector);
+			if (!bHasZ)
+			{
+				continue;
+			}
+			for (const double Side : {1.0, -1.0})
+			{
+				const FVector2D OutA = NA.GetSafeNormal() * Side;
+				const FVector2D OutB = NB.GetSafeNormal() * Side;
+				const FVector TopA(PA + NA * Width * 0.5 * Side, ZA);
+				const FVector TopB(PB + NB * Width * 0.5 * Side, ZB);
+				if (bDeck)
+				{
+					// Costado del tablero (vertical, hacia afuera) y su panza (hacia abajo).
+					AddQuad(TopA, TopA - FVector(0, 0, Deck), TopB, TopB - FVector(0, 0, Deck), GroupConcrete, FVector(OutA, 0.0));
+					continue;
+				}
+				// Talud: desde el borde de la calzada hasta el campo (y 30 cm bajo tierra), con
+				// SlopeRatio de ancho por metro de alto. Ejemplo: terraplén de 0,8 m -> 2,4 m de talud.
+				const double HA = FMath::Max(ZA - Line.Ground[Index], 0.0);
+				const double HB = FMath::Max(ZB - Line.Ground[Index + 1], 0.0);
+				const FVector FootA(PA + NA * Width * 0.5 * Side + OutA * (HA * Slope + 30.0), Line.Ground[Index] - 30.0);
+				const FVector FootB(PB + NB * Width * 0.5 * Side + OutB * (HB * Slope + 30.0), Line.Ground[Index + 1] - 30.0);
+				AddQuad(TopA, FootA, TopB, FootB, GroupEmbankment, FVector(OutA * 0.3, 1.0));
+			}
+			if (bDeck)
+			{
+				AddQuad(RA - FVector(0, 0, Deck), LA - FVector(0, 0, Deck), RB - FVector(0, 0, Deck), LB - FVector(0, 0, Deck),
+					GroupConcrete, -FVector::UpVector);
+			}
+		}
+
+		if (bDeck && bHasZ)
+		{
+			// Barandas de hormigón a los dos lados (cara de adentro, techo, cara de afuera).
+			const double BarrierW = Structures.BarrierWidthM * 100.0;
+			const double BarrierH = Structures.BarrierHeightM * 100.0;
+			for (const double Side : {1.0, -1.0})
+			{
+				const double Outer = Side * Width * 0.5;
+				const double Inner = Side * (Width * 0.5 - BarrierW);
+				AddStrip(Line, 0.0, Line.Length(), (Outer + Inner) * 0.5, BarrierW, GroupConcrete, BarrierH);
+				for (int32 Index = 0; Index + 1 < N; ++Index)
+				{
+					const FVector2D& NA = Line.Normals[Index];
+					const FVector2D& NB = Line.Normals[Index + 1];
+					for (const double Offset : {Inner, Outer})
+					{
+						const FVector A(Line.Points[Index] + NA * Offset, Line.Z[Index]);
+						const FVector B(Line.Points[Index + 1] + NB * Offset, Line.Z[Index + 1]);
+						const double Facing = (Offset == Outer ? 1.0 : -1.0) * Side;
+						AddQuad(A, A + FVector(0, 0, BarrierH), B, B + FVector(0, 0, BarrierH), GroupConcrete, FVector(NA.GetSafeNormal() * Facing, 0.0));
+					}
+				}
+			}
+			// Pilares en el eje cada PillarSpacingM donde el tablero queda alto sobre el campo.
+			const double Spacing = Structures.PillarSpacingM * 100.0;
+			for (double S = Spacing * 0.5; S < Line.Length(); S += Spacing)
+			{
+				FVector2D P, Nrm;
+				double Z, G;
+				Line.Sample(S, P, Nrm, Z, G);
+				const double Bottom = Z - Deck;
+				if (Bottom - G > Structures.PillarMinClearanceM * 100.0)
+				{
+					AddPillar(FVector(P, G - 100.0), Bottom - (G - 100.0), Structures.PillarSizeM * 100.0, FVector2D(-Nrm.Y, Nrm.X).GetSafeNormal());
+				}
+			}
+		}
+
+		if (!bPaved || !Profile.bMarkings || Profile.bStreet)
+		{
+			continue;
+		}
+
+		// --- Demarcación (Manual de Señalamiento Horizontal de la DNV) ---
+		const double Paint = Style.PaintHeightM * 100.0;
+		const double Edge_W = Profile.EdgeLineM * 100.0;
+		const double Lane_W = Profile.LaneLineM * 100.0;
+		// Sin pintura cerca de los cruces (nodos con 3 tramos o más).
+		const double Clear = Style.JunctionClearM * 100.0;
+		const double S0 = Degree.FindRef(Edge->GetStringField(TEXT("from"))) >= 3 ? Clear : 0.0;
+		const double S1 = Line.Length() - (Degree.FindRef(Edge->GetStringField(TEXT("to"))) >= 3 ? Clear : 0.0);
+		if (S1 - S0 < 100.0)
+		{
+			continue;
+		}
+		// "Derecha" del que circula: la del dibujo, o la otra si la mano única va al revés. En los
+		// puentes, las barandas ocupan el borde: las líneas de borde se corren hacia adentro.
+		const double Side = bReversed ? -1.0 : 1.0;
+		const double Inset = (bDeck && bHasZ) ? Structures.BarrierWidthM * 100.0 : 0.0;
+
+		if (bOneway)
+		{
+			// Calzada de mano única (autopista, autovía, ramas): banquina izquierda chica, derecha
+			// grande. Bordes continuos; entre carriles, trazos blancos.
+			// Ejemplo: autopista de 3 carriles -> borde izq. blanco, 2 líneas de carril, borde der. blanco.
+			const double LeftShoulder = FMath::Max(Extra * 0.25, Inset);
+			const double RightShoulder = FMath::Max(Extra * 0.75, Inset);
+			const double LeftEdge = -Width * 0.5 + LeftShoulder;
+			AddStrip(Line, S0, S1, Side * (LeftEdge + Edge_W * 0.5), Edge_W, Profile.bLeftEdgeYellow ? GroupYellow : GroupWhite, Paint);
+			AddStrip(Line, S0, S1, Side * (Width * 0.5 - RightShoulder - Edge_W * 0.5), Edge_W, GroupWhite, Paint);
+			for (int32 K = 1; K < Lanes; ++K)
+			{
+				AddDashed(Line, {FVector2D(S0, S1)}, Side * (LeftEdge + K * LaneW), Lane_W, GroupWhite, Paint);
+			}
+			continue;
+		}
+
+		// Doble mano: bordes blancos continuos; eje blanco discontinuo donde se puede pasar y doble
+		// amarilla continua donde no (curvas cerradas, puentes), extendida antes y después.
+		const double Shoulder = FMath::Max(Extra * 0.5, Inset);
+		const double EdgeOffset = Width * 0.5 - Shoulder - Edge_W * 0.5;
+		AddStrip(Line, S0, S1, EdgeOffset, Edge_W, GroupWhite, Paint);
+		AddStrip(Line, S0, S1, -EdgeOffset, Edge_W, GroupWhite, Paint);
+
+		TArray<FVector2D> NoPass;
+		const double Extend = Style.NoPassingExtendM * 100.0;
+		if (bBridge)
+		{
+			NoPass.Add(FVector2D(0.0, Line.Length()));
+		}
+		for (int32 Index = 1; Index + 1 < N; ++Index)
+		{
+			// Radio de la curva en este punto: largo / ángulo girado. Ejemplo: 20 m girando 3° -> 382 m.
+			const FVector2D In = Line.Points[Index] - Line.Points[Index - 1];
+			const FVector2D Out = Line.Points[Index + 1] - Line.Points[Index];
+			const double Angle = FMath::Acos(FMath::Clamp(FVector2D::DotProduct(In.GetSafeNormal(), Out.GetSafeNormal()), -1.0, 1.0));
+			const double Spacing = (In.Size() + Out.Size()) * 0.5;
+			if (Angle > 1e-4 && Spacing / Angle < Style.NoPassingRadiusM * 100.0)
+			{
+				NoPass.Add(FVector2D(Line.Dist[Index] - Extend, Line.Dist[Index] + Extend));
+			}
+		}
+		NoPass = MergeIntervals(NoPass);
+		TArray<FVector2D> Pass;
+		double Cursor = S0;
+		for (const FVector2D& R : NoPass)
+		{
+			const double A = FMath::Max(R.X, S0);
+			const double B = FMath::Min(R.Y, S1);
+			if (B <= A)
+			{
+				continue;
+			}
+			if (A > Cursor)
+			{
+				Pass.Add(FVector2D(Cursor, A));
+			}
+			const double Half = (Style.DoubleLineGapM * 100.0 + Lane_W) * 0.5;
+			AddStrip(Line, A, B, Half, Lane_W, GroupYellow, Paint);
+			AddStrip(Line, A, B, -Half, Lane_W, GroupYellow, Paint);
+			Cursor = FMath::Max(Cursor, B);
+		}
+		if (Cursor < S1)
+		{
+			Pass.Add(FVector2D(Cursor, S1));
+		}
+		AddDashed(Line, Pass, 0.0, Lane_W, GroupWhite, Paint);
+		// Rutas de 4 carriles o más sin separador: líneas de carril blancas a cada lado del eje.
+		for (int32 K = 1; K < Lanes / 2; ++K)
+		{
+			AddDashed(Line, {FVector2D(S0, S1)}, K * LaneW, Lane_W, GroupWhite, Paint);
+			AddDashed(Line, {FVector2D(S0, S1)}, -K * LaneW, Lane_W, GroupWhite, Paint);
+		}
+	}
+
+	UMaterialInterface* const GroupMaterials[GroupCount] = {PavedMaterial, UnpavedMaterial, WhitePaint, YellowPaint, EmbankmentMaterial,
+		ConcreteMaterial, StreetMaterial};
+	for (const TPair<FIntPoint, FCellMesh>& Pair : Cells)
+	{
+		Meshes.Add(WriteMesh(PackageFolder, FString::Printf(TEXT("SM_Road_%d_%d"), Pair.Key.X, Pair.Key.Y), Pair.Value,
+			GroupCount, GroupMaterials, GroupSlots, 400.f));
+		OutLocations.Add(FVector((Pair.Key.X + 0.5) * Cell, (Pair.Key.Y + 0.5) * Cell, 0.0));
+	}
+	UE_LOG(LogTemp, Log, TEXT("Rutas: %.1f km en %d mallas de %.0f m; %.1f km de líneas pintadas; %d pilares"),
+		TotalKm, Meshes.Num(), CellSizeM, PaintKm, Pillars);
+	return Meshes;
+}
+
+TArray<UStaticMesh*> UGeoImportLibrary::BuildTerrainMeshes(const FString& TerrainJsonFile, const FString& PackageFolder,
+	UMaterialInterface* Material, float HorizonCellM, float HorizonSpacingM, float HorizonDropM, TArray<FVector>& OutLocations)
+{
+	TArray<UStaticMesh*> Meshes;
+	OutLocations.Reset();
+	const TSharedPtr<FJsonObject> Header = LoadJson(TerrainJsonFile);
+	if (!Header)
+	{
+		return Meshes;
+	}
+	// Grilla de alturas (metros de la región: x este, y norte), en enteros de 16 bits.
+	const double X0 = Header->GetNumberField(TEXT("x0"));
+	const double Y0 = Header->GetNumberField(TEXT("y0"));
+	const double Spacing = Header->GetNumberField(TEXT("spacing_m"));
+	const int32 NX = static_cast<int32>(Header->GetNumberField(TEXT("nx")));
+	const int32 NY = static_cast<int32>(Header->GetNumberField(TEXT("ny")));
+	const double BaseM = Header->GetNumberField(TEXT("base_m"));
+	const double ScaleM = Header->GetNumberField(TEXT("scale_m"));
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::GetPath(TerrainJsonFile) / Header->GetStringField(TEXT("file"))))
+		|| Bytes.Num() != NX * NY * 2)
+	{
+		UE_LOG(LogTemp, Error, TEXT("Terreno: falta el archivo de alturas o no tiene %d x %d puntos"), NX, NY);
+		return Meshes;
+	}
+	const uint16* Heights = reinterpret_cast<const uint16*>(Bytes.GetData());
+
+	// Alto (cm) en un punto (metros de la región), bilineal. Ejemplo: (0, 0) -> el mojón de inicio.
+	auto HeightAt = [&](double X, double Y)
+	{
+		const double FX = FMath::Clamp((X - X0) / Spacing, 0.0, NX - 1.001);
+		const double FY = FMath::Clamp((Y - Y0) / Spacing, 0.0, NY - 1.001);
+		const int32 IX = FMath::FloorToInt(FX), IY = FMath::FloorToInt(FY);
+		const double TX = FX - IX, TY = FY - IY;
+		auto H = [&](int32 I, int32 J) { return BaseM + Heights[J * NX + I] * ScaleM; };
+		const double A = FMath::Lerp(H(IX, IY), H(IX + 1, IY), TX);
+		const double B = FMath::Lerp(H(IX, IY + 1), H(IX + 1, IY + 1), TX);
+		return FMath::Lerp(A, B, TY) * 100.0;
+	};
+
+	// Una celda cuadrada de Size metros con un punto cada Step metros (Drop: hundida, en cm).
+	auto BuildCell = [&](const FString& Name, double CX0, double CY0, double Size, double Step, double Drop)
+	{
+		const int32 Count = FMath::RoundToInt(Size / Step);
+		const FVector Center((CX0 + Size * 0.5) * 100.0, -(CY0 + Size * 0.5) * 100.0, 0.0);
+		FCellMesh Mesh;
+		TArray<FVector3f>& V = Mesh.Vertices[0];
+		for (int32 J = 0; J <= Count; ++J)
+		{
+			for (int32 I = 0; I <= Count; ++I)
+			{
+				const double X = CX0 + I * Step, Y = CY0 + J * Step;
+				V.Add(FVector3f(FVector(X * 100.0, -Y * 100.0, HeightAt(X, Y) - Drop) - Center));
+				// Normal por diferencias centrales (en Unreal la Y va al sur).
+				const double DX = (HeightAt(X + Step, Y) - HeightAt(X - Step, Y)) / (2.0 * Step * 100.0);
+				const double DY = (HeightAt(X, Y + Step) - HeightAt(X, Y - Step)) / (2.0 * Step * 100.0);
+				Mesh.Normals[0].Add(FVector3f(FVector(-DX, DY, 1.0).GetSafeNormal()));
+			}
+		}
+		const int32 Row = Count + 1;
+		for (int32 J = 0; J < Count; ++J)
+		{
+			for (int32 I = 0; I < Count; ++I)
+			{
+				const int32 A = J * Row + I, B = A + 1, C = A + Row, D = C + 1;
+				// Mismo criterio que las rutas: la cara de adelante da producto vectorial hacia abajo.
+				for (const FIntVector& Tri : {FIntVector(A, B, C), FIntVector(C, B, D)})
+				{
+					const FVector3f Cross = FVector3f::CrossProduct(V[Tri.Y] - V[Tri.X], V[Tri.Z] - V[Tri.X]);
+					if (Cross.Z <= 0.f)
+					{
+						Mesh.Indices[0].Append({Tri.X, Tri.Y, Tri.Z});
+					}
+					else
+					{
+						Mesh.Indices[0].Append({Tri.X, Tri.Z, Tri.Y});
+					}
+				}
+			}
+		}
+		const TCHAR* const Slots[1] = {TEXT("Ground")};
+		UMaterialInterface* const Materials[1] = {Material};
+		Meshes.Add(WriteMesh(PackageFolder, Name, Mesh, 1, Materials, Slots, 400.f));
+		OutLocations.Add(Center);
+	};
+
+	// Detalle: las celdas de la cabecera (cerca de las rutas).
+	const double DetailCell = Header->GetNumberField(TEXT("detail_cell_m"));
+	for (const TSharedPtr<FJsonValue>& Value : Header->GetArrayField(TEXT("detail_cells")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>& Key = Value->AsArray();
+		const int32 KX = static_cast<int32>(Key[0]->AsNumber()), KY = static_cast<int32>(Key[1]->AsNumber());
+		BuildCell(FString::Printf(TEXT("SM_Terrain_%d_%d"), KX, KY), KX * DetailCell, KY * DetailCell, DetailCell, Spacing, 0.0);
+	}
+	const int32 DetailCount = Meshes.Num();
+	// Horizonte: todo el rectángulo, con celdas grandes y hundidas (abajo del detalle).
+	const double XEnd = X0 + (NX - 1) * Spacing, YEnd = Y0 + (NY - 1) * Spacing;
+	int32 HK = 0;
+	for (double Y = Y0; Y < YEnd; Y += HorizonCellM)
+	{
+		for (double X = X0; X < XEnd; X += HorizonCellM)
+		{
+			BuildCell(FString::Printf(TEXT("SM_Horizon_%03d"), HK++), X, Y, HorizonCellM, HorizonSpacingM, HorizonDropM * 100.0);
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("Terreno: %d celdas de detalle (%.0f m, cada %.0f m) y %d de horizonte (%.0f m, cada %.0f m)"),
+		DetailCount, DetailCell, Spacing, Meshes.Num() - DetailCount, HorizonCellM, HorizonSpacingM);
+	return Meshes;
+}
+
+TArray<UStaticMesh*> UGeoImportLibrary::BuildTownMeshes(const FString& TownsJsonFile, const FString& PackageFolder,
+	UMaterialInterface* SidewalkMaterial, UMaterialInterface* WallMaterial, UMaterialInterface* RoofMaterial,
+	float CellSizeM, TArray<FVector>& OutLocations)
+{
+	TArray<UStaticMesh*> Meshes;
+	OutLocations.Reset();
+	const TSharedPtr<FJsonObject> Root = LoadJson(TownsJsonFile);
+	if (!Root)
+	{
+		return Meshes;
+	}
+	enum : int32 { Sidewalk = 0, Wall = 1, Roof = 2, Count = 3 };
+	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
+	const double Curb = Root->GetNumberField(TEXT("curb_m")) * 100.0;
+	TMap<FIntPoint, FCellMesh> Cells;
+
+	// Región (m, x este, y norte) -> Unreal (cm, Y al sur).
+	auto ToUnreal = [](double X, double Y, double Z) { return FVector(X * 100.0, -Y * 100.0, Z * 100.0); };
+	auto CellOf = [&](const FVector& P) { return FIntPoint(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell)); };
+	// Triángulo mirando hacia Facing (mismo criterio que las rutas: la cara de adelante da
+	// producto vectorial opuesto a hacia donde mira), en la celda Key.
+	auto AddTri = [&](const FIntPoint& Key, const FVector& P0, const FVector& P1, const FVector& P2, int32 Group, const FVector& Facing)
+	{
+		const FVector Center((Key.X + 0.5) * Cell, (Key.Y + 0.5) * Cell, 0.0);
+		FCellMesh& Mesh = Cells.FindOrAdd(Key);
+		TArray<FVector3f>& V = Mesh.Vertices[Group];
+		const int32 Base = V.Num();
+		V.Add(FVector3f(P0 - Center));
+		V.Add(FVector3f(P1 - Center));
+		V.Add(FVector3f(P2 - Center));
+		const FVector3f Cross = FVector3f::CrossProduct(V[Base + 1] - V[Base], V[Base + 2] - V[Base]);
+		const bool bKeep = FVector3f::DotProduct(Cross, FVector3f(Facing)) <= 0.f;
+		Mesh.Indices[Group].Append(bKeep ? TArray<int32>{Base, Base + 1, Base + 2} : TArray<int32>{Base, Base + 2, Base + 1});
+		const FVector3f Normal = (bKeep ? -Cross : Cross).GetSafeNormal();
+		Mesh.Normals[Group].Append({Normal, Normal, Normal});
+	};
+	// Pared vertical de A a B (en el piso), de Z0 a Z1, mirando hacia afuera del polígono.
+	auto AddWall = [&](const FIntPoint& Key, const FVector2D& A, const FVector2D& B, double Z0, double Z1, int32 Group, bool bCCW)
+	{
+		const FVector2D Edge = B - A;
+		// Afuera, en metros de la región (x este, y norte): a la derecha del lado si el anillo
+		// va antihorario. En Unreal la Y se invierte.
+		const FVector2D Out = bCCW ? FVector2D(Edge.Y, -Edge.X) : FVector2D(-Edge.Y, Edge.X);
+		const FVector Facing(Out.X, -Out.Y, 0.0);
+		const FVector A0 = ToUnreal(A.X, A.Y, Z0), A1 = ToUnreal(A.X, A.Y, Z1);
+		const FVector B0 = ToUnreal(B.X, B.Y, Z0), B1 = ToUnreal(B.X, B.Y, Z1);
+		AddTri(Key, A0, A1, B0, Group, Facing);
+		AddTri(Key, B0, A1, B1, Group, Facing);
+	};
+	auto IsCCW = [](const TArray<FVector2D>& Ring)
+	{
+		double Area = 0.0;
+		for (int32 I = 0; I < Ring.Num(); ++I)
+		{
+			const FVector2D& P = Ring[I];
+			const FVector2D& Q = Ring[(I + 1) % Ring.Num()];
+			Area += P.X * Q.Y - Q.X * P.Y;
+		}
+		return Area > 0.0;
+	};
+
+	// --- Manzanas: vereda (techo) y cordón alrededor ---
+	int32 BlockCount = 0;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("blocks")))
+	{
+		const TSharedPtr<FJsonObject> Block = Value->AsObject();
+		TArray<FVector> Pts;
+		for (const TSharedPtr<FJsonValue>& P : Block->GetArrayField(TEXT("pts")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>& C = P->AsArray();
+			Pts.Add(ToUnreal(C[0]->AsNumber(), C[1]->AsNumber(), C[2]->AsNumber()));
+		}
+		if (Pts.Num() < 3)
+		{
+			continue;
+		}
+		FVector Mid = FVector::ZeroVector;
+		for (const FVector& P : Pts)
+		{
+			Mid += P;
+		}
+		const FIntPoint Key = CellOf(Mid / Pts.Num());
+		const TArray<TSharedPtr<FJsonValue>>& Tris = Block->GetArrayField(TEXT("tris"));
+		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		{
+			AddTri(Key, Pts[static_cast<int32>(Tris[T]->AsNumber())], Pts[static_cast<int32>(Tris[T + 1]->AsNumber())],
+				Pts[static_cast<int32>(Tris[T + 2]->AsNumber())], Sidewalk, FVector::UpVector);
+		}
+		// Cordón: el anillo de afuera (los primeros "ring" puntos), del borde de la vereda hasta 30
+		// cm bajo la calle.
+		const int32 RingCount = FMath::Min(static_cast<int32>(Block->GetNumberField(TEXT("ring"))), Pts.Num());
+		TArray<FVector2D> Ring;
+		for (int32 I = 0; I < RingCount; ++I)
+		{
+			Ring.Add(FVector2D(Pts[I].X / 100.0, -Pts[I].Y / 100.0));
+		}
+		const bool bCCW = IsCCW(Ring);
+		for (int32 I = 0; I < RingCount; ++I)
+		{
+			const int32 J = (I + 1) % RingCount;
+			const double Z = FMath::Min(Pts[I].Z, Pts[J].Z) / 100.0;
+			AddWall(Key, Ring[I], Ring[J], Z - Curb / 100.0 - 0.3, Z, Sidewalk, bCCW);
+		}
+		++BlockCount;
+	}
+
+	// --- Edificios de OSM: paredes y techo plano ---
+	int32 BuildingCount = 0;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("buildings")))
+	{
+		const TSharedPtr<FJsonObject> Building = Value->AsObject();
+		const double Z0 = Building->GetNumberField(TEXT("z"));
+		const double Z1 = Z0 + Building->GetNumberField(TEXT("h"));
+		TArray<FVector2D> Ring;
+		for (const TSharedPtr<FJsonValue>& P : Building->GetArrayField(TEXT("pts")))
+		{
+			Ring.Add(Point2(P));
+		}
+		if (Ring.Num() < 3)
+		{
+			continue;
+		}
+		const FIntPoint Key = CellOf(ToUnreal(Ring[0].X, Ring[0].Y, Z0));
+		const bool bCCW = IsCCW(Ring);
+		for (int32 I = 0; I < Ring.Num(); ++I)
+		{
+			AddWall(Key, Ring[I], Ring[(I + 1) % Ring.Num()], Z0 - 1.0, Z1, Wall, bCCW);
+		}
+		const TArray<TSharedPtr<FJsonValue>>& Tris = Building->GetArrayField(TEXT("tris"));
+		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		{
+			const FVector2D& A = Ring[static_cast<int32>(Tris[T]->AsNumber())];
+			const FVector2D& B = Ring[static_cast<int32>(Tris[T + 1]->AsNumber())];
+			const FVector2D& C = Ring[static_cast<int32>(Tris[T + 2]->AsNumber())];
+			AddTri(Key, ToUnreal(A.X, A.Y, Z1), ToUnreal(B.X, B.Y, Z1), ToUnreal(C.X, C.Y, Z1), Roof, FVector::UpVector);
+		}
+		++BuildingCount;
+	}
+
+	const TCHAR* const Slots[Count] = {TEXT("Sidewalk"), TEXT("Wall"), TEXT("Roof")};
+	UMaterialInterface* const Materials[Count] = {SidewalkMaterial, WallMaterial, RoofMaterial};
+	for (const TPair<FIntPoint, FCellMesh>& Pair : Cells)
+	{
+		Meshes.Add(WriteMesh(PackageFolder, FString::Printf(TEXT("SM_Town_%d_%d"), Pair.Key.X, Pair.Key.Y), Pair.Value,
+			Count, Materials, Slots, 400.f));
+		OutLocations.Add(FVector((Pair.Key.X + 0.5) * Cell, (Pair.Key.Y + 0.5) * Cell, 0.0));
+	}
+	UE_LOG(LogTemp, Log, TEXT("Pueblos: %d manzanas y %d edificios en %d mallas"), BlockCount, BuildingCount, Meshes.Num());
+	return Meshes;
+}
+
+int32 UGeoImportLibrary::SpawnHouseInstances(UObject* WorldContextObject, const FString& TownsJsonFile, const FString& PackageFolder,
+	UMaterialInterface* Material, float CellSizeM, const FString& FolderPath)
+{
+	UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	const TSharedPtr<FJsonObject> Root = LoadJson(TownsJsonFile);
+	if (!World || !Root)
+	{
+		return 0;
+	}
+	// Caja de 1 m de lado con la base en el piso (el centro abajo): se escala a frente x fondo x alto.
+	FCellMesh Box;
+	const FVector Corners[8] = {{-50, -50, 0}, {50, -50, 0}, {50, 50, 0}, {-50, 50, 0}, {-50, -50, 100}, {50, -50, 100}, {50, 50, 100}, {-50, 50, 100}};
+	auto Face = [&](int32 A, int32 B, int32 C, int32 D, const FVector& Facing)
+	{
+		for (const FIntVector& Tri : {FIntVector(A, B, C), FIntVector(A, C, D)})
+		{
+			TArray<FVector3f>& V = Box.Vertices[0];
+			const int32 Base = V.Num();
+			V.Append({FVector3f(Corners[Tri.X]), FVector3f(Corners[Tri.Y]), FVector3f(Corners[Tri.Z])});
+			const FVector3f Cross = FVector3f::CrossProduct(V[Base + 1] - V[Base], V[Base + 2] - V[Base]);
+			const bool bKeep = FVector3f::DotProduct(Cross, FVector3f(Facing)) <= 0.f;
+			Box.Indices[0].Append(bKeep ? TArray<int32>{Base, Base + 1, Base + 2} : TArray<int32>{Base, Base + 2, Base + 1});
+			const FVector3f N = FVector3f(Facing);
+			Box.Normals[0].Append({N, N, N});
+		}
+	};
+	Face(4, 5, 6, 7, FVector::UpVector);
+	Face(0, 1, 5, 4, -FVector::RightVector);
+	Face(1, 2, 6, 5, FVector::ForwardVector);
+	Face(2, 3, 7, 6, FVector::RightVector);
+	Face(3, 0, 4, 7, -FVector::ForwardVector);
+	const TCHAR* const Slots[1] = {TEXT("House")};
+	UMaterialInterface* const Materials[1] = {Material};
+	UStaticMesh* BoxMesh = WriteMesh(PackageFolder, TEXT("SM_HouseBox"), Box, 1, Materials, Slots, 300.f);
+
+	// Casas por celda: [x, y, z, giro, frente, fondo, alto] (metros, giro antihorario desde el este).
+	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
+	TMap<FIntPoint, TArray<FTransform>> ByCell;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("houses")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>& H = Value->AsArray();
+		const FVector Location(H[0]->AsNumber() * 100.0, -H[1]->AsNumber() * 100.0, H[2]->AsNumber() * 100.0 - 100.0);
+		// En Unreal la Y va al sur: el giro antihorario de la región es horario acá.
+		const FRotator Rotation(0.0, -H[3]->AsNumber(), 0.0);
+		const FVector Scale(H[4]->AsNumber(), H[5]->AsNumber(), H[6]->AsNumber() + 1.0);   // +1 m enterrado
+		ByCell.FindOrAdd(FIntPoint(FMath::FloorToInt(Location.X / Cell), FMath::FloorToInt(Location.Y / Cell)))
+			.Add(FTransform(Rotation, Location, Scale));
+	}
+	int32 Total = 0;
+	for (TPair<FIntPoint, TArray<FTransform>>& Pair : ByCell)
+	{
+		const FVector Center((Pair.Key.X + 0.5) * Cell, (Pair.Key.Y + 0.5) * Cell, 0.0);
+		AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Center));
+		UInstancedStaticMeshComponent* Instances = NewObject<UInstancedStaticMeshComponent>(Actor, TEXT("Houses"));
+		Instances->SetMobility(EComponentMobility::Static);
+		Instances->SetStaticMesh(BoxMesh);
+		Instances->SetVisibleInRayTracing(false);
+		Actor->SetRootComponent(Instances);
+		Actor->AddInstanceComponent(Instances);
+		Instances->RegisterComponent();
+		Actor->SetActorLocation(Center);
+		for (FTransform& T : Pair.Value)
+		{
+			T.SetLocation(T.GetLocation() - Center);
+		}
+		Instances->AddInstances(Pair.Value, false);
+		Actor->SetActorLabel(FString::Printf(TEXT("Houses_%d_%d"), Pair.Key.X, Pair.Key.Y));
+		Actor->SetFolderPath(FName(*FolderPath));
+		Total += Pair.Value.Num();
+	}
+	UE_LOG(LogTemp, Log, TEXT("Casas generadas: %d en %d celdas"), Total, ByCell.Num());
+	return Total;
+}
