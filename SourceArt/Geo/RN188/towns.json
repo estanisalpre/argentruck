@@ -1,0 +1,92 @@
+[
+ {
+  "name": "Junín",
+  "place": "city",
+  "population": 101500,
+  "lonlat": [
+   -60.9461678,
+   -34.5934412
+  ],
+  "xy": [
+   -5665.6,
+   -8231.0
+  ],
+  "radius_m": 5000,
+  "distance_m": 2923
+ },
+ {
+  "name": "Lincoln",
+  "place": "town",
+  "population": 28051,
+  "lonlat": [
+   -61.5296207,
+   -34.8683517
+  ],
+  "xy": [
+   -59098.4,
+   -38734.3
+  ],
+  "radius_m": 3000,
+  "distance_m": 3237
+ },
+ {
+  "name": "Agustín Roca",
+  "place": "village",
+  "population": 995,
+  "lonlat": [
+   -60.8639778,
+   -34.5084976
+  ],
+  "xy": [
+   1908.2,
+   1168.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 3396
+ },
+ {
+  "name": "Bayauca",
+  "place": "village",
+  "population": 516,
+  "lonlat": [
+   -61.2872531,
+   -34.8675174
+  ],
+  "xy": [
+   -36937.7,
+   -38601.6
+  ],
+  "radius_m": 1200,
+  "distance_m": 7983
+ },
+ {
+  "name": "Saforcada",
+  "place": "village",
+  "population": 431,
+  "lonlat": [
+   -61.0744564,
+   -34.5727568
+  ],
+  "xy": [
+   -17431.1,
+   -5911.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 6139
+ },
+ {
+  "name": "Balneario Laguna de Gómez",
+  "place": "village",
+  "population": 230,
+  "lonlat": [
+   -61.0188359,
+   -34.6595073
+  ],
+  "xy": [
+   -12347.2,
+   -15543.8
+  ],
+  "radius_m": 1200,
+  "distance_m": 4285
+ }
+]
