@@ -28,6 +28,7 @@
 #include "Core/SaveGameSubsystem.h"
 #include "Gameplay/Jobs/DeliveryBay.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Geo/GeoReference.h"
 
 void AArgenTruckHUD::DrawHUD()
 {
@@ -155,6 +156,23 @@ void AArgenTruckHUD::DrawHUD()
 			Canvas->ClipY - 40.f, FLinearColor(1.f, 1.f, 1.f, 0.6f));
 	}
 
+	// Cámara libre (Alt): velocidad, dónde se está y las teclas. Ejemplo:
+	// "CÁMARA LIBRE  -  400 km/h  -  RN 8, km 112".
+	if (const AArgenTruckPlayerController* FreePC = Cast<AArgenTruckPlayerController>(PlayerOwner); FreePC && FreePC->IsFreeCamera())
+	{
+		FString Line = FString::Printf(TEXT("CÁMARA LIBRE  -  %.0f km/h"), FreePC->GetFreeCameraSpeedKmh());
+		int32 Km = 0;
+		float Meters = 0.f;
+		if (const AGeoReference* Geo = AGeoReference::Get(this); Geo && Geo->FindNearestKmPost(FreePC->GetFreeCameraLocation(), Km, Meters) && Meters < 3000.f)
+		{
+			Line += FString::Printf(TEXT("  -  %s, km %d"), *Geo->RouteRef, Km);
+		}
+		DrawCenteredText(FText::FromString(Line), 70.f, FLinearColor(1.f, 0.85f, 0.2f));
+		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "FreeCamHelp",
+			"Teclado numérico: [8/2] Subir/Bajar  [5/0] Adelante/Atrás  [4/6] Izquierda/Derecha  [Rueda] Velocidad  [9] Traer el camión acá  [Alt] Salir"),
+			Canvas->ClipY - 34.f, FLinearColor(1.f, 1.f, 1.f, 0.85f));
+	}
+
 	DrawJobInfo();
 	DrawNeeds();
 	DrawShopMenu();
@@ -185,6 +203,9 @@ void AArgenTruckHUD::DrawHUD()
 
 	// Tabla con la carta de porte (TAB): lo último, así queda encima de todo.
 	DrawClipboard();
+
+	// Mapa de la Argentina (M): encima de todo.
+	DrawCountryMap();
 }
 
 void AArgenTruckHUD::DrawCenteredText(const FText& Text, float Y, const FLinearColor& Color)

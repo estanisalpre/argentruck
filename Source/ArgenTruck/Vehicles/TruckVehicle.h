@@ -282,6 +282,14 @@ public:
 	UFUNCTION(BlueprintPure, Category="Truck|Coupling")
 	ATrailerVehicle* GetCoupledTrailer() const { return CoupledTrailer.Get(); }
 
+	/**
+	 * Reacomoda el camión (tecla ENTER): lo pone derecho sobre el piso donde está, mirando hacia
+	 * donde apuntaba, y quieto. Si lleva el semi enganchado, lo alinea detrás. Para cuando se
+	 * vuelca o queda trabado. Ejemplo: volcado de costado en la banquina -> aparece parado ahí.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Truck")
+	void ResetUpright();
+
 	/** Semi que se puede enganchar ahora (quinta rueda cerca del perno rey), o nulo. Lo usa el HUD. */
 	UFUNCTION(BlueprintPure, Category="Truck|Coupling")
 	ATrailerVehicle* GetCouplingCandidate() const { return CouplingCandidate.Get(); }

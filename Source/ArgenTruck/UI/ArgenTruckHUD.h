@@ -44,6 +44,21 @@ private:
 	 */
 	void DrawClipboard();
 
+	/**
+	 * Mapa de la Argentina (M): país, provincias, rutas nacionales, ciudades y "Estás acá".
+	 * Está en ArgenTruckHUD_Map.cpp (D-041).
+	 */
+	void DrawCountryMap();
+
+	/** Datos del mapa (se cargan la primera vez que se abre). */
+	UPROPERTY(Transient)
+	TObjectPtr<class UCountryMapData> CountryMap;
+
+	/** Fundido del mapa (0 = cerrado, 1 = abierto) y zoom/paneo suavizados. */
+	float MapFade = 0.f;
+	float MapZoomShown = 1.f;
+	FVector2D MapPanShown = FVector2D::ZeroVector;
+
 	/** Animación de la tabla: 0 = guardada, 1 = afuera. */
 	float ClipboardSlide = 0.f;
 

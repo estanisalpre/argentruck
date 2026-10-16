@@ -1,0 +1,392 @@
+[
+ {
+  "name": "Pergamino",
+  "place": "city",
+  "population": 104086,
+  "lonlat": [
+   -60.575046,
+   -33.897495
+  ],
+  "xy": [
+   -153465.5,
+   61288.7
+  ],
+  "radius_m": 4000,
+  "distance_m": 3702
+ },
+ {
+  "name": "Pilar",
+  "place": "town",
+  "population": 81120,
+  "lonlat": [
+   -58.9141609,
+   -34.4570918
+  ],
+  "xy": [
+   -333.0,
+   -759.4
+  ],
+  "radius_m": 2500,
+  "distance_m": 687
+ },
+ {
+  "name": "Villa Rosa",
+  "place": "town",
+  "population": 45000,
+  "lonlat": [
+   -58.8728455,
+   -34.4165836
+  ],
+  "xy": [
+   3501.4,
+   3703.1
+  ],
+  "radius_m": 2500,
+  "distance_m": 5115
+ },
+ {
+  "name": "Arrecifes",
+  "place": "town",
+  "population": 26400,
+  "lonlat": [
+   -60.108738,
+   -34.0674983
+  ],
+  "xy": [
+   -110262.6,
+   42690.0
+  ],
+  "radius_m": 2500,
+  "distance_m": 3263
+ },
+ {
+  "name": "San Antonio de Areco",
+  "place": "town",
+  "population": 19768,
+  "lonlat": [
+   -59.4734187,
+   -34.2437294
+  ],
+  "xy": [
+   -51663.5,
+   23178.7
+  ],
+  "radius_m": 2500,
+  "distance_m": 1759
+ },
+ {
+  "name": "Capitán Sarmiento",
+  "place": "town",
+  "population": 13088,
+  "lonlat": [
+   -59.7936199,
+   -34.171201
+  ],
+  "xy": [
+   -81165.8,
+   31250.8
+  ],
+  "radius_m": 2500,
+  "distance_m": 2016
+ },
+ {
+  "name": "Pavón",
+  "place": "village",
+  "population": 8008,
+  "lonlat": [
+   -59.0426333,
+   -34.3807747
+  ],
+  "xy": [
+   -12081.2,
+   7793.8
+  ],
+  "radius_m": 1200,
+  "distance_m": 1161
+ },
+ {
+  "name": "Los Cardales",
+  "place": "village",
+  "population": 5342,
+  "lonlat": [
+   -58.9873067,
+   -34.3302621
+  ],
+  "xy": [
+   -6951.9,
+   13361.6
+  ],
+  "radius_m": 1200,
+  "distance_m": 7754
+ },
+ {
+  "name": "Manzanares",
+  "place": "village",
+  "population": 5000,
+  "lonlat": [
+   -59.0069163,
+   -34.4519717
+  ],
+  "xy": [
+   -8852.2,
+   -127.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 2520
+ },
+ {
+  "name": "Torres",
+  "place": "village",
+  "population": 2466,
+  "lonlat": [
+   -59.1270662,
+   -34.4308421
+  ],
+  "xy": [
+   -19879.5,
+   2288.8
+  ],
+  "radius_m": 1200,
+  "distance_m": 6113
+ },
+ {
+  "name": "Parada Robles",
+  "place": "village",
+  "population": 1621,
+  "lonlat": [
+   -59.1237657,
+   -34.3740382
+  ],
+  "xy": [
+   -19538.7,
+   8588.4
+  ],
+  "radius_m": 1200,
+  "distance_m": 120
+ },
+ {
+  "name": "Parada Orlando",
+  "place": "village",
+  "population": 1207,
+  "lonlat": [
+   -59.077576,
+   -34.3265142
+  ],
+  "xy": [
+   -15256.6,
+   13834.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 6108
+ },
+ {
+  "name": "Solís",
+  "place": "village",
+  "population": 1001,
+  "lonlat": [
+   -59.3236461,
+   -34.2979991
+  ],
+  "xy": [
+   -37890.2,
+   17114.3
+  ],
+  "radius_m": 1200,
+  "distance_m": 380
+ },
+ {
+  "name": "Urquiza",
+  "place": "village",
+  "population": 976,
+  "lonlat": [
+   -60.3828733,
+   -33.9242527
+  ],
+  "xy": [
+   -135670.8,
+   58450.9
+  ],
+  "radius_m": 1200,
+  "distance_m": 3395
+ },
+ {
+  "name": "Todd",
+  "place": "village",
+  "population": 732,
+  "lonlat": [
+   -60.1545554,
+   -34.0311992
+  ],
+  "xy": [
+   -114509.0,
+   46699.7
+  ],
+  "radius_m": 1200,
+  "distance_m": 758
+ },
+ {
+  "name": "Duggan",
+  "place": "village",
+  "population": 573,
+  "lonlat": [
+   -59.6379992,
+   -34.2116824
+  ],
+  "xy": [
+   -66821.6,
+   26759.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 2903
+ },
+ {
+  "name": "Viña",
+  "place": "village",
+  "population": 464,
+  "lonlat": [
+   -60.2261382,
+   -33.990645
+  ],
+  "xy": [
+   -121141.8,
+   51168.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 952
+ },
+ {
+  "name": "Fontezuela",
+  "place": "village",
+  "population": 365,
+  "lonlat": [
+   -60.4590673,
+   -33.9116775
+  ],
+  "xy": [
+   -142726.3,
+   59798.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 2409
+ },
+ {
+  "name": "Arroyo de la Cruz",
+  "place": "village",
+  "population": 243,
+  "lonlat": [
+   -59.1148887,
+   -34.3333188
+  ],
+  "xy": [
+   -18695.0,
+   13100.5
+  ],
+  "radius_m": 1200,
+  "distance_m": 4444
+ },
+ {
+  "name": "Diego Gaynor",
+  "place": "village",
+  "population": 236,
+  "lonlat": [
+   -59.2227142,
+   -34.2885844
+  ],
+  "xy": [
+   -28593.0,
+   18117.3
+  ],
+  "radius_m": 1200,
+  "distance_m": 4907
+ },
+ {
+  "name": "La Luisa",
+  "place": "village",
+  "population": 230,
+  "lonlat": [
+   -59.9301153,
+   -34.1301857
+  ],
+  "xy": [
+   -93759.7,
+   35783.7
+  ],
+  "radius_m": 1200,
+  "distance_m": 1223
+ },
+ {
+  "name": "Fátima",
+  "place": "village",
+  "population": 0,
+  "lonlat": [
+   -58.9899009,
+   -34.4347633
+  ],
+  "xy": [
+   -7274.7,
+   1770.7
+  ],
+  "radius_m": 1200,
+  "distance_m": 54
+ },
+ {
+  "name": "La Lonja",
+  "place": "town",
+  "population": 0,
+  "lonlat": [
+   -58.8394642,
+   -34.4508334
+  ],
+  "xy": [
+   6537.0,
+   -122.7
+  ],
+  "radius_m": 2500,
+  "distance_m": 6564
+ },
+ {
+  "name": "Manzone",
+  "place": "town",
+  "population": 0,
+  "lonlat": [
+   -58.876102,
+   -34.488523
+  ],
+  "xy": [
+   3135.0,
+   -4275.0
+  ],
+  "radius_m": 2500,
+  "distance_m": 5316
+ },
+ {
+  "name": "Pilar Sur",
+  "place": "town",
+  "population": 0,
+  "lonlat": [
+   -58.9149252,
+   -34.4770346
+  ],
+  "xy": [
+   -420.9,
+   -2971.2
+  ],
+  "radius_m": 2500,
+  "distance_m": 2863
+ },
+ {
+  "name": "Champagnat",
+  "place": "town",
+  "population": 0,
+  "lonlat": [
+   -58.9126602,
+   -34.4460579
+  ],
+  "xy": [
+   -185.3,
+   463.5
+  ],
+  "radius_m": 2500,
+  "distance_m": 483
+ }
+]

@@ -57,6 +57,7 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `UVehicleSpec` / `UTrailerSpec` (`Vehicles/`) | Base común de especificaciones y la del semi (D-021) | — |
 | `FWaybill` / `UWaybillSettings` (`Gameplay/Jobs/`) | Carta de porte del trabajo: número, emisión, plazo y recepción (en `FActiveJob`); datos del transportista en DefaultGame.ini. La dibuja el HUD con TAB (`ArgenTruckHUD_Clipboard.cpp`) (D-036) | Widget (WBP_) cuando la interfaz crezca; datos del jugador desde la partida. |
 | Linterna (`AArgenTruckCharacter`, componente `Flashlight`) | Foco pegado a la cámara a pie, E prende/apaga, tenue de día (D-038) | — |
+| `UCountryMapData` / `UGeoSettings` / `AGeoReference` (`Geo/`) | Mapa de la Argentina (M): datos (DA_CountryMap), configuración y la referencia geográfica de cada mapa real (lat/lon, km de ruta) (D-041) | Región más grande, más rutas. |
 | `UZoomCameraModifier` (`Core/`) | Zoom chico con la rueda en cualquier cámara (a pie, cabina, afuera): achica el FOV después de que la cámara lo calcula (D-037) | — |
 | `AGateGuard` / `ADeliveryBay` / `APayDesk` (`Gameplay/Jobs/`) | Garita que asigna dársena, dársena que comprueba el semi bien estacionado y caja donde se cobra (D-025, D-026) | — |
 | `UWalletSubsystem` (`Gameplay/Economy/`) | Plata del jugador (pesos) y formato "$1.150.000" (D-026) | — |
@@ -133,3 +134,12 @@ Es un mapa clásico (sin World Partition): es chico y se edita más rápido así
 | Lógica pura *(previsto)* | Automation Tests en C++ (`IMPLEMENT_SIMPLE_AUTOMATION_TEST` / Automation Spec) | Transmisión, motor, economía. |
 | Comportamiento en mundo *(previsto)* | Functional Tests en `Maps/Tests/` | Entrar/salir del camión, estabilidad del remolque. |
 | Validación manual | Play In Editor en `L_Proto_Depot` | Criterios de aceptación de cada etapa (ver ROADMAP.md). |
+
+## Pipeline geográfico (Fase 7)
+
+`Tools/GeoPipeline/` (Python en WSL con `uv`, fuera de Unreal) convierte datos abiertos en un
+formato propio por región (`SourceArt/Geo/<región>/`): grafo de rutas, mojones, informe. Cada
+región tiene su proyección local (D-040). Un importador de editor (etapas 2-3) lo convierte en
+el mapa `Maps/Regions/L_Region_<región>`. Formato en `Tools/GeoPipeline/README.md`.
+Mapas reales: `setup_region.py` arma `Maps/Regions/L_Region_<región>` con
+`UGeoImportLibrary::BuildRoadMeshes` (rutas como mallas por celdas de 2 km) y un `AGeoReference`.

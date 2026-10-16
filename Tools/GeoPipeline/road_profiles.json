@@ -1,0 +1,12 @@
+{
+  "_comment": "Perfil de calzada por clase de OSM (sin _link). Lo usan setup_region.py (mallas) y build_towns.py (dónde empiezan las manzanas). lane_width_m x carriles + extra_width_m = ancho total; height_m separa calzadas que se cruzan a nivel; edge/lane_line_m = anchos de pintura (Manual DNV, tabla 3.2); left_edge_yellow = autovía; street = calle de pueblo (otro color, sin pintura). D-042, D-045.",
+  "motorway":      {"lane_width_m": 3.65, "extra_width_m": 4.0, "height_m": 0.10, "markings": true,  "edge_line_m": 0.20, "lane_line_m": 0.15, "left_edge_yellow": false, "street": false},
+  "trunk":         {"lane_width_m": 3.65, "extra_width_m": 3.0, "height_m": 0.09, "markings": true,  "edge_line_m": 0.20, "lane_line_m": 0.15, "left_edge_yellow": true,  "street": false},
+  "primary":       {"lane_width_m": 3.5,  "extra_width_m": 3.0, "height_m": 0.08, "markings": true,  "edge_line_m": 0.15, "lane_line_m": 0.15, "left_edge_yellow": false, "street": false},
+  "secondary":     {"lane_width_m": 3.4,  "extra_width_m": 2.0, "height_m": 0.07, "markings": true,  "edge_line_m": 0.12, "lane_line_m": 0.12, "left_edge_yellow": false, "street": false},
+  "tertiary":      {"lane_width_m": 3.2,  "extra_width_m": 1.5, "height_m": 0.06, "markings": true,  "edge_line_m": 0.10, "lane_line_m": 0.10, "left_edge_yellow": false, "street": false},
+  "unclassified":  {"lane_width_m": 3.0,  "extra_width_m": 0.5, "height_m": 0.04, "markings": false, "edge_line_m": 0.10, "lane_line_m": 0.10, "left_edge_yellow": false, "street": false},
+  "residential":   {"lane_width_m": 3.0,  "extra_width_m": 1.0, "height_m": 0.03, "markings": false, "edge_line_m": 0.10, "lane_line_m": 0.10, "left_edge_yellow": false, "street": true},
+  "living_street": {"lane_width_m": 3.0,  "extra_width_m": 0.5, "height_m": 0.02, "markings": false, "edge_line_m": 0.10, "lane_line_m": 0.10, "left_edge_yellow": false, "street": true},
+  "default":       {"lane_width_m": 3.0,  "extra_width_m": 0.5, "height_m": 0.04, "markings": false, "edge_line_m": 0.10, "lane_line_m": 0.10, "left_edge_yellow": false, "street": false}
+}

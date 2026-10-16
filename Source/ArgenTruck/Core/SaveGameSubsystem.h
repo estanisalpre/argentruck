@@ -42,8 +42,12 @@ public:
 	double GetLastSaveTime() const { return LastSaveTime; }
 
 private:
-	/** Nombre del archivo (Saved/SaveGames/<Slot>.sav). */
-	static const FString SlotName;
+	/**
+	 * Archivo de la partida según el mapa (Saved/SaveGames/<Slot>.sav): cada mapa tiene la suya,
+	 * porque las posiciones de uno no sirven en otro. El de pruebas conserva el nombre de siempre.
+	 * Ejemplo: L_Proto_Depot -> "Partida"; L_Region_RN8 -> "Partida_L_Region_RN8".
+	 */
+	static FString GetSlotName(const UWorld* World);
 
 	double LastSaveTime = -1.0;
 

@@ -1023,3 +1023,326 @@ consecuencia pendiente de D-007.
 **Revisado con capturas** (`test_save.sh capture_flashlight.py FLASHCAP`, 4/4): de noche apagada
 y prendida (círculo de luz con borde suave en el piso y el camión), de día prendida (40 cd) y
 apagada al subir al camión. `verify_project.py`: VERIFY_OK.
+
+## D-039 · Fase 7: Argentina a escala 1:1, rutas primero, generada desde datos abiertos
+**Fecha:** 2026-10-15 · **Estado:** vigente (plan aprobado; etapa 0)
+
+**Contexto**: el usuario quiere Argentina a escala 1:1 en kilómetros (viajes que duran lo que
+duran) y que el mundo se genere solo la primera vez desde datos, para retocarlo después en el
+editor, como Microsoft Flight Simulator. Empezar por las rutas; ciudades en gris por ahora.
+Decisiones del usuario: piloto **RN 8 Pilar → Pergamino** (~150 km); **franja de terreno
+detallado de ~2 km a cada lado + horizonte de baja resolución**; la **escala de tiempo** (todo
+1:1 o reloj acelerado) se decide después de manejar el piloto.
+
+**Cómo lo hace Flight Simulator**: imagen satelital de Bing + datos de OpenStreetMap (rutas,
+huellas de edificios) + IA de Blackshark.ai que reconstruyó ~1.500 millones de edificios.
+Todo generado por algoritmo (con errores de datos visibles en el juego). Google Maps, Street
+View y sus 3D Tiles **no se pueden usar**: sus términos prohíben extraer, guardar offline y usar
+los datos fuera de su visor.
+
+**Fuentes elegidas** (licencias a releer completas antes de distribuir):
+- **OpenStreetMap** (extracto Argentina de Geofabrik): trazado, `highway` (clase), `lanes`,
+  `oneway`, `surface`, `bridge`, `ref` (RN/RP), `maxspeed`. Licencia ODbL: uso comercial con
+  atribución visible ("© colaboradores de OpenStreetMap"); el juego es "obra producida".
+- **Datos de Vialidad Nacional en datos.gob.ar** (Observatorio Nacional de Transporte): rutas
+  nacionales y **postes kilométricos** (2019); también hay TMDA (tránsito), peajes, pavimentos y
+  cruces ferroviarios para fases futuras. Licencia "Otra (Abierta)": texto **pendiente de
+  confirmar**; por ahora solo para validar largos y ubicar mojones. Vialidad Nacional fue
+  disuelta (2025-2026): OSM es la fuente principal.
+- **Relieve**: Copernicus DEM GLO-30 (libre, con aviso de copyright de DLR/Airbus y la UE/ESA);
+  alternativa IGN MDE-Ar v2.1 (30 m; términos a confirmar).
+- **Futuro**: ESA WorldCover 10 m (CC BY 4.0) para campos y monte; huellas de edificios de OSM y
+  Microsoft (ODbL) para edificios generados.
+
+**Arquitectura**: datos crudos (no versionados, se bajan por script) → `Tools/GeoPipeline/`
+(Python en WSL con `uv`) → **formato propio** en `SourceArt/Geo/<región>/` (grafo de rutas,
+ciudades, mojones, alturas) → importador de editor → `Maps/Regions/L_Region_<nombre>` con
+World Partition (D-008) y Large World Coordinates. Cada fuente entra por su importador (regla 7:
+independiente del proveedor). Proyección conforme (Lambert) con error de escala medido y
+reportado; el km que ve el jugador sale del mojón real. Cada tramo generado puede marcarse
+"bloqueado" para que regenerar no pise los retoques a mano. El grafo sirve después para
+tráfico, GPS, contratos entre ciudades, peajes y balanzas.
+
+**Demarcación argentina** (Manual de Señalamiento Horizontal de la DNV, Res. 2501/2012, ed. AAC;
+Anexo L de la Ley 24.449, Dto. 779/95, puntos 26-27):
+- Blanco: separa tránsito del mismo sentido (líneas de carril), bordes derechos, marcas
+  transversales. Excepción: en rutas de dos carriles, la **línea central discontinua donde se
+  puede pasar es blanca**.
+- Amarillo: separa sentidos opuestos donde **no** se puede pasar (doble línea continua amarilla,
+  o doble línea mixta: discontinua blanca + continua amarilla del lado que no puede pasar);
+  **borde izquierdo amarillo en autovías** (blanco en autopistas). Puentes, túneles y cruces
+  ferroviarios: doble continua amarilla.
+- Trazos discontinuos rurales: módulo 12 m, **3 m pintado / 9 m vacío** (rutas ya marcadas:
+  4,5/12); carriles de aceleración: 1 m / 1 m. Anchos: 0,10 a 0,20 m según la calzada (borde
+  0,20 m y eje 0,15 m en las multicarril). En hormigón, contraste negro de 5 cm.
+
+**Etapas**: 0 rama y decisiones · 1 pipeline de rutas (OSM → grafo, largo vs. mojones < 1 %) ·
+2 terreno de la franja · 3 generador de rutas en Unreal · 4 manejable de punta a punta (acá se
+decide la escala de tiempo) · 5 ciudades grises, mojones y carteles · 6 gameplay sobre el mapa
+real · 7 informe para escalar al país (~40.000 km de rutas nacionales).
+
+Fuentes: TechCrunch (Blackshark.ai y MSFS, 2020); políticas de Map Tiles API de Google; OSMF
+(Licence and Legal FAQ, Attribution Guideline); wiki OSM ES:Argentina/Rutas nacionales;
+datos.gob.ar (transporte-rutas-nacionales, transporte-postes-kilometricos); licencia COPDEM-30;
+ESA WorldCover; Manual de Señalamiento Horizontal DNV (aacarreteras.org.ar).
+
+## D-040 · Pipeline de rutas: proyección local por región y validación con mojones
+**Fecha:** 2026-10-15 · **Estado:** vigente (etapa 7.1)
+
+**Proyección**: medido con `pyproj`, ninguna proyección única sirve para todo el país a 1:1: la
+mejor cónica conforme de Lambert (paralelos -27° / -50,5°) tiene hasta **2,2 %** de error de
+escala, y **1,7 %** en la RN 8 (unos 3 km en 170 km). Una **Transversal de Mercator local**
+centrada en cada región da **0,002 %** (medido: largo proyectado vs. geodésico de todo el grafo).
+Decisión: cada región usa su proyección local, con el (0, 0) en su mojón de inicio, y guarda la
+latitud y longitud de origen, así se puede volver a proyectar. Unir regiones en un solo mundo
+continuo queda como problema de la etapa 7 (informe de escala país).
+
+**Fuentes en la práctica**:
+- OSM, foto fija de Geofabrik (`argentina-261014.osm.pbf`, 433 MB, verificada con MD5).
+- Mojones: servicio WFS del Observatorio Nacional de Transporte (`poste_1km_2018`, 27.143
+  mojones de todas las rutas nacionales; campos `cod_ruta`, `progresiva` = km, `distancia` =
+  km medido por Vialidad). Su servidor no manda la cadena de certificados completa: se baja con
+  el `curl.exe` de Windows (que la completa) en vez de desactivar la verificación.
+
+**Hallazgos del piloto** (RN 8, km 54 a 224; `SourceArt/Geo/RN8/report.md`):
+- En OSM la RN 8 es **autopista** casi entera (dos calzadas, 2-3 carriles por mano, velocidad
+  máxima cargada) y la relación de la ruta está completa en el corredor.
+- Los mojones (2018) siguen el **trazado viejo**: la autopista tiene **variantes** (Areco, km
+  106-116; km 141-147; y desde el km 171 hasta Pergamino, 51 km por un trazado nuevo hasta 3,6 km
+  al sur). Por eso la validación compara solo donde el trazado coincide (mojón a menos de 80 m) e
+  informa las variantes aparte, con su largo nuevo y viejo.
+- Resultado: donde coincide (≈100 km), el largo del juego difiere **+0,10 %** (ida) y **+0,18 %**
+  (vuelta) del medido por Vialidad. Objetivo < 1 %: cumplido. Recorrido total: 168,5 km.
+- OSM no trae `lanes` en ~70 % de los tramos menores (se usa el valor de la clase, marcado
+  `default`); la RN 8 sí lo trae en la mayoría.
+
+**Corredor**: el recorrido se busca en una franja ancha (6 km por lado de los mojones) y el
+corredor final son 2 km a cada lado del recorrido REAL (no de los mojones, que en las variantes
+quedan lejos). La búsqueda prefiere la relación de la ruta y, donde le faltaran tramos, sigue
+por la calle más importante (costos por clase en `PATH_COST`).
+
+Formato de salida documentado en `Tools/GeoPipeline/README.md`. `roads.json` va por Git LFS.
+
+## D-041 · Mapa de la Argentina (M) y primer mapa real jugable (RN 8, plano)
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Pedido del usuario**: un mapa con la M que muestre toda la Argentina, con zoom hasta cierto
+punto y "dónde estoy"; que el juego cargue el mapa nuevo (el de pruebas queda guardado).
+
+**Mapa de la Argentina (M)**:
+- Datos: `Tools/GeoPipeline/build_country_map.py` → `SourceArt/Geo/Argentina/country.json`
+  → `setup_country_map.py` → `DA_CountryMap` (`UCountryMapData`), referenciado desde
+  `DefaultGame.ini` (`UGeoSettings`). 24 jurisdicciones y 144 rutas nacionales de OSM, 578
+  ciudades y pueblos (OSM, pueblos de 2.000 habitantes o más), tierra rellena (triángulos).
+- **Contorno con las Islas Malvinas, Georgias del Sur y Sandwich del Sur** como parte de la
+  Argentina: Natural Earth 1:10M versión "punto de vista argentino" (dominio público), según la
+  Ley 26.651 (mapa bicontinental). El sector antártico no se dibuja (queda fuera del mapa de
+  rutas). Los límites provinciales de OSM se recortan con la costa (en OSM entran al mar).
+- Dibujo con Canvas (`ArgenTruckHUD_Map.cpp`), proyección simple (longitud × cos 38°, latitud).
+  Rueda: zoom ×1,6 por paso hasta ×40, acercándose hacia el jugador; mouse: corre el mapa (la
+  mirada se bloquea, como con la tabla). Rótulos según el zoom; la ruta de la región en naranja;
+  marcador con la dirección de la mirada; cartel "Estás en: RN 8, km 112 - Buenos Aires - a 3 km
+  de San Antonio de Areco" (el km solo si hay un mojón a menos de 1,5 km: en las variantes nuevas
+  de la autopista no hay mojones de 2018). Escala en km y atribución.
+- `AGeoReference` (uno por mapa de región): proyección + mojones; convierte la posición del
+  juego a latitud/longitud con la inversa de la Transversal de Mercator (Snyder). Verificado: el
+  origen del mapa da la latitud/longitud del mojón de inicio con 0,000 m de error.
+
+**Mapa real jugable** (`Maps/Regions/L_Region_RN8`, ahora el mapa por defecto del juego y del
+editor; `L_Proto_Depot` queda para pruebas):
+- `setup_region.py`: piso plano (losas de 20 km), **rutas reales como cintas planas** del ancho
+  de su clase (carriles × ancho + banquinas, perfiles provisorios en el script), en celdas de 2 km
+  con colisión (`UGeoImportLibrary::BuildRoadMeshes`, módulo ArgenTruckEditor): 1.167 km de rutas
+  en 229 mallas (4,8 MB). Materiales provisorios por HLSL: asfalto con parches, tierra, campo con
+  lotes de cultivos y surcos (para sentir la velocidad). Cielo, reloj y clima como en el de
+  pruebas. Camión en el carril de ida del km 55, jugador al lado.
+- **Nivel clásico**, no World Partition todavía: con todo plano y liviano, cargar todo junto
+  alcanza; World Partition entra con el relieve (etapa 2), que es cuando conviene cargar por
+  zonas. (Ajusta D-008.)
+- Sin relieve ni demarcación ni puentes elevados (los cruces quedan a nivel, separados por
+  centímetros según la clase): eso es la etapa 2 y 3. Es una versión para probar a escala 1:1.
+- Triángulos: en los números de Unreal la cara de adelante tiene producto vectorial con Z
+  negativa (al revés, la ruta no se veía desde arriba y el camión la atravesaba).
+- **Guardado por mapa**: `Partida.sav` sigue siendo la del mapa de pruebas; cada región tiene la
+  suya (`Partida_L_Region_RN8.sav`).
+
+**Revisado con capturas** (`capture_region.py`, Play real, 3/3): camión a 79 km/h por la
+autopista sin caerse; a 140 km del origen anda igual (83 km/h: la física aguanta lejos); mapa M
+entero y con zoom (RN 8 en naranja con Pilar, San Antonio de Areco, Capitán Sarmiento,
+Arrecifes y Pergamino en su lugar).
+
+## D-042 · Reacomodar el camión (ENTER) y demarcación argentina en todas las rutas
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Reacomodar (ENTER)**: el usuario volcó el camión y quedó así. `ATruckVehicle::ResetUpright`
+lo pone derecho sobre el piso donde está (rayo hacia abajo, +60 cm), con el rumbo que tenía (en
+planta, aunque esté volcado), quieto; si lleva el semi, lo alinea detrás con el perno rey sobre
+la quinta rueda. A pie, ENTER reacomoda el camión más cercano (hasta 40 m). Hallazgos:
+- Hay que teletransportar con `ETeleportType::TeleportPhysics`; con `ResetPhysics` el vehículo de
+  Chaos vuelve a donde estaba.
+- NO usar `ResetVehicle()` de Chaos: rehace la física del vehículo (`OnDestroyPhysicsState` +
+  `OnCreatePhysicsState`) = la trampa de D-024 (suspensión duplicada, ruedas frenadas).
+- Por ahora es gratis y se puede usar andando (provisorio; más adelante puede costar o pedir grúa).
+- **Cámara** (ajuste tras la prueba del usuario: "la cámara quedó volcada"): las cámaras del
+  camión siguen la rotación de control, y al subir se le copiaba la rotación COMPLETA del camión
+  (con la inclinación si estaba volcado, por ejemplo al cargar la partida así). Ahora al subir se
+  copia solo el rumbo, ENTER también endereza la cámara y la cabina deja de bambolearse.
+  Verificado subiendo con el camión volcado y apretando ENTER: cámara inclinada 0,0°.
+
+**Demarcación** (`UGeoImportLibrary::BuildRoadMeshes`, reglas de D-039 / Manual DNV): la
+pintura es geometría (tiras de 10 a 20 cm, 1,5 cm sobre la calzada), no textura: así sigue cada
+curva y sirve para cualquier ruta generada.
+- Mano única (autopista, autovía, ramas): borde derecho blanco continuo; borde izquierdo blanco
+  (autopista) o **amarillo (autovía, "trunk")**; líneas de carril blancas discontinuas 3 m / 9 m.
+  Banquina izquierda chica (25 %) y derecha grande (75 %).
+- Doble mano: bordes blancos continuos; eje **blanco discontinuo** donde se puede pasar y **doble
+  amarilla continua** donde no: curvas de radio menor a 450 m y puentes, 100 m antes y después.
+  (Las zonas de no adelantar reales dependen de la visibilidad; el radio es una aproximación.)
+- Sin pintura a 15 m de los cruces (nodos con 3 tramos o más) y en caminos de tierra.
+- Parámetros por clase en `setup_region.py` (`PROFILES`) y comunes en `MARKING`
+  (`FRoadMarkingStyle`). Resultado en la RN 8: 1.499 km de líneas en 1.167 km de rutas.
+
+**Fecha de los datos del mapa M**: se muestra al pie ("Rutas y ciudades al 14/10/2026"): es la
+foto de OpenStreetMap usada (`OSM_DATE`); el contorno es Natural Earth 5.1.1.
+
+**Revisado con capturas** (`capture_region.py`, 4/4): manejo a 77 km/h; camión tumbado de
+costado (arriba = 0,00) → reacomodado (arriba = 1,00) a 2 m de donde estaba, y vuelve a andar;
+líneas de carril y bordes en la autopista vistas desde la cabina.
+
+## D-043 · Relieve, terraplenes, puentes y distribuidores a distinto nivel
+**Fecha:** 2026-10-15 · **Estado:** vigente (etapa 7.2 y parte de la 7.3)
+
+**Relieve** (`Tools/GeoPipeline/build_terrain.py`, después de `build_roads.py`):
+- Copernicus DEM GLO-30 (6 pedazos de 1° x 1°, bajados una vez desde el bucket público de AWS;
+  atribución obligatoria de DLR/Airbus/UE/ESA en `region.json` y `terrain.json`).
+- Es un modelo de SUPERFICIE (árboles y techos incluidos): apertura morfológica de 200 m +
+  gaussiana de 80 m. En la pampa queda el terreno real: de -6 m (delta del Paraná) a 81 m; se
+  reconocen los valles del Areco y del Arrecifes (`preview_terrain.png`).
+- Grilla cada 40 m en `terrain.u16` (enteros de 16 bits en cm, 14 MB, Git LFS) + `terrain.json`.
+
+**Rutas con altura**: cada tramo se densifica (un punto cada 20 m) con `zg` (campo) y `z`
+(calzada = campo + terraplén de su clase: autopista 0,8 m ... rural 0,25 m; en los cruces empalma
+el de la ruta más alta en 40 m). Los taludes 1:3 bajan del borde de la calzada al campo.
+
+**Puentes** (OSM `bridge` + `layer`):
+- **Viaducto** si el puente cruza en planta otra ruta de capa más baja (51 tramos en el
+  corredor): tablero a 6,5 m por capa; desde sus puntas las rampas bajan con **5 %** de pendiente
+  propagándose por el grafo (también por las ramas de los distribuidores: "orejas" a distinto
+  nivel). Calzada más alta: 7,3 m sobre el campo.
+- **Sobre agua u otra cosa** (101 tramos): tablero recto entre sus puntas (cruza el bajo del
+  arroyo), al menos 0,6 m sobre el campo.
+- Geometría (`UGeoImportLibrary::BuildRoadMeshes`, `FRoadStructureStyle`): tablero de 1,2 m con
+  costados y panza de hormigón, barandas de 0,9 x 0,4 m (con colisión), pilares de 1,2 m cada
+  30 m donde la panza queda a más de 2 m del campo (163 en el corredor). La pintura de borde se
+  corre hacia adentro de las barandas.
+- Las alturas son ESTIMADAS (OSM no las trae): el trazado es exacto, la altura no.
+
+**Terreno en Unreal** (`UGeoImportLibrary::BuildTerrainMeshes`): 460 celdas de 2 km con un
+punto cada 40 m alrededor de las rutas + 136 de "horizonte" de 10 km (cada 400 m) hundidas 2 m
+debajo, todas con colisión. Reemplaza el piso plano. 52 MB entre terreno y rutas.
+
+**Rendimiento**: con cientos de mallas grandes aparecieron dos avisos: "Nanite page marking queue
+overflow" (sombras virtuales) y "RAY TRACING GEOMETRY ... EXCEEDS 20 % OF THE BUDGET". Se activa
+**Nanite** en todas las mallas generadas y se las saca del trazado de rayos
+(`visible_in_ray_tracing = False`). Los avisos desaparecieron.
+
+**Revisado con capturas** (`capture_region.py`, 5/5): manejo por la autopista con relieve y
+rampas (72 km/h, apoyado a 6 cm), vuelco + reacomodar, a 139 km del origen, viaducto visto desde
+el campo (tablero a 7,3 m con pilares y rampas), cámara derecha, mapa M.
+
+## D-044 · Nunca bajo tierra: superficie al cargar, al reacomodar y ante caídas
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Problema** (prueba del usuario: "estoy respawneando volando, como en caída"): la partida de
+`L_Region_RN8` se grabó en la versión plana (camión a 0 m); con el relieve (D-043) el terreno
+ahí está a ~40 m: al cargar, el camión quedaba 40 m bajo tierra y caía sin fin (−159 m en el log).
+Va a volver a pasar cada vez que se regenere un mapa con otra altura.
+
+**Decisión** (`Core/WorldGround.h`):
+- `FindGround`: piso justo debajo (de +8 m a −50 m: así debajo de un puente se queda debajo); si
+  no hay, desde 2 km arriba hacia abajo. `IsUnderground`: el piso cercano o el de arriba queda
+  más alto que el punto.
+- **Al cargar la partida**: camión, semi y jugador a pie que queden bajo tierra suben a la
+  superficie (+60 cm el camión, +1 m el jugador), con aviso en el log.
+- **ENTER** (reacomodar) usa `FindGround`: también rescata un camión que cayó del mundo.
+- **Red de seguridad**: si el pawn del jugador cae a más de 25 m/s por más de 2 s, se lo pone
+  sobre la superficie (al volante: reacomodar; a pie: sobre el piso) y avisa "Te caíste del mapa".
+
+**Verificado** con la partida real del usuario (`check_underground_load.py`): camión de −159 m a
+40,4 m, quieto, a 11 cm del piso. (La partida se respaldó y se dejó como estaba: se arregla sola
+al cargarla.)
+
+## D-045 · Ciudades y pueblos de la región: calles conectadas, manzanas y edificios en gris
+**Fecha:** 2026-10-15 · **Estado:** vigente
+
+**Pedido**: "cada ciudad de Argentina, todo conectado; las calles en otro color". Alcance real:
+**cada ciudad y pueblo de la región** (el país entero necesita más regiones, etapa 7); el proceso
+es el mismo para cualquier región.
+
+**Pueblos**: `build_roads.py` toma los `place=city/town/village` a menos de 8 km del recorrido (26
+en la RN 8: Pergamino, Pilar, Villa Rosa, Arrecifes, San Antonio de Areco, Capitán Sarmiento...)
+y agrega sus calles (`residential`, `living_street`) en un círculo de 4 km (ciudad), 2,5 km
+(pueblo) o 1,2 km (villa). Parámetros en `regions/<región>.json` → `towns`.
+
+**Todo conectado** (verificado en el informe): los pedazos de red sueltos (pueblos cuyo acceso sale
+del corredor) se unen agregando el camino real más corto de OSM hasta la red (aunque salga del
+corredor; prefiere rutas importantes, hasta 15 km); lo que no tiene camino se descarta. Resultado:
+**100 %** de los 3.381 km conectado a la RN 8 (80 pedazos unidos con 369 tramos de OSM; 29
+pedacitos sin camino, 10,9 km, descartados).
+
+**Manzanas y edificios** (`build_towns.py` → `towns_geom.json`, Git LFS):
+- Manzanas = caras que encierran las calles (polygonize) menos el ancho de cada calle (perfiles en
+  `Tools/GeoPipeline/road_profiles.json`, compartido con `setup_region.py`). Vereda con cordón de
+  15 cm; edificios 2,5 m adentro. Los círculos de pueblos vecinos se pisan: cada manzana una vez.
+- Edificios de OSM donde cubren la manzana (Pergamino: ~40.000, casi todos con pisos → 3 m por
+  piso + 1 m). Donde no: **casas generadas** a la argentina (lotes de 8-12 m de frente y 15-20 m
+  de fondo sobre la línea municipal, 1 piso 70 %, 2 pisos 25 %, 3-4 pisos 5 % solo en ciudades;
+  semilla fija por pueblo = siempre iguales).
+- RN 8: 6.382 manzanas, 41.287 edificios de OSM, 143.793 casas generadas.
+
+**En Unreal**: calles con su propio material (`M_Region_Street`, gris más claro, sin pintura;
+`FRoadClassProfile.bStreet`); manzanas y edificios de OSM como mallas por celda de 2 km
+(`BuildTownMeshes`, Nanite, con colisión); casas generadas como **instancias de una caja**
+(`SpawnHouseInstances`: una sola malla repetida, un actor por celda) para que 144.000 casas no
+pesen. Todo gris (vereda, paredes, techos) por ahora. Contenido generado: ~120 MB.
+
+**Revisado con capturas** (`capture_region.py`, 7/7): calles de Pergamino (calle San Nicolás) y de
+San Antonio de Areco (Ruiz de Arellano) con piso, veredas y edificios; resto igual que D-043/D-044.
+Sin avisos de rendimiento en el log.
+
+**Pendiente**: carteles de entrada y de calles, plazas y espacios verdes, vías del tren, agua;
+más adelante, fachadas y techos con textura (assets).
+
+## D-046 · Entradas a los pueblos, cámara libre (Alt) y colisión exacta en mallas Nanite
+**Fecha:** 2026-10-16 · **Estado:** vigente
+
+**Pueblos con entrada** (prueba del usuario: "Areco parece una ciudad sobre la ruta"): el círculo de
+cada pueblo llegaba a la autopista y se llenaban de casas las caras entre la autopista y caminos
+rurales. Ahora (`build_towns.py`): manzanas y casas solo en **zona urbana** (a menos de 80 m de una
+calle de pueblo), **franja sin casas de 150 m** a cada lado de autopistas y autovías, y casas
+generadas solo en manzanas de hasta 2 ha. Los pueblos quedan separados y se entra por su acceso
+real de OSM (en Areco, el trébol y los accesos). Lo que de verdad está sobre la ruta vieja se
+mantiene. RN 8: 5.810 manzanas, 39.345 edificios de OSM, 103.028 casas generadas
+(`preview_town_*.png`).
+
+**Cámara libre** (Alt izquierdo, para recorrer y probar el mapa): una cámara suelta que atraviesa
+todo; teclado numérico 8/2 sube/baja, 5/0 adelante/atrás, 4/6 izquierda/derecha (Bloq Num
+activado); mouse para mirar; rueda para la velocidad (400 km/h al empezar, de 30 a 6.000). El
+pawn deja de recibir teclas mientras se vuela. **9**: trae el camión (y el semi) al piso debajo
+de la cámara, mirando hacia donde mira, sube al jugador y sale. HUD con velocidad y km de ruta.
+Valores en el PlayerController (`FreeCamera*`). Herramienta de prueba: más adelante se puede
+limitar a modo desarrollo.
+
+**Colisión exacta con Nanite**: el camión se volcaba al subir un viaducto en el km 55. La malla
+visible estaba bien, pero la colisión "compleja" de una malla Nanite se arma con su malla de
+**respaldo (fallback)**, que por defecto se simplifica: en la rampa quedó una joroba de 1,7 m.
+`WriteMesh` ahora pide respaldo con el 100 % de los triángulos (`FallbackTarget =
+PercentTriangles`, `FallbackPercentTriangles = 1`). Verificado con rayos a lo ancho de la rampa:
+de 26,05 m en la joroba a 24,25-24,36 (plano), y el camión la pasa a 107 km/h.
+
+**Prueba de manejo por tiempo**: `capture_region.py` medía cuadros; según la máquina el juego va a
+60 o 240 cuadros por segundo (6 s o 25 s de juego). Ahora mide 25 s de juego.
+
+**Revisado con capturas** (`capture_region.py`, 9/9): manejo 107 km/h por el viaducto, vuelco y
+reacomodar, a 139 km del origen, viaducto, calles de Pergamino y Areco, cámara libre volando sobre
+Areco, traer el camión (a 0,5 m del punto, apoyado, al volante), cámara derecha, mapa M.
