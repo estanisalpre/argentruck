@@ -403,6 +403,38 @@ def compare_with_posts(path, line, posts, to_xy):
 
 
 # --- 7. Salida ---------------------------------------------------------------------------------
+def game_kmposts(path, line, posts, to_xy, route_ref):
+    """MOJONES DEL JUEGO (D-047): uno cada 1 km EXACTO sobre el recorrido de ida, desde el mojón
+    oficial de inicio, en la banquina derecha (sentido de km creciente), a 1,5 m del borde.
+    Ejemplo: RN 188 desde el km 150 -> km 150, 151, 152... a 1000 m uno del otro sobre la ruta real.
+    (Los mojones oficiales de 2018 siguen el trazado viejo en las variantes: solo se usan para
+    anclar el primero.)"""
+    with open(os.path.join(HERE, "road_profiles.json"), encoding="utf-8") as f:
+        profiles = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+    spans, acc = [], 0.0
+    for e, _ in path:
+        spans.append((acc, acc + e["length_m"], e))
+        acc += e["length_m"]
+    c = line.project(Point(to_xy(posts[0]["lon"], posts[0]["lat"])))
+    km = posts[0]["km"]
+    out = []
+    while c <= line.length - 1.0:
+        p = line.interpolate(c)
+        a = line.interpolate(max(c - 3.0, 0.0))
+        b = line.interpolate(min(c + 3.0, line.length))
+        dx, dy = b.x - a.x, b.y - a.y
+        n = math.hypot(dx, dy) or 1.0
+        dx, dy = dx / n, dy / n
+        edge = next((sp[2] for sp in spans if sp[0] <= c <= sp[1]), path[-1][0])
+        prof = profiles.get(edge["highway"].replace("_link", ""), profiles["default"])
+        offset = (max(1, edge["lanes"]) * prof["lane_width_m"] + prof["extra_width_m"]) / 2.0 + 1.5
+        out.append({"route": route_ref, "km": km, "xy": [round(p.x + dy * offset, 2), round(p.y - dx * offset, 2)],
+                    "heading_deg": round(math.degrees(math.atan2(dy, dx)), 2)})
+        km += 1
+        c += 1000.0
+    return out
+
+
 def write_preview(path_png, edges, posts_xy, corridor, route_lines):
     import matplotlib
     matplotlib.use("Agg")
@@ -581,9 +613,16 @@ def main():
                    "edges": edges}, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(out_dir, "towns.json"), "w", encoding="utf-8") as f:
         json.dump(sorted(towns, key=lambda t: -t["population"]), f, ensure_ascii=False, indent=1)
+    # Mojones del juego (cada 1 km exacto sobre la ruta real) y los oficiales aparte.
+    ida = paths.get("ida (km creciente)")
+    route_label = "RN " + region["route"]["ref"].replace("RN", "").strip()
+    game_posts = game_kmposts(ida[0], ida[1], posts, to_xy, route_label) if ida else []
     with open(os.path.join(out_dir, "kmposts.json"), "w", encoding="utf-8") as f:
+        json.dump(game_posts, f, ensure_ascii=False, indent=0)
+    with open(os.path.join(out_dir, "kmposts_official.json"), "w", encoding="utf-8") as f:
         json.dump([{"route": region["route"]["ref"], "km": km, "xy": [round(x, 2), round(y, 2)]} for km, (x, y) in posts_xy],
                   f, ensure_ascii=False, indent=0)
+    log(f"Mojones del juego: {len(game_posts)} (km {game_posts[0]['km'] if game_posts else '-'} a {game_posts[-1]['km'] if game_posts else '-'})")
     write_preview(os.path.join(out_dir, "preview.png"), edges, posts_xy, corridor, route_lines)
 
     # --- Informe ---
@@ -614,7 +653,7 @@ def main():
             lines.append(f"  - Variante km {var['km_desde']}-{var['km_hasta']}: la ruta actual mide {var['nuevo_m'] / 1000:.2f} km; "
                          f"el trazado viejo de los mojones, {var['viejo_m'] / 1000:.2f} km.")
         if v["fuera_de_la_relacion_m"]:
-            lines.append("  - Tramos del recorrido fuera de la relación de la RN 8 en OSM: "
+            lines.append(f"  - Tramos del recorrido fuera de la relación de la {region['route']['ref']} en OSM: "
                          + ", ".join(f"{k}: {m / 1000:.2f} km" for k, m in v["fuera_de_la_relacion_m"].items()))
     # Conectividad: ¿se puede llegar a todas las calles desde la ruta? Lo que no está conectado a
     # la red principal se informa (calles cortadas en el borde del círculo del pueblo, etc.).

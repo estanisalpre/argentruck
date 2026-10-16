@@ -9,6 +9,7 @@ Tools/GeoPipeline/download.sh                                  # OSM Argentina (
 Tools/GeoPipeline/run.sh build_roads.py --region rn8_pilar_pergamino   # -> SourceArt/Geo/RN8/
 Tools/GeoPipeline/run.sh build_terrain.py --region rn8_pilar_pergamino # relieve + alturas (después de build_roads)
 Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino   # manzanas y edificios (después de build_terrain)
+Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino  # alambrados y zonas del campo (después de build_towns; D-050)
 Tools/GeoPipeline/run.sh build_country_map.py                          # mapa de la Argentina (M)
 ```
 

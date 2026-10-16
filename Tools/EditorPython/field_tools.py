@@ -1,0 +1,458 @@
+"""field_tools.py — el CAMPO de las regiones (D-050). No se ejecuta solo: lo usan setup_region.py
+(al armar una región) y setup_field_dressing.py (para rehacer solo el campo de un mapa ya armado).
+
+  ensure_shared_assets()  modelos de Blender (SourceArt/Field: cultivos y alambrado) importados
+                          con Nanite, sus materiales (color de los vértices), el Data Asset
+                          DA_FieldDressing (qué se siembra; si ya existe NO se pisa: se puede
+                          retocar a mano) y el lodo de los caminos de tierra (MI_Region_Dirt).
+  prepare_region(...)     de una región: la máscara del suelo (fieldmask.png -> textura), las
+                          zonas (fieldzones.png -> DA_FieldZones) y el material del suelo
+                          MI_Region_Farmland_<id> (base del Grass Material Pack; lotes con su
+                          cultivo, iguales a los de las plantas: FieldLots.h).
+  place_region(...)       en el mapa abierto: alambrados (fences.json) y el actor FieldDressing
+                          que genera cultivos, yuyos y grupos de plantas al jugar.
+Ejemplo: setup_region.py hace  farm = field_tools.prepare_region("RN188", geo_dir)  antes del
+terreno (lo usa de material) y  field_tools.place_region(world, "RN188", geo_dir)  al final.
+"""
+import json
+import os
+
+import unreal
+
+eal = unreal.EditorAssetLibrary
+mel = unreal.MaterialEditingLibrary
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+
+ROOT = unreal.Paths.project_dir()
+FIELD_DIR = "/Game/ArgenTruck/World/Field"
+MESH_DIR = f"{FIELD_DIR}/Meshes"
+MAT_DIR = "/Game/ArgenTruck/World/Materials"
+SPEC_PATH = "/Game/ArgenTruck/Data/World/DA_FieldDressing"
+STF = "/Game/STF/Pack03-LandscapePro/Environment/Foliage"
+GRASS = "/Game/GrassMat/Texture"
+STF_GROUND = "/Game/STF/Pack03-LandscapePro/Environment/Landscape/Landscape"
+# Lodo de los caminos de tierra: Grass Material Pack, variante 4 (barro con pasto seco). El
+# MIC_Riverbank_Pond del pack de agua quedaba casi blanco en nuestras mallas.
+MUD_PARENT = "/Game/GrassMat/Materials/IM_GrassMat_Inst4"
+PROPS = ["SM_Crop_Maize", "SM_Crop_Sunflower", "SM_Crop_Soy", "SM_Crop_Wheat", "SM_Crop_Colza", "SM_FencePanel", "SM_FencePost"]
+FENCE_PANEL_M = 12.0       # largo de SM_FencePanel (make_field_props.py)
+FENCE_CULL_M = 1200.0      # el alambrado se deja de dibujar a esta distancia
+CELL_M = 2000.0
+
+# Tipos de lote: nombre, malla, peso, hileras cada (cm), hileras por malla, color de lejos, suelo
+# (0 = sembrado con plantas, 1 = potrero, 2 = rastrojo, 3 = barbecho: tierra arada sin plantas).
+# En la pampa abundan soja, maíz, trigo y girasol (pedido del usuario: trigo, maíz y girasol).
+KINDS = [
+    ("Maíz", "SM_Crop_Maize", 3.0, 70.0, 1, (0.055, 0.13, 0.03), 0),
+    ("Soja", "SM_Crop_Soy", 3.0, 52.0, 1, (0.07, 0.17, 0.035), 0),
+    ("Trigo", "SM_Crop_Wheat", 2.5, 60.0, 3, (0.12, 0.21, 0.05), 0),
+    ("Girasol", "SM_Crop_Sunflower", 2.0, 70.0, 1, (0.16, 0.15, 0.03), 0),
+    ("Colza", "SM_Crop_Colza", 0.5, 35.0, 1, (0.40, 0.33, 0.02), 0),
+    ("Potrero", None, 1.5, 70.0, 1, (0.08, 0.15, 0.04), 1),
+    ("Rastrojo", None, 1.0, 70.0, 1, (0.22, 0.18, 0.09), 2),
+    ("Barbecho", None, 0.5, 52.0, 1, (0.05, 0.04, 0.03), 3),
+]
+# Yuyos (Landscape Pro 2.0): malla, peso, escala mínima y máxima.
+WEEDS = [("Grass/SM_GrassGroup03", 3.0, 1.0, 1.7), ("Grass/SM_GrassGroup01", 2.0, 1.6, 2.6),
+         ("Grass/SM_WeathGroup01", 2.0, 0.8, 1.3), ("Grass/SM_WeathGroup02", 2.0, 0.8, 1.3),
+         ("GrassBush/SM_grass_bush01_lod00", 1.5, 0.7, 1.1), ("GrassBush/SM_grass_bush03_lod00", 1.5, 0.7, 1.1),
+         ("Nettel/SM_NettleGroup01", 0.7, 0.8, 1.2), ("Grass/SM_FlowerGroup01", 1.0, 1.0, 1.5)]
+# Grupos de plantas: árboles y arbustos juntos.
+CLUSTER = [("GreenTrees/tree01/SM_green-tree01", 2.0, 0.8, 1.25), ("GreenTrees/tree02/SM_green-tree02", 2.0, 0.8, 1.25),
+           ("Bush/SM_bush01", 3.0, 1.0, 2.0), ("GrassBush/SM_grass_bush01_lod00", 2.0, 1.0, 1.6),
+           ("Grass/SM_WeathGroup01", 1.5, 1.0, 1.6)]
+
+
+def log(msg):
+    unreal.log(f"FIELD {msg}")
+
+
+def sampler_for(tex, normal=False):
+    """Muestreador que pide la textura (si no coincide, el material no compila y queda gris)."""
+    vt = tex.get_editor_property("virtual_texture_streaming")
+    if normal:
+        return unreal.MaterialSamplerType.SAMPLERTYPE_VIRTUAL_NORMAL if vt else unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
+    comp = tex.get_editor_property("compression_settings")
+    if comp == unreal.TextureCompressionSettings.TC_GRAYSCALE:
+        return unreal.MaterialSamplerType.SAMPLERTYPE_GRAYSCALE if tex.get_editor_property("srgb") else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE
+    if comp == unreal.TextureCompressionSettings.TC_MASKS:
+        return unreal.MaterialSamplerType.SAMPLERTYPE_VIRTUAL_MASKS if vt else unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+    if tex.get_editor_property("srgb"):
+        return unreal.MaterialSamplerType.SAMPLERTYPE_VIRTUAL_COLOR if vt else unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    return unreal.MaterialSamplerType.SAMPLERTYPE_VIRTUAL_LINEAR_COLOR if vt else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+
+
+def custom(mat, code, inputs, out_type, x, y):
+    node = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, x, y)
+    node.set_editor_property("code", code)
+    node.set_editor_property("output_type", out_type)
+    ins = []
+    for name in inputs:
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", name)
+        ins.append(i)
+    node.set_editor_property("inputs", ins)
+    return node
+
+
+def new_material(path):
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    folder, name = path.rsplit("/", 1)
+    return tools.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+
+
+MATERIAL_VERSION = 2   # subir para rehacer M_Field_Foliage/M_Field_Solid (se anota en el asset)
+
+
+def vertex_color_material(path, foliage):
+    """Color de los vértices (Blender) con una variación por planta. foliage = hojas finas de dos caras."""
+    if eal.does_asset_exist(path) and eal.get_metadata_tag(eal.load_asset(path), "FieldVersion") == str(MATERIAL_VERSION):
+        return eal.load_asset(path)
+    mat = new_material(path)
+    if foliage:
+        # Dos caras con el sombreado común: con "Two Sided Foliage" + Nanite los cultivos salían grises.
+        mat.set_editor_property("two_sided", True)
+    vc = mel.create_material_expression(mat, unreal.MaterialExpressionVertexColor, -700, 0)
+    rnd = mel.create_material_expression(mat, unreal.MaterialExpressionPerInstanceRandom, -700, 200)
+    tint = custom(mat, "return C.rgb * (0.85 + 0.3 * R);", ["C", "R"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 0)
+    mel.connect_material_expressions(vc, "", tint, "C")
+    mel.connect_material_expressions(rnd, "", tint, "R")
+    mel.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -400, 200)
+    rough.set_editor_property("r", 0.8 if foliage else 0.85)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(mat)
+    eal.set_metadata_tag(mat, "FieldVersion", str(MATERIAL_VERSION))
+    eal.save_loaded_asset(mat, only_if_is_dirty=False)
+    return mat
+
+
+def import_prop(name, foliage_mat, solid_mat):
+    """Importa SourceArt/Field/<name>.fbx (si no está), con Nanite, sin colisión y su material."""
+    path = f"{MESH_DIR}/{name}"
+    fbx = os.path.join(ROOT, "SourceArt", "Field", name + ".fbx")
+    asset_file = os.path.join(ROOT, "Content", "ArgenTruck", "World", "Field", "Meshes", name + ".uasset")
+    # FBX más nuevo que la malla (se rehízo en Blender): se reimporta encima.
+    stale = os.path.isfile(asset_file) and os.path.isfile(fbx) and os.path.getmtime(fbx) > os.path.getmtime(asset_file)
+    if not eal.does_asset_exist(path) or stale:
+        if not os.path.isfile(fbx):
+            raise RuntimeError(f"falta {fbx}: correr Tools/Blender/make_field_props.py")
+        options = unreal.FbxImportUI()
+        options.set_editor_property("import_as_skeletal", False)
+        options.set_editor_property("import_mesh", True)
+        options.set_editor_property("import_materials", False)
+        options.set_editor_property("import_textures", False)
+        options.static_mesh_import_data.set_editor_property("auto_generate_collision", False)
+        options.static_mesh_import_data.set_editor_property("generate_lightmap_u_vs", False)
+        options.static_mesh_import_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+        task = unreal.AssetImportTask()
+        task.set_editor_property("filename", fbx)
+        task.set_editor_property("destination_path", MESH_DIR)
+        task.set_editor_property("destination_name", name)
+        task.set_editor_property("automated", True)
+        task.set_editor_property("save", True)
+        task.set_editor_property("options", options)
+        task.set_editor_property("replace_existing", True)
+        tools.import_asset_tasks([task])
+        log(f"malla {name}: importada de {os.path.basename(fbx)}")
+    mesh = eal.load_asset(path)
+    if mesh is None:
+        raise RuntimeError(f"no se importó {name}")
+    # Todas con el material común (las hojas ya traen sus dos caras desde Blender).
+    mesh.set_material(0, solid_mat)
+    nanite = mesh.get_editor_property("nanite_settings")
+    if not nanite.enabled:
+        nanite.enabled = True
+        mesh.set_editor_property("nanite_settings", nanite)
+    eal.save_loaded_asset(mesh, only_if_is_dirty=False)
+    box = mesh.get_bounding_box()
+    log(f"malla {name}: {(box.max - box.min).x:.0f} x {(box.max - box.min).y:.0f} x {(box.max - box.min).z:.0f} cm")
+    return mesh
+
+
+def plant(path, weight, smin, smax):
+    p = unreal.FieldPlant()
+    p.set_editor_property("mesh", eal.load_asset(f"{STF}/{path}"))
+    p.set_editor_property("weight", weight)
+    p.set_editor_property("scale_min", smin)
+    p.set_editor_property("scale_max", smax)
+    return p
+
+
+def ensure_shared_assets():
+    """Modelos, materiales, Data Asset del campo y lodo. Devuelve el Data Asset."""
+    foliage = vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Foliage", True)
+    solid = vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Solid", False)
+    meshes = {name: import_prop(name, foliage, solid) for name in PROPS}
+
+    spec = eal.load_asset(SPEC_PATH)
+    if spec is None:
+        folder, name = SPEC_PATH.rsplit("/", 1)
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", unreal.FieldDressingSpec)
+        spec = tools.create_asset(name, folder, unreal.FieldDressingSpec, factory)
+        kinds = []
+        for kname, mesh, weight, spacing, rows, color, ground in KINDS:
+            k = unreal.FieldKind()
+            k.set_editor_property("name", kname)
+            k.set_editor_property("mesh", meshes[mesh] if mesh else None)
+            k.set_editor_property("weight", weight)
+            k.set_editor_property("row_spacing_cm", spacing)
+            k.set_editor_property("rows_per_mesh", rows)
+            k.set_editor_property("far_color", unreal.LinearColor(*color, 1.0))
+            k.set_editor_property("ground", ground)
+            kinds.append(k)
+        spec.set_editor_property("kinds", kinds)
+        spec.set_editor_property("weeds", [plant(*w) for w in WEEDS])
+        spec.set_editor_property("cluster_plants", [plant(*c) for c in CLUSTER])
+        eal.save_loaded_asset(spec, only_if_is_dirty=False)
+        log("DA_FieldDressing creado")
+    else:
+        log("DA_FieldDressing ya existe: se usa como está")
+
+    # Lodo de los caminos de tierra (pack WaterMaterials: barro con algo de pasto).
+    if eal.does_asset_exist(MUD_PARENT):
+        mi = eal.load_asset(f"{MAT_DIR}/MI_Region_Dirt") or tools.create_asset(
+            "MI_Region_Dirt", MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        mel.set_material_instance_parent(mi, eal.load_asset(MUD_PARENT))
+        eal.save_loaded_asset(mi, only_if_is_dirty=False)
+    return spec
+
+
+# --- Material del suelo ----------------------------------------------------------------------
+# La cuenta de los lotes es LA MISMA que Source/ArgenTruck/World/FieldLots.h (hash PCG de 32 bits,
+# primer tipo cuyo peso acumulado supera el sorteo, bit 16 = dirección de los surcos).
+LOT_HLSL = """
+float LotCm = Lot;
+int ix = (int)floor(W.x / LotCm);
+int iy = (int)floor(W.y / LotCm);
+uint s = asuint(iy) * 747796405u + 2891336453u;
+uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+uint hy = (w >> 22u) ^ w;
+s = (asuint(ix) ^ hy) * 747796405u + 2891336453u;
+w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+uint h = (w >> 22u) ^ w;
+float roll = (float)(h & 0xFFFFu) / 65536.0;
+float cum[8] = {Cum0.x, Cum0.y, Cum0.z, Cum0.w, Cum1.x, Cum1.y, Cum1.z, Cum1.w};
+float fur[8] = {Fur0.x, Fur0.y, Fur0.z, Fur0.w, Fur1.x, Fur1.y, Fur1.z, Fur1.w};
+float gnd[8] = {Gr0.x, Gr0.y, Gr0.z, Gr0.w, Gr1.x, Gr1.y, Gr1.z, Gr1.w};
+int k = 7;
+for (int i = 7; i >= 0; --i) { if (roll < cum[i]) k = i; }
+bool alongX = ((h >> 16) & 1u) == 0u;
+float2 local = W.xy - float2(ix, iy) * LotCm;
+float inLot = step(Head, local.x) * step(local.x, LotCm - Head) * step(Head, local.y) * step(local.y, LotCm - Head);
+float ground = gnd[k];
+float f = fur[k];
+float across = alongX ? W.y : W.x;
+float phase = frac(across / f);
+float ridge = 1.0 - abs(phase - 0.5) * 2.0;
+float aa = saturate(1.0 - fwidth(across / f) * 1.5);
+float rows = lerp(0.85, lerp(0.55, 1.15, smoothstep(0.15, 0.85, ridge)), aa);
+float far = saturate((length(W - Cam) - Radius * 0.75) / (Radius * 0.35));
+float fieldAmt = saturate((Mask.r * 255.0 - 0.5) / 2.0);   // metros por fuera del alambrado (0 en pueblos)
+"""
+COLOR_HLSL = LOT_HLSL + """
+float3 col[8] = {C0, C1, C2, C3, C4, C5, C6, C7};
+float3 cut = pow(Cut, 2.2);
+float3 past = pow(Past, 2.2);
+float3 stub = pow(Stub, 2.2) * float3(1.05, 0.95, 0.8);
+float3 soil = Soil * rows;
+float3 lotc;
+if (ground < 0.5)      lotc = lerp(soil, col[k] * rows * 1.6, far);   // sembrado: tierra cerca, cultivo de lejos
+else if (ground < 1.5) lotc = past;                                  // potrero
+else if (ground < 2.5) lotc = stub * lerp(1.0, rows, 0.5);           // rastrojo (con las líneas de la cosecha)
+else                   lotc = soil;                                  // barbecho
+lotc = lerp(past, lotc, inLot);                                      // cabecera del lote: pasto
+float3 c = lerp(cut, lotc, fieldAmt);
+float macro = dot(Macro, float3(0.33, 0.33, 0.33));
+return c * lerp(0.8, 1.2, saturate(macro * 2.0));
+"""
+NORMAL_HLSL = LOT_HLSL + """
+float soilW = fieldAmt * inLot * ((ground < 0.5 || ground > 2.5) ? 1.0 : 0.0) * (1.0 - far);
+return normalize(lerp(NG, NS, soilW));
+"""
+LOT_INPUTS = ["W", "Cam", "Mask", "Cum0", "Cum1", "Fur0", "Fur1", "Gr0", "Gr1", "Lot", "Head", "Radius"]
+
+
+def farmland_master(default_mask, rebuild=False):
+    """M_Region_Farmland: se crea una vez (rebuild=True lo rehace: setup_field_dressing.py)."""
+    path = f"{MAT_DIR}/M_Region_Farmland"
+    if eal.does_asset_exist(path) and not rebuild:
+        return eal.load_asset(path)
+    mat = new_material(path)
+    F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    F2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
+    world = mel.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -2400, 0)
+    cam = mel.create_material_expression(mat, unreal.MaterialExpressionCameraPositionWS, -2400, 150)
+
+    def param_vec(name, default, y):
+        n = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -1500, y)
+        n.set_editor_property("parameter_name", name)
+        n.set_editor_property("default_value", unreal.LinearColor(*default))
+        return n
+
+    def param_scalar(name, default, y):
+        n = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -1500, y)
+        n.set_editor_property("parameter_name", name)
+        n.set_editor_property("default_value", default)
+        return n
+
+    def sample(tex_path, scale_cm, y, normal=False):
+        uv = custom(mat, f"return W.xy / {scale_cm:.1f};", ["W"], F2, -2100, y)
+        mel.connect_material_expressions(world, "", uv, "W")
+        n = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -1800, y)
+        tex = eal.load_asset(tex_path)
+        n.set_editor_property("texture", tex)
+        n.set_editor_property("sampler_type", sampler_for(tex, normal))
+        mel.connect_material_expressions(uv, "", n, "UVs")
+        return n
+
+    # Máscara de la región (zona de camino y pueblos): parámetro, cada región pone la suya.
+    origin = param_vec("MaskOrigin", (0, 0, 0, 0), -600)
+    size = param_vec("MaskSize", (1, 1, 0, 0), -450)
+    muv = custom(mat, "return float2((W.x / 100.0 - O.x) / S.x, (W.y / 100.0 + O.y) / S.y);", ["W", "O", "S"], F2, -1800, -600)
+    mel.connect_material_expressions(world, "", muv, "W")
+    mel.connect_material_expressions(origin, "", muv, "O")
+    mel.connect_material_expressions(size, "", muv, "S")
+    mask = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSampleParameter2D, -1500, -600)
+    mask.set_editor_property("parameter_name", "FieldMask")
+    mask.set_editor_property("texture", default_mask)
+    mask.set_editor_property("sampler_type", sampler_for(default_mask))
+    mel.connect_material_expressions(muv, "", mask, "UVs")
+
+    cut = sample(f"{GRASS}/T_GrassMat3_basecolor", 300.0, 0)
+    past = sample(f"{GRASS}/T_GrassMat2_basecolor", 400.0, 250)
+    stub = sample(f"{GRASS}/T_GrassMat4_basecolor", 400.0, 500)
+    soil = sample(f"{STF_GROUND}/T_ground_dirt_01_diffuse", 400.0, 750)
+    macro = sample(f"{GRASS}/T_GrassMat2_basecolor", 5300.0, 1000)
+    ngrass = sample(f"{GRASS}/T_GrassMat3_normal", 300.0, 1250, normal=True)
+    nsoil = sample(f"{STF_GROUND}/T_ground_dirt_01_normal", 400.0, 1500, normal=True)
+
+    params = {"Cum0": param_vec("KindCum0", (1, 1, 1, 1), 1800), "Cum1": param_vec("KindCum1", (1, 1, 1, 1), 1950),
+              "Fur0": param_vec("KindFurrow0", (70, 70, 70, 70), 2100), "Fur1": param_vec("KindFurrow1", (70, 70, 70, 70), 2250),
+              "Gr0": param_vec("KindGround0", (0, 0, 0, 0), 2400), "Gr1": param_vec("KindGround1", (0, 0, 0, 0), 2550),
+              "Lot": param_scalar("LotSizeCm", 40000.0, 2700), "Head": param_scalar("HeadlandCm", 400.0, 2850),
+              "Radius": param_scalar("CropRadiusCm", 22000.0, 3000)}
+    colors = {f"C{i}": param_vec(f"KindColor{i}", (0.08, 0.15, 0.04, 1), 3150 + i * 150) for i in range(8)}
+
+    color = custom(mat, COLOR_HLSL, LOT_INPUTS + ["Cut", "Past", "Stub", "Soil", "Macro"] + list(colors), F3, -600, 0)
+    normal = custom(mat, NORMAL_HLSL, LOT_INPUTS + ["NG", "NS"], F3, -600, 900)
+    for node in (color, normal):
+        mel.connect_material_expressions(world, "", node, "W")
+        mel.connect_material_expressions(cam, "", node, "Cam")
+        mel.connect_material_expressions(mask, "", node, "Mask")
+        for key, p in params.items():
+            # Los vectores por su salida RGBA (la salida "" es RGB y el código lee .w).
+            mel.connect_material_expressions(p, "RGBA" if isinstance(p, unreal.MaterialExpressionVectorParameter) else "", node, key)
+    for key, n in {"Cut": cut, "Past": past, "Stub": stub, "Soil": soil, "Macro": macro}.items():
+        mel.connect_material_expressions(n, "RGB", color, key)
+    for key, p in colors.items():
+        mel.connect_material_expressions(p, "", color, key)
+    mel.connect_material_expressions(ngrass, "RGB", normal, "NG")
+    mel.connect_material_expressions(nsoil, "RGB", normal, "NS")
+    mel.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(normal, "", unreal.MaterialProperty.MP_NORMAL)
+    rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -600, 1300)
+    rough.set_editor_property("r", 0.92)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat, only_if_is_dirty=False)
+    log("M_Region_Farmland creado")
+    return mat
+
+
+def import_mask(png, folder, name):
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", png)
+    task.set_editor_property("destination_path", folder)
+    task.set_editor_property("destination_name", name)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("save", False)
+    tools.import_asset_tasks([task])
+    tex = eal.load_asset(f"{folder}/{name}")
+    tex.set_editor_property("srgb", False)
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_GRAYSCALE)   # sin comprimir
+    tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    tex.set_editor_property("never_stream", True)
+    eal.save_loaded_asset(tex, only_if_is_dirty=False)
+    return tex
+
+
+def prepare_region(region_id, geo_dir, rebuild_material=False):
+    """Máscara, zonas y material del suelo de una región. Devuelve el material (o None si la
+    región no tiene datos de campo: correr build_fields.py)."""
+    meta_path = os.path.join(geo_dir, "fieldmask.json")
+    if not os.path.isfile(meta_path):
+        log(f"{region_id}: sin fieldmask.json (correr build_fields.py): campo provisorio")
+        return None
+    spec = ensure_shared_assets()
+    with open(meta_path, encoding="utf-8") as f:
+        meta = json.load(f)
+    folder = f"/Game/ArgenTruck/World/Regions/{region_id}/Field"
+    mask = import_mask(os.path.join(geo_dir, meta["mask"]["file"]), folder, f"T_FieldMask_{region_id}")
+
+    zones = eal.load_asset(f"{folder}/DA_FieldZones")
+    if zones is None:
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", unreal.FieldZoneMap)
+        zones = tools.create_asset("DA_FieldZones", folder, unreal.FieldZoneMap, factory)
+    if not unreal.GeoImportLibrary.import_field_zones(os.path.join(geo_dir, meta["zones"]["file"]), meta_path, zones):
+        raise RuntimeError("no se pudieron importar las zonas del campo")
+    eal.save_loaded_asset(zones, only_if_is_dirty=False)
+
+    master = farmland_master(mask, rebuild_material)
+    path = f"{folder}/MI_Region_Farmland_{region_id}"
+    mi = eal.load_asset(path) or tools.create_asset(path.rsplit("/", 1)[1], folder, unreal.MaterialInstanceConstant,
+                                                    unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, master)
+    mel.set_material_instance_texture_parameter_value(mi, "FieldMask", mask)
+    mel.set_material_instance_vector_parameter_value(mi, "MaskOrigin", unreal.LinearColor(meta["x0"], meta["y1"], 0, 0))
+    mel.set_material_instance_vector_parameter_value(mi, "MaskSize", unreal.LinearColor(meta["width_m"], meta["height_m"], 0, 0))
+    # Tipos de lote del Data Asset -> parámetros (los mismos pesos que usan las plantas).
+    kinds = list(spec.get_editor_property("kinds"))[:8]
+    total = sum(max(0.0, k.get_editor_property("weight")) for k in kinds) or 1.0
+    cum, acc, fur, gnd = [], 0.0, [], []
+    for k in kinds:
+        acc += max(0.0, k.get_editor_property("weight"))
+        cum.append(acc / total)
+        fur.append(k.get_editor_property("row_spacing_cm") / max(1, k.get_editor_property("rows_per_mesh")))
+        gnd.append(float(k.get_editor_property("ground")))
+    cum += [1.0] * (8 - len(cum))
+    fur += [70.0] * (8 - len(fur))
+    gnd += [1.0] * (8 - len(gnd))
+    for i in range(2):
+        mel.set_material_instance_vector_parameter_value(mi, f"KindCum{i}", unreal.LinearColor(*cum[i * 4:i * 4 + 4]))
+        mel.set_material_instance_vector_parameter_value(mi, f"KindFurrow{i}", unreal.LinearColor(*fur[i * 4:i * 4 + 4]))
+        mel.set_material_instance_vector_parameter_value(mi, f"KindGround{i}", unreal.LinearColor(*gnd[i * 4:i * 4 + 4]))
+    for i, k in enumerate(kinds):
+        mel.set_material_instance_vector_parameter_value(mi, f"KindColor{i}", k.get_editor_property("far_color"))
+    mel.set_material_instance_scalar_parameter_value(mi, "LotSizeCm", spec.get_editor_property("lot_size_m") * 100.0)
+    mel.set_material_instance_scalar_parameter_value(mi, "HeadlandCm", spec.get_editor_property("headland_m") * 100.0)
+    mel.set_material_instance_scalar_parameter_value(mi, "CropRadiusCm", spec.get_editor_property("crop_radius_m") * 100.0)
+    eal.save_loaded_asset(mi, only_if_is_dirty=False)
+    log(f"{region_id}: máscara, zonas y material del suelo listos")
+    return mi
+
+
+def place_region(world, region_id, geo_dir, actors_subsystem):
+    """Alambrados y generador del campo en el mapa abierto (carpeta Region/Field)."""
+    folder = f"/Game/ArgenTruck/World/Regions/{region_id}/Field"
+    zones = eal.load_asset(f"{folder}/DA_FieldZones")
+    if zones is None:
+        return 0
+    for a in actors_subsystem.get_all_level_actors():
+        if str(a.get_folder_path()).startswith("Region/Field"):
+            actors_subsystem.destroy_actor(a)
+    panels = unreal.GeoImportLibrary.spawn_fence_instances(world, os.path.join(geo_dir, "fences.json"),
+                                                           eal.load_asset(f"{MESH_DIR}/SM_FencePanel"),
+                                                           eal.load_asset(f"{MESH_DIR}/SM_FencePost"),
+                                                           FENCE_PANEL_M, CELL_M, FENCE_CULL_M, "Region/Field/Fences")
+    dressing = actors_subsystem.spawn_actor_from_class(unreal.FieldDressing, unreal.Vector(0, 0, 0))
+    dressing.set_actor_label("FieldDressing")
+    dressing.set_folder_path("Region/Field")
+    dressing.set_editor_property("spec", eal.load_asset(SPEC_PATH))
+    dressing.set_editor_property("zones", zones)
+    log(f"{region_id}: {panels} paños de alambrado y el generador del campo")
+    return panels
