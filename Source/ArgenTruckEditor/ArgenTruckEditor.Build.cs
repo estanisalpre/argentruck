@@ -25,7 +25,8 @@ public class ArgenTruckEditor : ModuleRules
 			"Json",                  // leer los JSON del pipeline geográfico
 			"MeshDescription",       // armar las mallas de las rutas
 			"StaticMeshDescription",
-			"AssetRegistry"
+			"AssetRegistry",
+			"ImageCore"              // leer el PNG de zonas del campo (FImage)
 		});
 
 		// Igual que el módulo de juego: includes con la ruta del dominio.

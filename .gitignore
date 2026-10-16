@@ -36,3 +36,10 @@ __pycache__/
 .vscode/c_cpp_properties.json
 .vscode/browse.vc.db*
 .vscode/ipch/
+
+# Packs de terceros de Fab (D-049, D-050): no se suben (≈8 GB de LFS; licencia de Fab). Se
+# agregan desde la biblioteca de Fab del dueño del proyecto (ver README, "Contenido de terceros").
+/Content/UnrealDrive_CitySample/
+/Content/STF/
+/Content/GrassMat/
+/Content/WaterMaterials/

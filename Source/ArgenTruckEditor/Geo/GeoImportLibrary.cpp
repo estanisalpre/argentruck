@@ -17,6 +17,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "ImageUtils.h"
+#include "World/FieldZoneMap.h"
 
 namespace
 {
@@ -122,6 +124,9 @@ namespace
 		Source.BuildSettings.bRecomputeNormals = false;
 		Source.BuildSettings.bRecomputeTangents = true;
 		Source.BuildSettings.bGenerateLightmapUVs = false;
+		// Sin campo de distancia: en mallas de km cuadrados pesa 2-3 MB cada una (más de 1 GB en
+		// una región) y tarda segundos por malla; afuera la luz casi no lo usa (D-047).
+		Source.BuildSettings.DistanceFieldResolutionScale = 0.f;
 
 		FMeshDescription* Description = Mesh->CreateMeshDescription(0);
 		FStaticMeshAttributes Attributes(*Description);
@@ -603,8 +608,10 @@ TArray<UStaticMesh*> UGeoImportLibrary::BuildRoadMeshes(const FString& RoadsJson
 			continue;
 		}
 
-		// Doble mano: bordes blancos continuos; eje blanco discontinuo donde se puede pasar y doble
-		// amarilla continua donde no (curvas cerradas, puentes), extendida antes y después.
+		// Doble mano: bordes blancos continuos; eje AMARILLO discontinuo donde se puede pasar y doble
+		// amarilla continua donde no (curvas cerradas, puentes), extendida antes y después. Amarillo
+		// = separa sentidos opuestos (así se distingue de una autopista, donde el blanco cortado
+		// separa carriles del mismo sentido). Ejemplo: RN 188 de 2 carriles -> amarilla cortada al medio.
 		const double Shoulder = FMath::Max(Extra * 0.5, Inset);
 		const double EdgeOffset = Width * 0.5 - Shoulder - Edge_W * 0.5;
 		AddStrip(Line, S0, S1, EdgeOffset, Edge_W, GroupWhite, Paint);
@@ -652,7 +659,7 @@ TArray<UStaticMesh*> UGeoImportLibrary::BuildRoadMeshes(const FString& RoadsJson
 		{
 			Pass.Add(FVector2D(Cursor, S1));
 		}
-		AddDashed(Line, Pass, 0.0, Lane_W, GroupWhite, Paint);
+		AddDashed(Line, Pass, 0.0, Lane_W, GroupYellow, Paint);
 		// Rutas de 4 carriles o más sin separador: líneas de carril blancas a cada lado del eje.
 		for (int32 K = 1; K < Lanes / 2; ++K)
 		{
@@ -1007,4 +1014,171 @@ int32 UGeoImportLibrary::SpawnHouseInstances(UObject* WorldContextObject, const 
 	}
 	UE_LOG(LogTemp, Log, TEXT("Casas generadas: %d en %d celdas"), Total, ByCell.Num());
 	return Total;
+}
+
+bool UGeoImportLibrary::ImportFieldZones(const FString& ZonesPngFile, const FString& MetaJsonFile, UFieldZoneMap* Target)
+{
+	const TSharedPtr<FJsonObject> Meta = LoadJson(MetaJsonFile);
+	FImage Image;
+	if (!Target || !Meta || !FImageUtils::LoadImage(*ZonesPngFile, Image))
+	{
+		UE_LOG(LogTemp, Error, TEXT("No se pudo leer el mapa de zonas %s"), *ZonesPngFile);
+		return false;
+	}
+	// Los valores del PNG son códigos (zona x 60), no colores: se leen tal cual, sin pasar de
+	// sRGB a lineal (si no, el 180 de "lote" llega como 116 y se lee "orilla").
+	Image.GammaSpace = EGammaSpace::Linear;
+	FImage Gray;
+	Image.CopyTo(Gray, ERawImageFormat::G8, EGammaSpace::Linear);
+	const TSharedPtr<FJsonObject> Zones = Meta->GetObjectField(TEXT("zones"));
+	const double PixelM = Zones->GetNumberField(TEXT("px_m"));
+	Target->Modify();
+	// Columna 0 = oeste (x0); fila 0 = norte (y1) = la Y más chica de Unreal (Y = -y).
+	Target->OriginCm = FVector2D(Meta->GetNumberField(TEXT("x0")) * 100.0, -Meta->GetNumberField(TEXT("y1")) * 100.0);
+	Target->PixelCm = PixelM * 100.0;
+	Target->Width = Gray.SizeX;
+	Target->Height = Gray.SizeY;
+	// Corridas de (zona, cantidad <= 255). El PNG trae zona x 60 (para verlo): se redondea.
+	Target->Runs.Reset();
+	const TArrayView64<uint8> Pixels = Gray.AsG8();
+	uint8 Current = 255;
+	int32 Count = 0;
+	for (int64 I = 0; I < Pixels.Num(); ++I)
+	{
+		const uint8 Zone = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(Pixels[I] / 60.f), 0, 4));
+		if (Zone == Current && Count < 255)
+		{
+			++Count;
+			continue;
+		}
+		if (Count > 0)
+		{
+			Target->Runs.Append({Current, static_cast<uint8>(Count)});
+		}
+		Current = Zone;
+		Count = 1;
+	}
+	if (Count > 0)
+	{
+		Target->Runs.Append({Current, static_cast<uint8>(Count)});
+	}
+	Target->Decode();
+	Target->MarkPackageDirty();
+	UE_LOG(LogTemp, Log, TEXT("Zonas del campo: %d x %d cuadraditos de %.0f m, %d bytes de corridas"), Target->Width, Target->Height, PixelM, Target->Runs.Num());
+	return true;
+}
+
+int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const FString& FencesJsonFile, UStaticMesh* PanelMesh,
+	UStaticMesh* PostMesh, float PanelLengthM, float CellSizeM, float CullDistanceM, const FString& FolderPath)
+{
+	UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	const TSharedPtr<FJsonObject> Root = LoadJson(FencesJsonFile);
+	if (!World || !Root || !PanelMesh || !PostMesh)
+	{
+		return 0;
+	}
+	const double Panel = FMath::Max(PanelLengthM, 1.f) * 100.0;
+	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
+	auto Ground = [World](const FVector2D& P, double& OutZ)
+	{
+		FHitResult Hit;
+		if (World->LineTraceSingleByObjectType(Hit, FVector(P, 500000.0), FVector(P, -100000.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
+		{
+			OutZ = Hit.ImpactPoint.Z;
+			return true;
+		}
+		return false;
+	};
+	TMap<FIntPoint, TPair<TArray<FTransform>, TArray<FTransform>>> ByCell;   // paños y postes
+	int32 Panels = 0;
+	for (const TSharedPtr<FJsonValue>& LineValue : Root->GetArrayField(TEXT("lines")))
+	{
+		// Polilínea en Unreal (cm) y su largo acumulado.
+		TArray<FVector2D> Pts;
+		for (const TSharedPtr<FJsonValue>& P : LineValue->AsArray())
+		{
+			const TArray<TSharedPtr<FJsonValue>>& XY = P->AsArray();
+			Pts.Add(FVector2D(XY[0]->AsNumber() * 100.0, -XY[1]->AsNumber() * 100.0));
+		}
+		TArray<double> Dist = {0.0};
+		for (int32 I = 1; I < Pts.Num(); ++I)
+		{
+			Dist.Add(Dist.Last() + FVector2D::Distance(Pts[I - 1], Pts[I]));
+		}
+		if (Pts.Num() < 2 || Dist.Last() < Panel * 0.5)
+		{
+			continue;
+		}
+		// Paños iguales. Ejemplo: 100 m -> 8 paños de 12,5 m.
+		const int32 N = FMath::Max(1, FMath::RoundToInt32(Dist.Last() / Panel));
+		TArray<FVector> Posts;
+		int32 Seg = 0;
+		for (int32 K = 0; K <= N; ++K)
+		{
+			const double S = Dist.Last() * K / N;
+			while (Seg + 2 < Pts.Num() && Dist[Seg + 1] < S)
+			{
+				++Seg;
+			}
+			const double T = (S - Dist[Seg]) / FMath::Max(Dist[Seg + 1] - Dist[Seg], 1.0);
+			const FVector2D P = FMath::Lerp(Pts[Seg], Pts[Seg + 1], FMath::Clamp(T, 0.0, 1.0));
+			double Z;
+			Posts.Add(FVector(P, Ground(P, Z) ? Z : NAN));
+		}
+		for (int32 K = 0; K < N; ++K)
+		{
+			const FVector A = Posts[K], B = Posts[K + 1];
+			if (FMath::IsNaN(A.Z) || FMath::IsNaN(B.Z))
+			{
+				continue;
+			}
+			const FVector Dir = B - A;
+			const FIntPoint Key(FMath::FloorToInt32(A.X / Cell), FMath::FloorToInt32(A.Y / Cell));
+			ByCell.FindOrAdd(Key).Key.Add(FTransform(FRotationMatrix::MakeFromX(Dir).Rotator(), A, FVector(Dir.Size() / Panel, 1.0, 1.0)));
+			++Panels;
+		}
+		if (!FMath::IsNaN(Posts.Last().Z))
+		{
+			const FVector P = Posts.Last();
+			ByCell.FindOrAdd(FIntPoint(FMath::FloorToInt32(P.X / Cell), FMath::FloorToInt32(P.Y / Cell))).Value.Add(FTransform(P));
+		}
+	}
+	for (TPair<FIntPoint, TPair<TArray<FTransform>, TArray<FTransform>>>& Pair : ByCell)
+	{
+		const FVector Center((Pair.Key.X + 0.5) * Cell, (Pair.Key.Y + 0.5) * Cell, 0.0);
+		AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Center));
+		USceneComponent* SceneRoot = NewObject<USceneComponent>(Actor, TEXT("Root"));
+		SceneRoot->SetMobility(EComponentMobility::Static);
+		Actor->SetRootComponent(SceneRoot);
+		Actor->AddInstanceComponent(SceneRoot);
+		SceneRoot->RegisterComponent();
+		Actor->SetActorLocation(Center);
+		for (int32 Which = 0; Which < 2; ++Which)
+		{
+			TArray<FTransform>& List = Which == 0 ? Pair.Value.Key : Pair.Value.Value;
+			if (List.Num() == 0)
+			{
+				continue;
+			}
+			UInstancedStaticMeshComponent* Instances = NewObject<UInstancedStaticMeshComponent>(Actor, Which == 0 ? TEXT("Panels") : TEXT("Posts"));
+			Instances->SetMobility(EComponentMobility::Static);
+			Instances->SetStaticMesh(Which == 0 ? PanelMesh : PostMesh);
+			Instances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Instances->SetVisibleInRayTracing(false);
+			Instances->bAffectDistanceFieldLighting = false;
+			Instances->SetCullDistances(0, static_cast<int32>(CullDistanceM * 100.f));
+			Instances->SetupAttachment(SceneRoot);
+			Actor->AddInstanceComponent(Instances);
+			Instances->RegisterComponent();
+			for (FTransform& T : List)
+			{
+				T.SetLocation(T.GetLocation() - Center);
+			}
+			Instances->AddInstances(List, false);
+		}
+		Actor->SetActorLabel(FString::Printf(TEXT("Fences_%d_%d"), Pair.Key.X, Pair.Key.Y));
+		Actor->SetFolderPath(FName(*FolderPath));
+	}
+	UE_LOG(LogTemp, Log, TEXT("Alambrados: %d paños en %d celdas"), Panels, ByCell.Num());
+	return Panels;
 }

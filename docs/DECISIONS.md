@@ -1346,3 +1346,192 @@ de 26,05 m en la joroba a 24,25-24,36 (plano), y el camión la pasa a 107 km/h.
 **Revisado con capturas** (`capture_region.py`, 9/9): manejo 107 km/h por el viaducto, vuelco y
 reacomodar, a 139 km del origen, viaducto, calles de Pergamino y Areco, cámara libre volando sobre
 Areco, traer el camión (a 0,5 m del punto, apoyado, al volante), cámara derecha, mapa M.
+
+## D-047 · Mojones cada 1 km y segunda región: RN 188 Junín - Lincoln
+**Fecha:** 2026-10-16 · **Estado:** vigente
+
+**Mojones** (pedido: "cada ruta con su contador de km, cada 1 km exacto, al costadito"; referencia:
+foto de un mojón de Vialidad, placa blanca con banda negra "RN 16" y el km grande "201"):
+- `build_roads.py` (`game_kmposts`) los calcula sobre el recorrido de ida, **cada 1.000 m exactos**
+  desde el mojón oficial de inicio, en la banquina derecha (sentido de km creciente) a 1,5 m del
+  borde de la calzada. `kmposts.json` ahora son estos (con rumbo); los oficiales de 2018 quedan en
+  `kmposts_official.json` (siguen el trazado viejo en las variantes: solo anclan el primero).
+- `AKmPost` (`World/KmPost.h`): poste y placa de 45 x 55 cm (banda negra de 17 cm con la ruta en
+  blanco, km en negro), legible de los dos lados, sin colisión. Medidas editables en el actor.
+  Los pone `setup_region.py` apoyados en el piso (rayo hacia abajo) y mirando a los que vienen.
+  El mapa M y la cámara libre usan los mismos mojones para "km de ruta".
+
+**Región RN 188** (`regions/rn188_junin_lincoln.json`, `setup_region_rn188.py`): km 150 a 230 de la
+RN 188 (relación de OSM 1770473), con Junín (ciudad, círculo de 5 km) y Lincoln (3 km), más
+Agustín Roca, Bayauca, Saforcada y el Balneario Laguna de Gómez. Largo vs. mojones donde el
+trazado coincide: −0,17 %. 2.606 manzanas, 179 edificios de OSM, 60.231 casas generadas, 78
+mojones (km 150 a 227). **Mapa por defecto**: `L_Region_RN188`, con el camión en Junín (calle
+Bartolomé Mitre, centro). "Junín, Buenos Aires" = la ciudad bonaerense (no CABA).
+- Cada región trae en su JSON `game.start`: `{"km": 55}` (carril de ida en ese mojón) o
+  `{"town": "Junín"}` (calle principal más cercana al centro, carril derecho).
+- `setup_region.py` arma la región de `REGION_CFG_NAME` (por defecto la RN 8); para otra, un
+  script de dos líneas que la fija y lo ejecuta (`setup_region_rn188.py`).
+
+**Generación 7 veces más rápida y liviana**: sin campo de distancia en las mallas generadas
+(`DistanceFieldResolutionScale = 0`): pesaba 2-3 MB por malla (más de 1 GB por región) y tardaba
+segundos cada una. La RN 188 pasó de 26 min a 3 min 45 s. (La luz exterior casi no lo usa.)
+
+**Mapa M, colores**: rojo = todas las rutas nacionales (referencia, OSM); naranja = la ruta de la
+región donde se está. No indica qué está construido en el juego (posible mejora).
+
+**Revisado con capturas** (`capture_junin.py`, 3/3): 78 mojones sin saltos, camión apoyado en
+Junín, arranque por la calle, mojón "RN 188 / 158" visto de cerca, mapa M "Estás en: RN 188,
+km 158 - Buenos Aires - a 3 km de Junín".
+
+## D-048 · Los materiales de las regiones no se pisan al regenerar
+**Fecha:** 2026-10-16 · **Estado:** vigente
+
+Las mallas generadas solo apuntan a materiales (`World/Materials/M_Region_*`): cambiar un material
+cambia todas las rutas, calles, veredas y edificios de todas las regiones al instante, sin
+regenerar. Antes `setup_region.py` borraba y rehacía esos materiales en cada regeneración (se
+habría perdido una textura de asfalto puesta a mano). Ahora, si el material ya existe, se usa
+como está; para volver a los provisorios: `REBUILD_MATERIALS = True` en un script que ejecute
+`setup_region.py`. Preparado para usar las texturas de MetaRoad (pendiente de que estén en el
+proyecto: se agregaron a la biblioteca de Fab pero todavía no se bajaron a `Content/`).
+
+## D-049 · Asfalto, veredas y hormigón del pack "MetaRoad: CitySample"
+**Fecha:** 2026-10-16 · **Estado:** vigente (revisado con capturas, pendiente de probar)
+
+El usuario agregó el pack de Fab **MetaRoad: CitySample** (`Content/UnrealDrive_CitySample`,
+3,8 GB, contenido de terceros con licencia de Fab). Son materiales comunes del motor y no
+dependen del plugin de MetaRoad. `Tools/EditorPython/setup_region_materials.py --gui` crea
+instancias propias sobre los materiales del pack:
+
+| Instancia propia | Base del pack | Reemplaza a |
+|---|---|---|
+| `MI_Region_Asphalt` (rutas) | `MI_Asphalt_Raw` (asfalto 8K con grietas, parches y huellas) | `M_Region_Asphalt` |
+| `MI_Region_Street` (calles) | `M_Asphalt_Master_Inst` | `M_Region_Street` |
+| `MI_Region_Sidewalk` (veredas) | `M_Sidewalk_Master_Inst_2` (baldosas con piedritas) | `M_Region_Sidewalk` |
+| `MI_Region_Concrete` (puentes) | `MI_FreewayConcrete_Side` | `M_Region_Concrete` |
+| `MI_Region_PaintWhite` / `PaintYellow` | `M_Region_LinePaint` (propio) | `M_Region_Paint*` |
+
+Después cambia esos materiales en las mallas de rutas y pueblos ya generadas: 605 mallas en
+unos 6 minutos, sin regenerar. El terreno no se toca.
+
+- **Las líneas siguen siendo las nuestras**, porque respetan la demarcación argentina (D-042):
+  - ruta de dos carriles: amarilla al medio y blancas a los costados;
+  - autopista: blancas cortadas entre carriles, blanca a la derecha y amarilla a la izquierda.
+
+  Las líneas del pack no sirven: su `M_Mark` es un calco (*deferred decal*), que pinta sobre
+  lo que tiene debajo y no se puede usar en nuestras mallas. Lo que se toma del pack es el
+  aspecto: `M_Region_LinePaint` es color de pintura vial (parámetro `PaintColor`), gastada con
+  la textura del asfalto del pack y con su relieve, así la línea sigue el granito.
+- **Las texturas del pack son virtuales**: en un material propio, el muestreador tiene que ser
+  `Virtual Color` / `Virtual Normal`. Si no, el material no compila y Unreal usa el gris por
+  defecto (le pasó a la primera versión de las líneas).
+- **No se pudo "consolidar"**: `consolidate_assets` exige la misma clase, y un `Material` y una
+  `MaterialInstanceConstant` son clases distintas. Por eso se cambia ranura por ranura en cada
+  malla (`StaticMesh.set_material`). Los `M_Region_*` quedan por si se quiere volver atrás
+  (`REBUILD_MATERIALS`, D-048).
+- `setup_region.py` usa `MI_Region_X` si existe; si no, `M_Region_X`. Así, regenerar una región
+  ya sale con el pack.
+- El script se puede volver a correr: reusa las instancias. Para rehacer `M_Region_LinePaint`
+  hay que borrarlo antes.
+
+**Revisado con capturas** (`capture_junin.py`, 3/3, sin errores de compilación de materiales):
+- RN 188 con textura de asfalto, doble amarilla al medio y blancas a los costados;
+- calle de Junín con asfalto urbano y línea blanca cortada.
+
+Pendiente posible: barandas (`Modular_Rail_Guard_4m`) y barreras de hormigón del pack en los
+puentes.
+
+## D-050 · El campo: línea amarilla al medio, alambrados, suelo de lotes, cultivos, yuyos y grupos de plantas
+**Fecha:** 2026-10-16 · **Estado:** vigente (revisado con capturas, pendiente de probar)
+
+**Línea del medio en rutas de doble mano: AMARILLA.** El usuario vio la RN 188 "como autopista":
+el eje era blanco cortado, igual a la línea entre carriles de una autopista. Ahora:
+- en las rutas de doble mano, el eje es amarillo cortado donde se puede pasar y doble amarillo
+  continuo donde no;
+- en las calzadas de mano única, el blanco cortado sigue separando carriles del mismo sentido.
+
+El amarillo separa sentidos opuestos según una guía vial argentina (Municipalidad de Bariloche,
+"Señales viales"). Queda por confirmar con el Manual de Señalamiento Horizontal de la DNV.
+
+Ruta o autopista lo decide OSM (sin cambios): un tramo de mano única dibujado como dos calzadas es
+autovía o autopista; uno de doble mano es ruta común. La RN 188 en Junín - Lincoln es de doble
+mano, salvo 6,2 km que OSM marca como `motorway`.
+
+**Pipeline: `build_fields.py`** (después de `build_towns.py`; 20 s en la RN 188, 1 min en la RN 8).
+Calcula por bloques de 2.048 píxeles con margen: WSL tiene 5 GB y el raster entero de la RN 8
+(139 millones de píxeles) la agotó y cerró VS Code.
+- `fences.json`, los alambrados:
+  - van a `fence_offset_m` del eje, según la clase (`road_profiles.json`): 30 m en `trunk`, 20 m
+    en `secondary`, 10 m en caminos de tierra y nada en calles de pueblo. Son valores a ojo de
+    fotos, NO la medida legal de la zona de camino;
+  - se cortan donde entra otro camino (su zona de camino abre la "tranquera") y no entran a los
+    pueblos (manzanas + 50 m);
+  - largo: 1.132 km en la RN 188 y 1.737 km en la RN 8.
+- `fieldzones.png` (cada 10 m): 0 banquina cortada (hasta 12 m del asfalto), 1 yuyos (resto de
+  la zona de camino), 2 orilla, 3 lote, 4 pueblo. El valor de cada píxel es el código × 60.
+- `fieldmask.png` (cada 20 m, gris sin comprimir): metros por fuera del alambrado, y 0 en los
+  pueblos. Es la máscara del suelo.
+
+**Modelos: `Tools/Blender/make_field_props.py`** → `SourceArt/Field/*.fbx`.
+- Tramos de 4 m de una hilera: maíz (2,3 m, con panoja amarilla y choclo), girasol, soja, trigo
+  (3 hileras por tramo) y colza.
+- Alambrado como la foto del usuario: paño de 12 m con poste, 5 varillas y 5 hilos de púa, y
+  un poste suelto.
+- Color en los vértices. Las hojas llevan sus dos caras en la geometría: con el material "Two
+  Sided" o "Two Sided Foliage" de Unreal + Nanite salían GRISES (verificado: con el material común
+  sale el color).
+
+**Unreal: `Tools/EditorPython/field_tools.py`** (lo llama `setup_region.py`; para rehacer solo el
+campo: `setup_field_dressing.py`).
+- Importa los modelos (Nanite, sin colisión) y los reimporta si el FBX es más nuevo.
+- `DA_FieldDressing` (`UFieldDressingSpec`) guarda todos los valores; si ya existe, no se pisa.
+- `DA_FieldZones` (`UFieldZoneMap`) guarda las zonas comprimidas por corridas: 650 KB en la RN 188.
+- `M_Region_Farmland` + `MI_Region_Farmland_<id>`, el suelo:
+  - base del Grass Material Pack (pasto cortado en la zona de camino);
+  - lotes de 400 m con el cultivo sorteado: tierra de Landscape Pro con surcos cerca y el color
+    del cultivo de lejos. Potrero = pasto 2; rastrojo = pasto 4; barbecho = tierra arada.
+- Lodo de los caminos de tierra: `MI_Region_Dirt` sobre `IM_GrassMat_Inst4` (barro con pasto). El
+  `MIC_Riverbank_Pond` del pack de agua quedaba casi blanco en nuestras mallas.
+- Alambrados: `UGeoImportLibrary::SpawnFenceInstances` los apoya en el suelo con un rayo, en paños
+  iguales de casi 12 m (94.334 en la RN 188), con un actor de instancias por celda de 2 km.
+
+**Campo vivo: `AFieldDressing`** (C++, `World/`) genera las plantas MIENTRAS SE JUEGA, en baldosas
+alrededor de la cámara (como el pasto de un Landscape). Así no se guardan millones de plantas para
+miles de km. Las capas:
+- cultivos, hasta 220 m, baldosas de 50 m;
+- yuyos y pasto largo del Landscape Pro, en la zona de camino, las orillas y algo en los
+  potreros: hasta 160 m;
+- grupos de 10 a 15 árboles y arbustos, 4 por km² donde pueden ir: hasta 2,5 km.
+
+El sorteo es fijo, así que pasar dos veces por el mismo lugar muestra las mismas plantas. El
+cultivo de cada lote sale del mismo hash en C++ (`World/FieldLots.h`) y en el HLSL del material:
+si no coinciden, el suelo dice "girasol" y crece maíz.
+
+La altura de las plantas se mide con 36 rayos por baldosa (cada 10 m) y se interpola: no se tira
+un rayo por planta.
+
+**Hallazgos:**
+- Los PNG de códigos (no colores) se leen sin pasar de sRGB a lineal (`FImage.GammaSpace =
+  Linear`). Con la conversión, el 180 de "lote" llegaba como 116 y se leía "orilla": cero
+  cultivos y yuyos por todo el campo.
+- En un nodo Custom, un parámetro vectorial entra por su salida "RGBA" si el código lee `.w` (la
+  salida "" es RGB y el material no compila: "vector swizzle 'w' is out of bounds").
+- Abrir el mapa con muchas texturas 4K nuevas agotaba el archivo de paginación (Unreal convierte
+  todas a la vez): `Editor.AsyncTextureCompilationMaxConcurrency=2` en `DefaultEngine.ini`.
+- Un editor que se cuelga al cerrar después de guardar deja 2,6 GB ocupados y hace caer a los
+  siguientes por falta de memoria: revisar `tasklist` antes de abrir otro.
+
+**Revisado con capturas** (`capture_field.py`, 2/2: unas 47.000 plantas alrededor, 0 baldosas
+pendientes, 80 a 87 cuadros por segundo):
+- banquina con pasto cortado, yuyos y el alambrado frente a un girasolar;
+- adentro de un maizal;
+- la RN 188 con la amarilla al medio;
+- un camino de tierra con lodo entre maizales alambrados;
+- desde 120 m, los lotes de colores.
+
+**Pendiente:**
+- cultivos según la estación (hoy todo crecido todo el año);
+- vacas en los potreros;
+- tranqueras;
+- molinos y casas de campo;
+- agua;
+- confirmar el color del eje con el manual de la DNV.

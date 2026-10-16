@@ -1,6 +1,6 @@
 # Informe del corredor RN 8 Pilar - Pergamino
 
-Generado 2026-10-15 23:07 con OSM del 261014 y mojones de Vialidad (2018/2019).
+Generado 2026-10-16 11:15 con OSM del 261014 y mojones de Vialidad (2018/2019).
 
 ## Validación del largo (mojones oficiales)
 
@@ -100,3 +100,8 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 - Todd: 16 manzanas, 0 edificios de OSM, 292 casas generadas
 - Solís: 13 manzanas, 0 edificios de OSM, 345 casas generadas
 - La Luisa: 6 manzanas, 0 edificios de OSM, 61 casas generadas
+
+## Campo (build_fields.py)
+
+- Alambrados: 3775 tramos, 1737.1 km.
+- Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

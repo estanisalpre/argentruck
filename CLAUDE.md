@@ -80,9 +80,16 @@ Tools/GeoPipeline/download.sh                     # Fase 7: baja OSM Argentina (
 Tools/GeoPipeline/run.sh build_roads.py --region rn8_pilar_pergamino   # Grafo de rutas -> SourceArt/Geo/RN8/ (+ informe)
 Tools/GeoPipeline/run.sh build_terrain.py --region rn8_pilar_pergamino  # Relieve + alturas de rutas y puentes (DESPUÉS de build_roads)
 Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzanas y edificios (DESPUÉS de build_terrain)
+Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino   # Alambrados + zonas del campo (DESPUÉS de build_towns; D-050)
+Tools/Scripts/blender.sh Tools/Blender/make_field_props.py [--renders <carpeta>]   # Cultivos y alambrado -> SourceArt/Field/*.fbx
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_dressing.py --gui  # Rehace SOLO el campo de la RN 188 (~2 min)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick   # Capturas del campo + plantas y cuadros/s (borrar después Partida_L_Region_RN188.sav)
 Tools/GeoPipeline/run.sh build_country_map.py     # Mapa de la Argentina -> SourceArt/Geo/Argentina/country.json
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_country_map.py          # -> DA_CountryMap (mapa M)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui         # Arma L_Region_RN8 desde SourceArt/Geo/RN8
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_materials.py --gui   # Asfalto/veredas/hormigón del pack CitySample en las regiones (D-049)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui   # Arma L_Region_RN188 (Junín - Lincoln), ~4 min
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_junin.py --gui-tick   # Prueba de la RN 188 (borrar después Partida_L_Region_RN188.sav)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_region.py --gui-tick  # Prueba manejo + mapa M (después borrar Partida_L_Region_RN8.sav)
 ```
 
@@ -143,7 +150,9 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             AShopCounter + FShopItem (minimercado, DT_ShopItems)
   Gameplay/Needs/           UDriverNeedsComponent (en el personaje) + UDriverNeedsSpec (DA_DriverNeeds),
                             AHotelDesk (hotel); dormir en la cucheta (H) lo maneja el PlayerController
-  World/                    ADayNightCycle (reloj y calendario: fecha, hora, sol real, luna, exposición),
+  World/                    AKmPost (mojón cada 1 km), AFieldDressing + UFieldDressingSpec (DA_FieldDressing)
+                            + UFieldZoneMap + FieldLots.h (campo vivo: cultivos, yuyos, grupos; D-050),
+                            ADayNightCycle (reloj y calendario: fecha, hora, sol real, luna, exposición),
                             AWeatherSystem + UWeatherSpec (DA_Weather) + FClimateMonth (DT_Climate_*, SMN),
                             UWeatherSoundComponent (lluvia y truenos sintetizados)
   UI/                       AArgenTruckHUD (HUD provisional en Canvas; la tabla con la carta de
@@ -154,6 +163,9 @@ Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que
 Content/ArgenTruck/         TODO el contenido propio (por dominio, ver CONVENTIONS.md)
   Core/ Characters/ Vehicles/ Interaction/ Input/ UI/ Gameplay/ World/ Audio/ Materials/ Data/ Maps/
 Content/Characters/Mannequins, Content/LevelPrototyping   Contenido de Epic (terceros)
+Content/UnrealDrive_CitySample   Pack de Fab "MetaRoad: CitySample" (terceros; materiales de ruta, D-049)
+Content/GrassMat, Content/STF, Content/WaterMaterials   Packs de terceros: Grass Material Pack, Landscape Pro 2.0, agua (D-050)
+                            (los 4 packs de Fab NO van a git: .gitignore; se agregan desde Fab, ver README)
 Tools/Scripts/              build.sh, editor_python.sh, blender.sh, gen_intellisense.sh, env.sh
 Tools/Blender/              Scripts de Blender (mule_common + make_truck_mule / make_trailer_mule)
 SourceArt/                  Archivos fuente de arte (FBX), fuera de Content/; Git LFS
@@ -166,8 +178,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 ```
 
 - Includes del proyecto con ruta de dominio: `#include "Core/ArgenTruckGameMode.h"`.
-- Mapa por defecto (juego y editor): `/Game/ArgenTruck/Maps/Regions/L_Region_RN8` (región real,
-  Fase 7). El de pruebas, `/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot`, sigue para pruebas
+- Mapa por defecto (juego y editor): `/Game/ArgenTruck/Maps/Regions/L_Region_RN188` (Junín -
+  Lincoln, Fase 7); también está `L_Region_RN8` (Pilar - Pergamino). El de pruebas, `/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot`, sigue para pruebas
   (los scripts simulate_*/capture_* viejos lo abren por su ruta).
 - GameMode global: `BP_ArgenTruckGameMode` → pawn `BP_DriverCharacter`, controller
   `BP_ArgenTruckPlayerController`.
@@ -219,8 +231,22 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   (`visible_in_ray_tracing = False`); si no, avisos de sombras virtuales y de memoria de RT (D-043).
 - **Regenerar un mapa cambia las alturas**: las partidas viejas pueden quedar bajo tierra; la carga
   las sube a la superficie (`Core/WorldGround.h`, D-044). Probar con `check_underground_load.py`.
+- **Materiales de las regiones** (`World/Materials/M_Region_*`): cambiarlos cambia todo sin
+  regenerar; `setup_region.py` ya no los pisa si existen (D-048) y prefiere las `MI_Region_*` del
+  pack CitySample (D-049). Sus texturas son **virtuales**: en un material propio, muestreador
+  `Virtual Color`/`Virtual Normal` (si no, no compila). `consolidate_assets` no cambia un
+  `Material` por una instancia (clases distintas): se cambia ranura por ranura en cada malla.
 - **Orden del pipeline**: `build_roads.py` → `build_terrain.py` (agrega alturas a roads.json; se
-  niega a correr dos veces sobre el mismo) → `build_towns.py` → `setup_region.py --gui` (~7 min).
+  niega a correr dos veces sobre el mismo) → `build_towns.py` → `build_fields.py` → `setup_region.py --gui` (~7 min).
+- **Memoria (WSL de 5 GB)**: nada de dos procesos pesados a la vez (compilar + pipeline). Si WSL se
+  queda sin memoria se cierra VS Code. Rasters grandes, por bloques (`build_fields.py`).
+- **Editor colgado al cerrar**: si `tasklist` muestra un `UnrealEditor.exe` viejo después de un
+  script, ocupa memoria y el próximo editor se cae ("archivo de paginación demasiado pequeño").
+- **PNG de códigos** (zonas): leerlos SIN pasar de sRGB a lineal (`FImage.GammaSpace = Linear`).
+- **Hojas en Nanite**: material común y las dos caras en la geometría; con "Two Sided (Foliage)"
+  salían grises (D-050).
+- **Campo**: el cultivo de cada lote lo sortean IGUAL `World/FieldLots.h` y el HLSL de
+  `field_tools.py` (M_Region_Farmland): si se cambia uno, cambiar el otro.
   Anchos de calzada en `Tools/GeoPipeline/road_profiles.json` (lo usan el pipeline y Unreal).
 - **Mover un vehículo de Chaos por código**: `SetActorLocationAndRotation(..., TeleportPhysics)`
   (con `ResetPhysics` vuelve a donde estaba) y NUNCA `ResetVehicle()` (rehace la física: D-024).
@@ -329,5 +355,10 @@ Argentina con la M y `L_Region_RN8` jugable en plano, ahora mapa por defecto (el
 `L_Proto_Depot` sigue para pruebas). ENTER reacomoda el camión y las rutas tienen demarcación
 argentina (D-042). Relieve, terraplenes, puentes y distribuidores a distinto nivel (D-043); pueblos y ciudades de
 la región con calles conectadas, manzanas y edificios en gris (D-045), con entradas reales y sin
-casas pegadas a la autopista; cámara libre con Alt (D-046); pendiente de probar.
+casas pegadas a la autopista; cámara libre con Alt (D-046). Mojones cada 1 km y segunda región
+RN 188 Junín - Lincoln, ahora mapa por defecto con el camión en Junín (D-047). Asfalto, veredas y hormigón del pack
+MetaRoad: CitySample (`Content/UnrealDrive_CitySample`) con nuestras líneas argentinas (D-049).
+El campo (D-050): eje amarillo en rutas de doble mano, alambrados, suelo de lotes, cultivos en
+hileras, yuyos y grupos de plantas generados al jugar, lodo en caminos de tierra; revisado con
+capturas, pendiente de probar.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

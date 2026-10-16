@@ -54,5 +54,11 @@
       "residential",
       "living_street"
     ]
+  },
+  "game": {
+    "_comment": "Mapa del juego y dónde arranca el camión (setup_region.py). start: {km: N} = en ese mojón, carril de ida; {town: nombre} = en una calle principal del centro.",
+    "start": {
+      "km": 55
+    }
   }
 }

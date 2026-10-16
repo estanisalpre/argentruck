@@ -13,6 +13,7 @@
 #include "GeoImportLibrary.generated.h"
 
 class UCountryMapData;
+class UFieldZoneMap;
 class UMaterialInterface;
 class UStaticMesh;
 
@@ -188,6 +189,24 @@ public:
 	 * HorizonDropM para que donde hay detalle no se vean. Todas con colisión.
 	 * Ejemplo: RN 8 -> 460 celdas de 2 km (cada 40 m) + ~130 de horizonte de 10 km (cada 400 m).
 	 */
+	/**
+	 * Llena un mapa de zonas del campo (D-050) desde fieldzones.png + fieldmask.json
+	 * (build_fields.py), comprimido por corridas. Devuelve false si no pudo leerlos.
+	 * Ejemplo: RN 188 -> 7.876 x 5.208 cuadraditos de 10 m en ~1 MB de corridas.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static bool ImportFieldZones(const FString& ZonesPngFile, const FString& MetaJsonFile, UFieldZoneMap* Target);
+
+	/**
+	 * Pone los ALAMBRADOS de fences.json (build_fields.py): cada tramo se parte en paños iguales
+	 * de casi PanelLengthM (la malla del paño mide eso, con su poste al principio) apoyados en el
+	 * suelo (rayo hacia abajo), y un poste al final. Un actor por celda con las instancias.
+	 * Devuelve cuántos paños puso. Ejemplo: RN 188 -> ~94.000 paños de 12 m en 1.132 km.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo", meta=(WorldContext="WorldContextObject"))
+	static int32 SpawnFenceInstances(UObject* WorldContextObject, const FString& FencesJsonFile, UStaticMesh* PanelMesh,
+		UStaticMesh* PostMesh, float PanelLengthM, float CellSizeM, float CullDistanceM, const FString& FolderPath);
+
 	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
 	static TArray<UStaticMesh*> BuildTerrainMeshes(const FString& TerrainJsonFile, const FString& PackageFolder,
 		UMaterialInterface* Material, float HorizonCellM, float HorizonSpacingM, float HorizonDropM, TArray<FVector>& OutLocations);

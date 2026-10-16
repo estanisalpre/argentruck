@@ -271,6 +271,18 @@ Piloto: RN 8 Pilar → Pergamino (~150 km), franja de terreno de ~2 km por lado 
    6.382 manzanas con vereda, 41.287 edificios de OSM (Pergamino) y 143.793 casas generadas.
    Faltan mojones visibles y carteles. Ajuste (2026-10-16, D-046): pueblos separados de la
    autopista con su entrada real; cámara libre (Alt) para recorrer el mapa probando.
+   Mojones visibles cada 1 km exacto en todas las rutas de la región (D-047).
+   **Segunda región** (2026-10-16, D-047): RN 188 Junín - Lincoln (km 150 a 230) con Junín y
+   Lincoln enteras; mapa por defecto con el camión en Junín.
+   Materiales del pack MetaRoad: CitySample (2026-10-16, D-049): asfalto con textura en rutas y
+   calles, veredas y hormigón, con nuestras líneas argentinas pintadas encima. Pendiente de probar.
+   **El campo** (2026-10-16, D-050), pendiente de probar:
+   - eje amarillo en las rutas de doble mano;
+   - alambrados a los costados de rutas y caminos;
+   - suelo con el Grass Material Pack y lotes de cultivos;
+   - maíz, girasol, soja, trigo y colza en hileras, yuyos en la zona de camino y grupos de plantas,
+     generados alrededor del jugador mientras se maneja;
+   - lodo en los caminos de tierra.
 6. **Gameplay** sobre el mapa real (depósitos, acopio, estación, contratos entre ciudades).
 7. **Informe** para escalar al país.
 

@@ -9,19 +9,34 @@
   4. Rutas reales: GeoImportLibrary.build_road_meshes (cintas del ancho de cada clase con su
      demarcación argentina, celdas de 2 km, con colisión) -> un actor por celda.
   5. Cielo, sol, niebla y nubes; reloj del día y clima (como en L_Proto_Depot).
-  6. GeoReference con la proyección y los mojones (para el mapa M y "km de ruta").
-  7. Camión en el carril de ida (hacia Pergamino) en el km 55 y el jugador al lado.
+  6. GeoReference con la proyección y los mojones (para el mapa M y "km de ruta"), y los
+     MOJONES visibles (AKmPost) cada 1 km exacto en la banquina derecha (D-047).
+     CAMPO (D-050, field_tools.py): suelo con el Grass Material Pack y los lotes, alambrados y el
+     generador de cultivos, yuyos y grupos de plantas (si la región pasó por build_fields.py).
+  7. Camión donde diga la región ("game.start" en su JSON): en un km de la ruta (carril de ida)
+     o en una calle principal del centro de un pueblo; el jugador al lado.
+Qué región: la de REGION_CFG_NAME (por defecto la RN 8). Para otra, un script corto que la fije
+y ejecute este (ver setup_region_rn188.py).
 Salida: REGION ... y REGION_DONE.
-Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui
+Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui        (RN 8)
+              Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui  (RN 188)
 """
 import json
 import math
 import os
 
+import sys
+
 import unreal
 
-REGION = "RN8"
-START_KM = 55                       # el camión arranca en este mojón, mirando hacia el siguiente
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(unreal.Paths.project_dir(), "Tools", "EditorPython"))
+import field_tools  # noqa: E402  (el campo: D-050)
+
+REGION_CFG_NAME = globals().get("REGION_CFG_NAME", "rn8_pilar_pergamino")
+with open(os.path.join(unreal.Paths.project_dir(), "Tools", "GeoPipeline", "regions", f"{REGION_CFG_NAME}.json"), encoding="utf-8") as _f:
+    REGION_CFG = json.load(_f)
+REGION = REGION_CFG["id"]
+START = REGION_CFG["game"]["start"]   # {"km": 55} o {"town": "Junín"}
 MAP_PATH = f"/Game/ArgenTruck/Maps/Regions/L_Region_{REGION}"
 ROADS_PKG = f"/Game/ArgenTruck/World/Regions/{REGION}/Roads"
 MAT_DIR = "/Game/ArgenTruck/World/Materials"
@@ -75,6 +90,26 @@ def spawn(cls, label, folder, location=unreal.Vector(0, 0, 0), rotation=unreal.R
 
 
 # --- 2. Materiales provisorios (HLSL chico: patrón del mundo, sin texturas) --------------------
+# Los materiales de la región se crean UNA vez: si ya existen se usan como están (así no se pisan
+# las mejoras visuales, p. ej. texturas de asfalto). Para volver a los provisorios, poner
+# REBUILD_MATERIALS = True en un script que ejecute este (D-048).
+REBUILD_MATERIALS = globals().get("REBUILD_MATERIALS", False)
+
+
+def existing_material(name):
+    """El material si ya existe y no se pidió rehacerlos; si no, None."""
+    # Primero la instancia del pack CitySample (D-049), p. ej. M_Region_Asphalt -> MI_Region_Asphalt.
+    pack = f"{MAT_DIR}/{name.replace('M_Region_', 'MI_Region_', 1)}"
+    if not REBUILD_MATERIALS and eal.does_asset_exist(pack):
+        unreal.log(f"REGION material {name}: se usa {pack.rsplit('/', 1)[1]} (pack CitySample)")
+        return eal.load_asset(pack)
+    path = f"{MAT_DIR}/{name}"
+    if not REBUILD_MATERIALS and eal.does_asset_exist(path):
+        unreal.log(f"REGION material {name}: se usa el que ya está")
+        return eal.load_asset(path)
+    return None
+
+
 def fresh_material(name):
     path = f"{MAT_DIR}/{name}"
     if eal.does_asset_exist(path):
@@ -84,6 +119,9 @@ def fresh_material(name):
 
 def pattern_material(name, code, roughness):
     """Material cuyo color sale de un nodo HLSL con la posición del mundo (W, en cm)."""
+    kept = existing_material(name)
+    if kept:
+        return kept
     mat = fresh_material(name)
     world = mel.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -700, 0)
     custom = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, -400, 0)
@@ -149,6 +187,9 @@ for pkg in (ROADS_PKG, TERRAIN_PKG, TOWNS_PKG):
     if eal.does_directory_exist(pkg):
         eal.delete_directory(pkg)
 
+# Modelos y materiales del campo (D-050) antes que los de ruta: crea el lodo (MI_Region_Dirt)
+# que usan los caminos de tierra.
+field_tools.ensure_shared_assets()
 asphalt = pattern_material("M_Region_Asphalt", ASPHALT, 0.85)
 dirt = pattern_material("M_Region_Dirt", DIRT, 0.95)
 field = pattern_material("M_Region_Field", FIELD, 0.9)
@@ -156,6 +197,9 @@ field = pattern_material("M_Region_Field", FIELD, 0.9)
 
 def paint_material(name, color):
     """Pintura vial (termoplástica): color liso, algo brillante."""
+    kept = existing_material(name)
+    if kept:
+        return kept
     mat = fresh_material(name)
     col = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -400, 0)
     col.set_editor_property("constant", unreal.LinearColor(*color, 1.0))
@@ -197,7 +241,10 @@ roads = load_json("roads.json")
 kmposts = load_json("kmposts.json")
 
 # --- 3. Terreno real ---------------------------------------------------------------------------
-t_meshes, t_locations = unreal.GeoImportLibrary.build_terrain_meshes(os.path.join(GEO_DIR, "terrain.json"), TERRAIN_PKG, field,
+# Suelo del campo (D-050): base del Grass Material Pack y lotes con su cultivo. Sin datos de
+# campo (build_fields.py), el provisorio de siempre.
+farmland = field_tools.prepare_region(REGION, GEO_DIR) or field
+t_meshes, t_locations = unreal.GeoImportLibrary.build_terrain_meshes(os.path.join(GEO_DIR, "terrain.json"), TERRAIN_PKG, farmland,
                                                                      HORIZON_CELL_M, HORIZON_SPACING_M, HORIZON_DROP_M)
 if not t_meshes:
     fail("no se pudo armar el terreno (¿corriste build_terrain.py?)")
@@ -217,7 +264,8 @@ profiles = {}
 for cls, values in PROFILES.items():
     prof = unreal.RoadClassProfile()
     for key, value in values.items():
-        prof.set_editor_property(key, value)
+        if key != "fence_offset_m":   # el alambrado lo usa build_fields.py, no las mallas de ruta
+            prof.set_editor_property(key, value)
     profiles[cls] = prof
 style = unreal.RoadMarkingStyle()
 for key, value in MARKING.items():
@@ -307,29 +355,88 @@ for k in kmposts:
     posts.append(post)
 geo.set_editor_property("km_posts", posts)
 
-# --- 7. Camión en el carril de ida en el km de inicio, y el jugador al lado -------------------
-by_km = {k["km"]: k["xy"] for k in kmposts}
-p0, p1 = by_km[START_KM], by_km[START_KM + 1]
-want = (p1[0] - p0[0], p1[1] - p0[1])
-best = None
-for e in roads["edges"]:
-    if not e["main_path"] or not e["oneway"]:
-        continue
-    pts = e["xy"][::-1] if e["reversed"] else e["xy"]
-    zs = e["z"][::-1] if e["reversed"] else e["z"]
-    for a, b, za in zip(pts, pts[1:], zs):
-        seg = (b[0] - a[0], b[1] - a[1])
-        length = math.hypot(*seg)
-        if length < 1.0 or (seg[0] * want[0] + seg[1] * want[1]) <= 0:
-            continue   # carril de vuelta: va para el otro lado
-        t = max(0.0, min(1.0, ((p0[0] - a[0]) * seg[0] + (p0[1] - a[1]) * seg[1]) / (length * length)))
-        q = (a[0] + seg[0] * t, a[1] + seg[1] * t)
-        d = math.hypot(q[0] - p0[0], q[1] - p0[1])
-        if best is None or d < best[0]:
-            best = (d, q, seg, za)
+# --- 6b. Mojones visibles cada 1 km (D-047) ----------------------------------------------------
+band = paint_material("M_Region_KmBand", (0.01, 0.01, 0.01))
+plate = paint_material("M_Region_KmPlate", (0.8, 0.8, 0.78))
+post_mat = paint_material("M_Region_KmPost", (0.03, 0.04, 0.06))
+world = unreal.EditorLevelLibrary.get_editor_world()
+cube_mesh = eal.load_asset(CUBE)
+for k in kmposts:
+    x, y = k["xy"]
+    top = unreal.Vector(x * 100.0, -y * 100.0, 100000.0)
+    hit = unreal.SystemLibrary.line_trace_single(world, top, top - unreal.Vector(0, 0, 200000.0), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                 True, [], unreal.DrawDebugTrace.NONE, True)
+    z = hit.to_tuple()[4].z if hit else 0.0
+    # La placa mira a los que vienen (rumbo de circulación + 180°; en Unreal la Y va al sur).
+    yaw = -k["heading_deg"] + 180.0
+    km_post = spawn(unreal.KmPost, f"Km_{k['km']}", "Region/KmPosts", unreal.Vector(x * 100.0, -y * 100.0, z), unreal.Rotator(0, 0, yaw))
+    km_post.set_editor_property("route_ref", k["route"])
+    km_post.set_editor_property("km", k["km"])
+    km_post.set_editor_property("box_mesh", cube_mesh)
+    km_post.set_editor_property("post_material", post_mat)
+    km_post.set_editor_property("plate_material", plate)
+    km_post.set_editor_property("band_material", band)
+    km_post.rebuild()
+unreal.log(f"REGION mojones: {len(kmposts)} (km {kmposts[0]['km']} a {kmposts[-1]['km']})")
+
+# --- 6c. Campo: alambrados y el generador de cultivos, yuyos y grupos de plantas (D-050) -------
+fence_panels = field_tools.place_region(world, REGION, GEO_DIR, actors)
+unreal.log(f"REGION campo: {fence_panels} paños de alambrado")
+
+# --- 7. Camión donde arranca la región, y el jugador al lado -----------------------------------
+def start_on_route(km):
+    """Carril de ida (sentido de km creciente) a la altura del mojón km."""
+    by_km = {k["km"]: k for k in kmposts}
+    p0, p1 = by_km[km]["xy"], by_km[km + 1]["xy"]
+    want = (p1[0] - p0[0], p1[1] - p0[1])
+    best = None
+    for e in roads["edges"]:
+        if not e["main_path"]:
+            continue
+        pts = e["xy"][::-1] if e["reversed"] else e["xy"]
+        zs = e["z"][::-1] if e["reversed"] else e["z"]
+        for a, b, za in zip(pts, pts[1:], zs):
+            seg = (b[0] - a[0], b[1] - a[1])
+            length = math.hypot(*seg)
+            if length < 1.0 or (seg[0] * want[0] + seg[1] * want[1]) <= 0:
+                continue   # carril de vuelta: va para el otro lado
+            t = max(0.0, min(1.0, ((p0[0] - a[0]) * seg[0] + (p0[1] - a[1]) * seg[1]) / (length * length)))
+            q = (a[0] + seg[0] * t, a[1] + seg[1] * t)
+            d = math.hypot(q[0] - p0[0], q[1] - p0[1])
+            if best is None or d < best[0]:
+                best = (d, q, seg, za, e)
+    return best
+
+
+def start_in_town(name):
+    """Una calle principal (o la más cercana) cerca del centro del pueblo."""
+    with open(os.path.join(GEO_DIR, "towns.json"), encoding="utf-8") as f:
+        center = next(t["xy"] for t in json.load(f) if t["name"] == name)
+    rank = {"primary": 0, "secondary": 1, "tertiary": 2, "residential": 3}
+    best = None
+    for e in roads["edges"]:
+        if e["highway"] not in rank or e["bridge"]:
+            continue
+        for a, b, za in zip(e["xy"], e["xy"][1:], e["z"]):
+            seg = (b[0] - a[0], b[1] - a[1])
+            length = math.hypot(*seg)
+            if length < 8.0:
+                continue
+            q = (a[0] + seg[0] * 0.5, a[1] + seg[1] * 0.5)
+            d = math.hypot(q[0] - center[0], q[1] - center[1]) + rank[e["highway"]] * 150.0
+            if best is None or d < best[0]:
+                best = (d, q, seg, za, e)
+    return best
+
+
+best = start_on_route(START["km"]) if "km" in START else start_in_town(START["town"])
 if best is None:
-    fail("no encontré el carril de ida cerca del mojón de inicio")
-_, q, seg, road_z = best
+    fail(f"no encontré dónde poner el camión ({START})")
+_, q, seg, road_z, start_edge = best
+n = math.hypot(*seg)
+if not start_edge["oneway"]:
+    # Doble mano: en el carril derecho (medio carril a la derecha del eje).
+    q = (q[0] + seg[1] / n * 1.8, q[1] - seg[0] / n * 1.8)
 yaw = math.degrees(math.atan2(-seg[1], seg[0]))         # Unreal: Y = -norte
 truck_loc = unreal.Vector(q[0] * 100.0, -q[1] * 100.0, road_z * 100.0 + 60.0)
 truck = spawn(eal.load_blueprint_class(TRUCK_BP), "Truck_Mule", "Region/Gameplay", truck_loc, unreal.Rotator(0, 0, yaw))
@@ -339,7 +446,7 @@ fwd = unreal.Vector(math.cos(rad), math.sin(rad), 0.0)
 # El jugador, 4 m a la izquierda (lado del conductor) y 3 m adelante, mirando al camión.
 start = truck_loc + right * -400.0 + fwd * 300.0 + unreal.Vector(0, 0, 60.0)
 spawn(unreal.PlayerStart, "PlayerStart", "Region/Gameplay", start, unreal.Rotator(0, 0, yaw + 120.0))
-unreal.log(f"REGION camión en el km {START_KM}: ({q[0]:.0f}, {q[1]:.0f}) m, rumbo {yaw:.1f}°, a {best[0]:.0f} m del mojón")
+unreal.log(f"REGION camión en {START}: ({q[0]:.0f}, {q[1]:.0f}) m, {start_edge['highway']} {start_edge['name']}, rumbo {yaw:.1f}°")
 
 if not level_editor.save_current_level():
     fail("no se pudo guardar el mapa")
