@@ -113,8 +113,11 @@ def region_meshes():
     """Mallas de rutas y pueblos de todas las regiones (el terreno no usa estos materiales)."""
     paths = []
     for folder in eal.list_assets("/Game/ArgenTruck/World/Regions", recursive=False, include_folder=True):
-        for sub in ("Roads", "Towns"):
-            paths += [a for a in eal.list_assets(f"{folder.rstrip('/')}/{sub}", recursive=False) if "/SM_" in a]
+        # Roads, Towns y las carpetas por armado (Roads_20261019_101500, D-053).
+        for sub in eal.list_assets(folder.rstrip("/"), recursive=False, include_folder=True):
+            name = sub.rstrip("/").rsplit("/", 1)[-1]
+            if sub.endswith("/") and name.split("_")[0] in ("Roads", "Towns"):
+                paths += [a for a in eal.list_assets(sub.rstrip("/"), recursive=False) if "/SM_" in a]
     return [eal.load_asset(p.split(".")[0]) for p in paths]
 
 

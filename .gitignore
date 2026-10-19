@@ -43,3 +43,11 @@ __pycache__/
 /Content/STF/
 /Content/GrassMat/
 /Content/WaterMaterials/
+
+# Mapa de la provincia y sus mallas: GENERADOS (D-053). No se versionan (unos 30 GB y cientos de
+# miles de archivos para el país, no entran en Git LFS). Se rearman desde SourceArt/Geo con el
+# armador: Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json (ver README).
+/Content/ArgenTruck/World/Regions/
+/Content/ArgenTruck/Maps/Provinces/
+/Content/__ExternalActors__/ArgenTruck/Maps/Provinces/
+/Content/__ExternalObjects__/ArgenTruck/Maps/Provinces/

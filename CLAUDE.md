@@ -95,6 +95,7 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7.py --gui     
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7w.py --gui    # RN 7 Junín - límite (7.0.1); ídem rn188w (Lincoln - límite) y rn8n (Pergamino - límite)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_province.py --gui-tick   # Prueba de L_BuenosAires: arranque, manejo, laguna, salto a la RN 8 y carga por celdas
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_province_streaming.py --gui # Grilla de carga (4 km / 8 km) y horizonte siempre cargado, sin regenerar
+Tools/Scripts/build_queue.sh Tools/BuildQueue/<cola>.json   # ARMADOR DESATENDIDO (D-053): pipeline + etapas de Unreal, retoma y reintenta; informe en Saved/BuildQueue/
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_junin.py --gui-tick   # Prueba de la RN 188 (borrar después Partida_L_Region_RN188.sav)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_region.py --gui-tick  # Prueba manejo + mapa M (después borrar Partida_L_Region_RN8.sav)
 ```
@@ -263,6 +264,14 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   Con World Partition el editor no tiene cargado todo: un script que borra/rehace actores tiene
   que cargarlos antes (`load_actors`). Lo que viaja o es global (camión, cielo, GeoReference,
   FieldDressing) va con `is_spatially_loaded = False`.
+- **Lo generado NO va a git** (D-053): `Content/ArgenTruck/World/Regions/`, `Maps/Provinces/` y sus
+  `__ExternalActors__`/`__ExternalObjects__` están en `.gitignore`. Se rearman desde `SourceArt/Geo`
+  con `build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json`. Lo hecho a mano sobre el mapa
+  se pierde al regenerar: los retoques van en los datos o en los scripts.
+- **Armar regiones: con el armador** (`build_queue.sh`, D-053), por etapas, una sesión del editor
+  por etapa. `setup_region.py` con `STAGE="all"` en una sola sesión se queda sin memoria en las
+  regiones grandes. Las mallas de cada armado van a carpetas con fecha (`Roads_<fecha>`); las
+  viejas se borran recién después de guardar el mapa.
 - **Esperar a otro proceso en un script**: nunca `pgrep -f "<texto>"` desde un comando que contiene
   ese mismo texto (se encuentra a sí mismo y espera para siempre: perdió 2 h el 2026-10-16).
   Encadenar los pasos uno detrás del otro.
@@ -384,11 +393,11 @@ MetaRoad: CitySample (`Content/UnrealDrive_CitySample`) con nuestras líneas arg
 El campo (D-050): eje amarillo en rutas de doble mano, alambrados, suelo de lotes, cultivos en
 hileras, yuyos y grupos de plantas generados al jugar, lodo en caminos de tierra; revisado con
 capturas, pendiente de probar.
-Provincia de Buenos Aires (D-051/D-052, ROADMAP "Fase 7.0"): 7.0.0 hecha (L_BuenosAires con
-World Partition, marco común, agua opaca de OSM, suelo hundido bajo las lagunas; revisada por
-script; el usuario la probó y pidió los ajustes de D-052). 7.0.1 Noroeste: siete regiones
-armadas en L_BuenosAires, pero **RN 8 (sin pueblos) y RN 7 Luján - Junín (sin agua) quedaron a
-medio regenerar**: el editor se quedó sin memoria (archivo de paginación chico, D-014) y hay que
-volver a correr `setup_region.py --gui` y `setup_region_rn7.py --gui` con el editor cerrado y
-nada más abierto. Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real).
+Provincia de Buenos Aires (D-051 a D-053, ROADMAP "Fase 7.0"): 7.0.0 hecha (L_BuenosAires con
+World Partition, marco común, agua opaca de OSM, suelo hundido bajo las lagunas). 7.0.1 Noroeste
+completa: siete regiones (RN 8 y RN 8 norte, RN 188 en tres tramos, RN 7 y RN 7 oeste); la RN 8 y
+la RN 7 se rehicieron con el armador por etapas (cola `701_arreglo`, 2026-10-19: todo bien, prueba
+de la provincia 5/5, `verify_project` OK). Revisado por script, pendiente de probar. Pendientes:
+cocinado de prueba (tamaño instalado y rendimiento), decidir si lo generado sale de git, y la 7.0.2.
+Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

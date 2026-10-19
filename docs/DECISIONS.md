@@ -1693,3 +1693,73 @@ RN 7 oeste.
   - RN 7 Luján - Junín: le falta el agua.
 - El resto pasó la prueba `capture_province.py` (5/5): el camión arrancó donde lo había dejado el
   usuario y el agua se ve opaca y quieta.
+
+## D-053 · Armado por etapas, armador desatendido y camino a Steam
+**Fecha:** 2026-10-19 · **Estado:** vigente. La primera cola (`701_arreglo`: RN 7 y RN 8 completas)
+salió toda bien en unos 20 minutos, cada etapa de 1 a 4 minutos, sin caídas de memoria;
+prueba de la provincia 5/5 y `verify_project` OK.
+
+**Problema**: con 16 GB, el editor se quedaba sin memoria armando regiones grandes (RN 8 y RN 7,
+dos veces cada una). Y como `setup_region.py` borraba las carpetas de mallas ANTES de armar las
+nuevas, cada caída dejaba la región rota a medias. Además, todo dependía de que VS Code y WSL
+siguieran abiertos.
+
+**Memoria**: el usuario agrandó el archivo de paginación de Windows a 32 GB (antes era el
+automático; ver D-014).
+
+**Armado por etapas** (`setup_region.py`, `STAGE`): `terrain`, `roads`, `towns`, `water`,
+`field`, `globals` (cielo y reloj, GeoReference y mojones, camión) o `all`. Cada etapa corre en
+su propia sesión del editor:
+- carga solo sus actores (por el comienzo del nombre) dentro del rectángulo de la región, más lo
+  que necesita (`field` carga el terreno y las rutas para apoyar los alambrados);
+- arma sus mallas en una carpeta NUEVA con fecha (`Regions/RN8/Roads_20261019_112629`);
+- cambia los actores (en memoria) y guarda el mapa;
+- recién después borra las carpetas viejas de esa etapa.
+
+Si se cae en el medio, el mapa del disco queda como estaba.
+
+Los mojones toman la altura de `roads.json` (calzada más cercana − 30 cm), sin rayo, para no
+necesitar el terreno cargado.
+
+**Armador desatendido** (`Tools/Scripts/build_queue.ps1`; desde WSL, `build_queue.sh <cola>`):
+- corre del lado de Windows, así que sigue aunque se cierren VS Code o WSL;
+- una cola JSON (`Tools/BuildQueue/*.json`) dice qué regiones, qué pasos del pipeline (corren
+  con `wsl.exe`) y qué etapas de Unreal (`build_stage.py` lee `Saved/BuildQueue/job.json`);
+- anota lo hecho (`<cola>.state.json`) y retoma desde ahí;
+- reintenta 2 veces y cierra a la fuerza solo los editores que lanzó él (nunca el del usuario);
+- no arranca si hay un editor abierto;
+- al final corre la prueba de la provincia (con la partida del usuario respaldada y devuelta)
+  y deja `<cola>.report.md` y `<cola>.log` en `Saved/BuildQueue/`.
+
+**Git (aplicado el 2026-10-19 con el OK del usuario)**: extrapolando lo medido, el país
+serían unos 30 GB y cientos de miles de archivos, y eso no entra en GitHub LFS. Propuesta:
+- versionar datos (`SourceArt/Geo`), scripts y lo hecho a mano;
+- regenerar el mapa con el armador (el generador es determinista: sorteos fijos);
+- sacar del repositorio, a futuro, `Content/ArgenTruck/World/Regions` y los actores de
+  `L_BuenosAires`.
+
+**Steam (decisión de rumbo)**: el juego se instala ya armado y **cocinado** (cook: sin datos de
+editor, comprimido con Oodle, empaquetado).
+- Con World Partition la memoria del juego es casi la misma en cualquier lugar del mapa; se
+  pide SSD.
+- Se puede dividir en partes de Steam ("depots"/DLC por región, como ETS2).
+- Se descartó generar las mallas en la PC del jugador: sin Nanite (que se prepara al cocinar),
+  rinde peor a esta escala.
+- **Pendiente**: un cocinado de prueba de `L_BuenosAires` para medir el tamaño instalado por km,
+  la memoria y los cuadros por segundo. Con eso se decide en serio.
+
+**Tropiezos del armador (resueltos)**:
+- PowerShell 5 escribe los JSON con BOM: `build_stage.py` los lee como `utf-8-sig`.
+- Una ventana de PowerShell en "modo selección" (un clic adentro) congela lo que escribe en
+  pantalla: el armador escribe solo al archivo de log y corre con la ventana oculta.
+
+**Git, aplicado (2026-10-19)**:
+- Salen del repositorio, con `git rm --cached` (los archivos siguen en el disco), y quedan en
+  `.gitignore`: `Content/ArgenTruck/World/Regions/`, `Content/ArgenTruck/Maps/Provinces/` y los
+  `__ExternalActors__`/`__ExternalObjects__` de `L_BuenosAires`. Son 15.336 archivos.
+- Para armar el mapa de cero: `Tools/BuildQueue/buenos_aires_noroeste.json`, las 7 regiones
+  desde los datos.
+- Lo que YA se subió sigue ocupando la cuota de LFS en el historial. Para recuperarlo habría que
+  reescribir el historial; no se hace.
+- Consecuencia: los retoques hechos a mano sobre el mapa se pierden al regenerar. Van en los
+  datos (`SourceArt/Geo`, configuración de regiones) o en los scripts.

@@ -35,6 +35,20 @@ proyecto" del Epic Games Launcher), cada uno en su carpeta de `Content/`:
 
 Sin ellos el proyecto abre, pero rutas, suelo y plantas se ven con el material por defecto.
 
+## El mapa de la provincia se arma (no está en el repositorio)
+
+`L_BuenosAires` y sus mallas son **generados** (D-053): no se versionan, porque para el país
+serían unos 30 GB. En git están los datos (`SourceArt/Geo`) y los scripts. Después de clonar (y de
+agregar los packs de Fab), con el editor cerrado, desde WSL:
+
+```bash
+Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json
+```
+
+El armador corre aparte, del lado de Windows, unos 45 a 60 minutos. Arma región por región y
+etapa por etapa, retoma si se corta y al final prueba el mapa. Cómo va:
+`Saved/BuildQueue/buenos_aires_noroeste.log`; el resultado: `...report.md`.
+
 ## Documentación
 
 - [Visión y documento maestro](docs/VISION.md)

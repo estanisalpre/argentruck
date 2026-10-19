@@ -294,8 +294,8 @@ Estado (2026-10-16):
   World Partition, celdas, caminos y pueblos con dueño, agua de OSM, precisión lejos del origen.
 - **7.0.1 Noroeste**: siete regiones en el mismo mapa (RN 8 y RN 8 norte, RN 188 en tres tramos,
   RN 7 y RN 7 oeste) más el agua corregida: opaca, quieta y con el suelo hundido (D-052).
-  Revisada por script (5/5). **Pendiente**: rehacer la RN 8 (sin pueblos) y la RN 7 Luján - Junín
-  (sin agua), que se cayeron por memoria a mitad del armado.
+  Revisada por script (5/5). La RN 8 y la RN 7 Luján - Junín, que se habían caído por memoria, se
+  rehicieron con el armador por etapas (D-053, cola `701_arreglo`: 20 min, sin caídas).
 Detalle en D-051, "Implementación".
 
 Objetivo: toda la provincia (~307.000 km²) manejable a escala 1:1, con lo que ya funciona en la
