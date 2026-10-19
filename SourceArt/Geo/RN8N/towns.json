@@ -1,0 +1,77 @@
+[
+ {
+  "name": "Colón",
+  "place": "town",
+  "population": 23206,
+  "lonlat": [
+   -61.0993135,
+   -33.8969428
+  ],
+  "xy": [
+   -101684.7,
+   343736.7
+  ],
+  "radius_m": 3000,
+  "distance_m": 1393
+ },
+ {
+  "name": "Mariano H. Alfonzo",
+  "place": "village",
+  "population": 993,
+  "lonlat": [
+   -60.8352526,
+   -33.91385
+  ],
+  "xy": [
+   -77243.5,
+   342091.3
+  ],
+  "radius_m": 1200,
+  "distance_m": 2000
+ },
+ {
+  "name": "Pinzón",
+  "place": "village",
+  "population": 393,
+  "lonlat": [
+   -60.7305187,
+   -33.9933863
+  ],
+  "xy": [
+   -67494.7,
+   333342.6
+  ],
+  "radius_m": 1200,
+  "distance_m": 6868
+ },
+ {
+  "name": "El Arbolito",
+  "place": "village",
+  "population": 200,
+  "lonlat": [
+   -60.9430003,
+   -33.912767
+  ],
+  "xy": [
+   -87209.3,
+   342125.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 2137
+ },
+ {
+  "name": "Villa Manuel Pomar",
+  "place": "village",
+  "population": 50,
+  "lonlat": [
+   -60.9376752,
+   -33.9154344
+  ],
+  "xy": [
+   -86714.1,
+   341833.8
+  ],
+  "radius_m": 1200,
+  "distance_m": 1838
+ }
+]

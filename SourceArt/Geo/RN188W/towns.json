@@ -1,0 +1,77 @@
+[
+ {
+  "name": "General Villegas",
+  "place": "town",
+  "population": 18275,
+  "lonlat": [
+   -63.0148473,
+   -35.032594
+  ],
+  "xy": [
+   -275154.4,
+   214144.2
+  ],
+  "radius_m": 3000,
+  "distance_m": 1997
+ },
+ {
+  "name": "Florentino Ameghino",
+  "place": "village",
+  "population": 7225,
+  "lonlat": [
+   -62.4668089,
+   -34.8452487
+  ],
+  "xy": [
+   -225638.0,
+   236309.8
+  ],
+  "radius_m": 1200,
+  "distance_m": 2215
+ },
+ {
+  "name": "General Pinto",
+  "place": "village",
+  "population": 6557,
+  "lonlat": [
+   -61.8915674,
+   -34.7643269
+  ],
+  "xy": [
+   -173182.5,
+   246432.9
+  ],
+  "radius_m": 1200,
+  "distance_m": 3295
+ },
+ {
+  "name": "Banderaló",
+  "place": "village",
+  "population": 1447,
+  "lonlat": [
+   -63.3758872,
+   -35.0144225
+  ],
+  "xy": [
+   -308185.9,
+   215105.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 1302
+ },
+ {
+  "name": "Coronel Granada",
+  "place": "village",
+  "population": 1176,
+  "lonlat": [
+   -62.2010016,
+   -34.7900394
+  ],
+  "xy": [
+   -201454.7,
+   243002.4
+  ],
+  "radius_m": 1200,
+  "distance_m": 1638
+ }
+]

@@ -12,14 +12,15 @@
  "corridor_m": 2000,
  "projection": {
   "proj": "tmerc",
-  "lat_0": -34.724,
-  "lon_0": -61.227,
+  "lat_0": -37.0,
+  "lon_0": -60.0,
   "k": 1.0,
   "ellps": "WGS84",
-  "origin_lat": -34.5190865461644,
-  "origin_lon": -60.8847134661638,
-  "origin_easting_m": 31428.490255007368,
-  "origin_northing_m": 22678.60102466585
+  "origin_lat": -37.0,
+  "origin_lon": -60.0,
+  "origin_easting_m": 0.0,
+  "origin_northing_m": 0.0,
+  "frame": "BuenosAires"
  },
  "axes": "x = este (m), y = norte (m), origen en el mojón de inicio; Unreal: X = x*100, Y = -y*100 (cm)",
  "attribution": [
@@ -27,5 +28,5 @@
   "Mojones: Dirección Nacional de Vialidad / Observatorio Nacional de Transporte (datos.gob.ar)",
   "Copernicus DEM GLO-30 © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, provisto en el marco del programa Copernicus por la Unión Europea y la ESA"
  ],
- "generated": "2026-10-16 10:37"
+ "generated": "2026-10-16 15:07"
 }

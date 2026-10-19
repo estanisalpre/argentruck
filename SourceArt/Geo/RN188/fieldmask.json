@@ -1,20 +1,21 @@
 {
- "x0": -71720.0,
- "y1": 6320.0,
- "width_m": 78760.0,
- "height_m": 52080.0,
+ "x0": -152560.0,
+ "y1": 281280.0,
+ "width_m": 78360.0,
+ "height_m": 52840.0,
  "axes": "fila 0 = norte (y1), columna 0 = oeste (x0)",
  "zones": {
   "file": "fieldzones.png",
   "px_m": 10.0,
-  "nx": 7876,
-  "ny": 5208,
-  "codes": "valor / 60: 0 banquina, 1 yuyos, 2 orilla, 3 lote, 4 pueblo"
+  "nx": 7836,
+  "ny": 5284,
+  "codes": "valor / 50: 0 banquina, 1 yuyos, 2 orilla, 3 lote, 4 pueblo, 5 afuera (horizonte u otra regi\u00f3n)",
+  "scale": 50
  },
  "mask": {
   "file": "fieldmask.png",
   "px_m": 20.0,
-  "nx": 3938,
-  "ny": 2604
+  "nx": 3918,
+  "ny": 2642
  }
 }

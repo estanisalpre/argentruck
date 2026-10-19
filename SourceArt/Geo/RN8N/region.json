@@ -1,0 +1,32 @@
+{
+ "id": "RN8N",
+ "name": "RN 8 Pergamino - límite con Santa Fe",
+ "osm_date": "261014",
+ "route": {
+  "ref": "RN8",
+  "osm_relation": 172947,
+  "cod_ruta": "0008",
+  "km_from": 221,
+  "km_to": 286
+ },
+ "corridor_m": 2000,
+ "projection": {
+  "proj": "tmerc",
+  "lat_0": -37.0,
+  "lon_0": -60.0,
+  "k": 1.0,
+  "ellps": "WGS84",
+  "origin_lat": -37.0,
+  "origin_lon": -60.0,
+  "origin_easting_m": 0.0,
+  "origin_northing_m": 0.0,
+  "frame": "BuenosAires"
+ },
+ "axes": "x = este (m), y = norte (m), origen en el mojón de inicio; Unreal: X = x*100, Y = -y*100 (cm)",
+ "attribution": [
+  "© colaboradores de OpenStreetMap (ODbL)",
+  "Mojones: Dirección Nacional de Vialidad / Observatorio Nacional de Transporte (datos.gob.ar)",
+  "Copernicus DEM GLO-30 © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, provisto en el marco del programa Copernicus por la Unión Europea y la ESA"
+ ],
+ "generated": "2026-10-16 19:05"
+}
