@@ -286,6 +286,9 @@ def main():
     base_m = float(np.floor(ground.min()) - 5.0)
     cm = np.clip(np.round((ground - base_m) * 100.0), 0, 65535).astype("<u2")
     cm.tofile(os.path.join(out_dir, "terrain.u16"))
+    # Relieve nuevo: la copia "seca" de build_water.py (sin lagunas hundidas) ya no vale.
+    if os.path.isfile(os.path.join(out_dir, "terrain_dry.u16")):
+        os.remove(os.path.join(out_dir, "terrain_dry.u16"))
     # Celdas de 2 km con detalle: las que tienen alguna ruta a menos de 3 km.
     cell = 2000.0
     detail = set()
@@ -294,9 +297,43 @@ def main():
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     detail.add((math.floor(q[0] / cell) + dx, math.floor(q[1] / cell) + dy))
+    # Marco común (provincia, D-051): cada celda la arma UNA región (registro de celdas con dueño
+    # en SourceArt/Geo/<marco>/cells.json). Así dos regiones del mismo mapa no se pisan: la que
+    # llega después no rehace las celdas de otra. Ejemplo: RN 8 y RN 188 cerca de Pergamino.
+    horizon = None
+    frame = p.get("frame")
+    if frame:
+        hcell = 10000.0
+        reg_path = os.path.join(ROOT, "SourceArt", "Geo", f"_{frame}", "cells.json")
+        os.makedirs(os.path.dirname(reg_path), exist_ok=True)
+        reg = json.load(open(reg_path, encoding="utf-8")) if os.path.isfile(reg_path) else {"detail": {}, "horizon": {}}
+        me = region_cfg["id"]
+        for kind in ("detail", "horizon"):
+            reg[kind] = {k: v for k, v in reg[kind].items() if v != me}   # se vuelve a reclamar lo propio
+        mine = set()
+        for c in detail:
+            key = f"{c[0]},{c[1]}"
+            if key not in reg["detail"]:
+                reg["detail"][key] = me
+                mine.add(c)
+        dropped = len(detail) - len(mine)
+        detail = mine
+        # Horizonte: grilla global de 10 km dentro del rectángulo de esta región.
+        horizon = []
+        for hy in range(math.floor(y0 / hcell), math.floor((y0 + (ny - 1) * GRID_M) / hcell)):
+            for hx in range(math.floor(x0 / hcell), math.floor((x0 + (nx - 1) * GRID_M) / hcell)):
+                key = f"{hx},{hy}"
+                if key not in reg["horizon"]:
+                    reg["horizon"][key] = me
+                    horizon.append([hx, hy])
+        with open(reg_path, "w", encoding="utf-8") as f:
+            json.dump(reg, f)
+        log(f"Marco {frame}: {len(detail)} celdas de detalle propias ({dropped} ya eran de otra región), "
+            f"{len(horizon)} de horizonte")
     header = {"x0": x0, "y0": y0, "spacing_m": GRID_M, "nx": nx, "ny": ny, "base_m": base_m, "scale_m": 0.01,
               "file": "terrain.u16", "format": "uint16 little-endian, fila por fila (y creciente), alto = base_m + valor * scale_m",
               "detail_cell_m": cell, "detail_cells": sorted([list(c) for c in detail]),
+              **({"horizon_cell_m": 10000.0, "horizon_cells": sorted(horizon)} if horizon is not None else {}),
               "source": "Copernicus DEM GLO-30 (apertura 200 m + gaussiana 80 m)",
               "attribution": "Copernicus DEM GLO-30 © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, "
                              "provisto en el marco del programa Copernicus por la Unión Europea y la ESA"}

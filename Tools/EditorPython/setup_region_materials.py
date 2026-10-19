@@ -31,6 +31,9 @@ INSTANCES = {
     "MI_Region_Street": (f"{PACK}/Materials/MI_Asphalt/M_Asphalt_Master_Inst", "M_Region_Street"),
     "MI_Region_Sidewalk": (f"{PACK}/Materials/MI_Sidewalks/M_Sidewalk_Master_Inst_2", "M_Region_Sidewalk"),
     "MI_Region_Concrete": (f"{PACK}/Materials/MI_Concrete/MI_FreewayConcrete_Side", "M_Region_Concrete"),
+    # Banquinas y taludes: pasto del Grass Material Pack, variante 3 (el provisorio era un patrón
+    # por posición del mundo, que a 300 km del centro de la provincia se ve con ruido; D-051).
+    "MI_Region_Grass": ("/Game/GrassMat/Materials/IM_GrassMat_Inst3", "M_Region_Grass"),
     # Caminos de tierra: lodo con pasto (Grass Material Pack, variante 4; D-050).
     "MI_Region_Dirt": ("/Game/GrassMat/Materials/IM_GrassMat_Inst4", "M_Region_Dirt"),
 }
@@ -56,15 +59,15 @@ def make_instance(name, parent_path):
 
 def line_paint_master():
     """Pintura vial: Color (parámetro) x variación de la textura del asfalto (gastada), con el
-    relieve del asfalto encima (así la línea sigue el granito). Coordenadas del mundo: no depende
-    de cómo estén hechas las mallas."""
+    relieve del asfalto encima (así la línea sigue el granito). Coordenadas de la MALLA de la ruta
+    (1 = 4 m, relativas a su celda): precisas también a cientos de km del centro (D-051)."""
     path = f"{MAT_DIR}/M_Region_LinePaint"
     if eal.does_asset_exist(path):   # para rehacerlo: borrarlo a mano y volver a correr este script
         return eal.load_asset(path)
     mat = tools.create_asset("M_Region_LinePaint", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
-    world = mel.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -1200, 0)
+    world = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -1200, 0)
     uv = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, -950, 0)
-    uv.set_editor_property("code", "return W.xy / 300.0;")   # un ciclo de textura cada 3 m
+    uv.set_editor_property("code", "return W.xy;")   # un ciclo de textura cada 4 m (la UV de la malla)
     uv.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT2)
     inp = unreal.CustomInput()
     inp.set_editor_property("input_name", "W")

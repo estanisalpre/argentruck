@@ -37,7 +37,18 @@ with open(os.path.join(unreal.Paths.project_dir(), "Tools", "GeoPipeline", "regi
     REGION_CFG = json.load(_f)
 REGION = REGION_CFG["id"]
 START = REGION_CFG["game"]["start"]   # {"km": 55} o {"town": "Junín"}
-MAP_PATH = f"/Game/ArgenTruck/Maps/Regions/L_Region_{REGION}"
+# Marco común (provincia, D-051): todas sus regiones van al MISMO mapa con World Partition (se
+# carga por celdas alrededor del jugador), cada una en su carpeta Regions/<id>. Sin marco: un mapa
+# por región (L_Region_<id>), como antes.
+FRAME = None
+if REGION_CFG.get("frame"):
+    with open(os.path.join(unreal.Paths.project_dir(), "Tools", "GeoPipeline", "frames", f"{REGION_CFG['frame']}.json"), encoding="utf-8") as _f:
+        FRAME = json.load(_f)
+MAP_PATH = f"/Game/ArgenTruck/Maps/Provinces/{FRAME['map']}" if FRAME else f"/Game/ArgenTruck/Maps/Regions/L_Region_{REGION}"
+GEN = f"Regions/{REGION}" if FRAME else "Region"            # carpeta de lo generado de esta región
+GLOBAL = "Province" if FRAME else "Region"                  # GeoReference y jugador (uno por mapa)
+# ¿Esta región pone el camión y el jugador? Sin marco, siempre; con marco, la "start_region".
+OWNS_START = (not FRAME) or FRAME.get("start_region") == REGION
 ROADS_PKG = f"/Game/ArgenTruck/World/Regions/{REGION}/Roads"
 MAT_DIR = "/Game/ArgenTruck/World/Materials"
 GEO_DIR = os.path.join(unreal.Paths.project_dir(), "SourceArt", "Geo", REGION)
@@ -45,6 +56,10 @@ TRUCK_BP = "/Game/ArgenTruck/Vehicles/Trucks/Mule/BP_TruckMule"
 CUBE = "/Engine/BasicShapes/Cube.Cube"
 CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"
 CELL_M = 2000.0
+# World Partition (mapa de provincia, D-051): celdas de carga de 4 km y radio de 8 km (a 120 km/h
+# son 4 minutos de margen para cargar lo de adelante).
+STREAM_CELL_M = 4000.0
+STREAM_RANGE_M = 8000.0
 # Terreno (D-043): horizonte en celdas de 10 km con un punto cada 400 m, hundido 2 m (abajo del
 # detalle, que cubre ~3 km alrededor de las rutas con un punto cada 40 m).
 HORIZON_CELL_M = 10000.0
@@ -82,10 +97,14 @@ def load_json(name):
         return json.load(f)
 
 
-def spawn(cls, label, folder, location=unreal.Vector(0, 0, 0), rotation=unreal.Rotator(0, 0, 0)):
+def spawn(cls, label, folder, location=unreal.Vector(0, 0, 0), rotation=unreal.Rotator(0, 0, 0), always_loaded=False):
+    """Actor nuevo. always_loaded = no se carga por celdas (World Partition): cielo, reloj,
+    clima, referencia geográfica, camión, generador del campo. Ejemplo: el camión, que viaja."""
     actor = actors.spawn_actor_from_class(cls, location, rotation)
     actor.set_actor_label(label)
     actor.set_folder_path(folder)
+    if always_loaded and FRAME:
+        actor.set_editor_property("is_spatially_loaded", False)
     return actor
 
 
@@ -175,14 +194,30 @@ return c;
 if eal.does_asset_exist(MAP_PATH):
     if not level_editor.load_level(MAP_PATH):
         fail("no se pudo abrir el mapa")
+    if FRAME:
+        # World Partition: el editor no tiene cargados los actores de celdas que no se abrieron.
+        # Se cargan los del rectángulo de esta región (si no, no se "ven" y quedarían duplicados).
+        with open(os.path.join(GEO_DIR, "terrain.json"), encoding="utf-8") as _f:
+            _t = json.load(_f)
+        lo = unreal.Vector(_t["x0"] * 100.0 - 1000000.0, -(_t["y0"] + _t["ny"] * _t["spacing_m"]) * 100.0 - 1000000.0, -1.0e6)
+        hi = unreal.Vector((_t["x0"] + _t["nx"] * _t["spacing_m"]) * 100.0 + 1000000.0, -_t["y0"] * 100.0 + 1000000.0, 1.0e6)
+        descs = unreal.WorldPartitionBlueprintLibrary.get_intersecting_actor_descs(unreal.Box(lo, hi)) or []
+        unreal.WorldPartitionBlueprintLibrary.load_actors([d.guid for d in descs])
+        unreal.log(f"REGION World Partition: {len(descs)} actores cargados del rectángulo de {REGION}")
     for a in actors.get_all_level_actors():
-        if str(a.get_folder_path()).startswith("Region"):
+        folder = str(a.get_folder_path())
+        if folder == GEN or folder.startswith(GEN + "/"):
             actors.destroy_actor(a)
-    unreal.log("REGION mapa existente: se rehace lo generado (carpeta Region)")
+    unreal.log(f"REGION mapa existente: se rehace lo generado de {REGION} (carpeta {GEN})")
 else:
-    if not level_editor.new_level(MAP_PATH, False):
+    # Con marco: mapa con World Partition (is_partitioned_world = True).
+    if not level_editor.new_level(MAP_PATH, bool(FRAME)):
         fail("no se pudo crear el mapa")
     unreal.log(f"REGION mapa nuevo {MAP_PATH}")
+if FRAME:
+    # Grilla de carga: celdas de 4 km cargadas a menos de 8 km del jugador (D-051).
+    unreal.GeoImportLibrary.configure_world_partition_streaming(unreal.EditorLevelLibrary.get_editor_world(),
+                                                               STREAM_CELL_M, STREAM_RANGE_M)
 for pkg in (ROADS_PKG, TERRAIN_PKG, TOWNS_PKG):
     if eal.does_directory_exist(pkg):
         eal.delete_directory(pkg)
@@ -251,7 +286,10 @@ if not t_meshes:
 for mesh, loc in zip(t_meshes, t_locations):
     actor = actors.spawn_actor_from_object(mesh, loc)
     actor.set_actor_label(mesh.get_name())
-    actor.set_folder_path("Region/Terrain")
+    actor.set_folder_path(f"{GEN}/Terrain")
+    if FRAME and mesh.get_name().startswith("SM_Horizon"):
+        # El horizonte (10 km, un punto cada 400 m) siempre cargado: es la vista lejana (D-051).
+        actor.set_editor_property("is_spatially_loaded", False)
     actor.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
     # Fuera del trazado de rayos: con cientos de mallas grandes se pasa del presupuesto de memoria.
     actor.static_mesh_component.set_editor_property("visible_in_ray_tracing", False)
@@ -279,7 +317,7 @@ meshes, locations = unreal.GeoImportLibrary.build_road_meshes(os.path.join(GEO_D
 for mesh, loc in zip(meshes, locations):
     actor = actors.spawn_actor_from_object(mesh, loc)
     actor.set_actor_label(mesh.get_name())
-    actor.set_folder_path("Region/Roads")
+    actor.set_folder_path(f"{GEN}/Roads")
     actor.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
     # Fuera del trazado de rayos: con cientos de mallas grandes se pasa del presupuesto de memoria.
     actor.static_mesh_component.set_editor_property("visible_in_ray_tracing", False)
@@ -292,39 +330,60 @@ town_meshes, town_locations = unreal.GeoImportLibrary.build_town_meshes(towns_js
 for mesh, loc in zip(town_meshes, town_locations):
     actor = actors.spawn_actor_from_object(mesh, loc)
     actor.set_actor_label(mesh.get_name())
-    actor.set_folder_path("Region/Towns")
+    actor.set_folder_path(f"{GEN}/Towns")
     actor.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
     actor.static_mesh_component.set_editor_property("visible_in_ray_tracing", False)
 houses = unreal.GeoImportLibrary.spawn_house_instances(unreal.EditorLevelLibrary.get_editor_world(), towns_json, TOWNS_PKG,
-                                                       wall, CELL_M, "Region/Towns/Houses")
+                                                       wall, CELL_M, f"{GEN}/Towns/Houses")
 eal.save_directory(TOWNS_PKG, only_if_is_dirty=False)
 unreal.log(f"REGION pueblos: {len(town_meshes)} mallas de manzanas y edificios, {houses} casas generadas")
+
+# --- 4c. Agua: lagunas, lagos, ríos y arroyos (build_water.py, D-051) ------------------------
+WATER_PKG = f"/Game/ArgenTruck/World/Regions/{REGION}/Water"
+water_meshes = []
+if os.path.isfile(os.path.join(GEO_DIR, "water.json")):
+    if eal.does_directory_exist(WATER_PKG):
+        eal.delete_directory(WATER_PKG)
+    water_meshes, water_locations = unreal.GeoImportLibrary.build_water_meshes(
+        os.path.join(GEO_DIR, "water.json"), WATER_PKG, eal.load_asset(f"{MAT_DIR}/MI_Region_Lake"),
+        eal.load_asset(f"{MAT_DIR}/MI_Region_River"), CELL_M)
+    for mesh, loc in zip(water_meshes, water_locations):
+        actor = actors.spawn_actor_from_object(mesh, loc)
+        actor.set_actor_label(mesh.get_name())
+        actor.set_folder_path(f"{GEN}/Water")
+        comp = actor.static_mesh_component
+        comp.set_mobility(unreal.ComponentMobility.STATIC)
+        comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)   # el agua no frena al camión
+        comp.set_editor_property("visible_in_ray_tracing", False)
+        comp.set_editor_property("cast_shadow", False)
+    eal.save_directory(WATER_PKG, only_if_is_dirty=False)
+unreal.log(f"REGION agua: {len(water_meshes)} mallas")
 
 # --- 5. Cielo, luz, reloj y clima (lo mismo que L_Proto_Depot) -------------------------------
 by_label = {a.get_actor_label(): a for a in actors.get_all_level_actors()}
 if "Sun" not in by_label:
-    sun = spawn(unreal.DirectionalLight, "Sun", "Lighting", unreal.Vector(0, 0, 5000), unreal.Rotator(0, -40, 30))
+    sun = spawn(unreal.DirectionalLight, "Sun", "Lighting", unreal.Vector(0, 0, 5000), unreal.Rotator(0, -40, 30), always_loaded=True)
     comp = sun.get_component_by_class(unreal.DirectionalLightComponent)
     comp.set_editor_property("atmosphere_sun_light", True)
     comp.set_mobility(unreal.ComponentMobility.MOVABLE)
-    spawn(unreal.SkyAtmosphere, "SkyAtmosphere", "Lighting")
-    sky = spawn(unreal.SkyLight, "SkyLight", "Lighting", unreal.Vector(0, 0, 5000))
+    spawn(unreal.SkyAtmosphere, "SkyAtmosphere", "Lighting", always_loaded=True)
+    sky = spawn(unreal.SkyLight, "SkyLight", "Lighting", unreal.Vector(0, 0, 5000), always_loaded=True)
     sky_comp = sky.get_component_by_class(unreal.SkyLightComponent)
     sky_comp.set_mobility(unreal.ComponentMobility.MOVABLE)
     sky_comp.set_editor_property("real_time_capture", True)
-    spawn(unreal.ExponentialHeightFog, "HeightFog", "Lighting")
-    spawn(unreal.VolumetricCloud, "VolumetricCloud", "Lighting")
+    spawn(unreal.ExponentialHeightFog, "HeightFog", "Lighting", always_loaded=True)
+    spawn(unreal.VolumetricCloud, "VolumetricCloud", "Lighting", always_loaded=True)
     by_label = {a.get_actor_label(): a for a in actors.get_all_level_actors()}
 for a in actors.get_all_level_actors():
     if a.get_class().get_name() in ("DayNightCycle", "WeatherSystem"):
         actors.destroy_actor(a)
 sun, fog = by_label["Sun"], by_label["HeightFog"]
-clock = spawn(unreal.DayNightCycle, "DayNightCycle", "Lighting", unreal.Vector(0, 0, 5000))
+clock = spawn(unreal.DayNightCycle, "DayNightCycle", "Lighting", unreal.Vector(0, 0, 5000), always_loaded=True)
 clock.set_editor_property("sun", sun)
 clock.set_editor_property("fog", fog)
 clock.set_editor_property("sun_intensity", sun.get_component_by_class(unreal.DirectionalLightComponent).get_editor_property("intensity"))
 clock.set_editor_property("day_fog_color", fog.get_component_by_class(unreal.ExponentialHeightFogComponent).get_editor_property("fog_inscattering_luminance"))
-weather = spawn(unreal.WeatherSystem, "WeatherSystem", "Lighting", unreal.Vector(0, 0, 5200))
+weather = spawn(unreal.WeatherSystem, "WeatherSystem", "Lighting", unreal.Vector(0, 0, 5200), always_loaded=True)
 weather.set_editor_property("spec", eal.load_asset("/Game/ArgenTruck/Data/Climate/DA_Weather"))
 weather.set_editor_property("climate", eal.load_asset("/Game/ArgenTruck/Data/Climate/DT_Climate_Pampa"))
 weather.set_editor_property("clouds", by_label["VolumetricCloud"])
@@ -340,20 +399,33 @@ weather.set_editor_property("weather_params", eal.load_asset("/Game/ArgenTruck/M
 
 # --- 6. Referencia geográfica -----------------------------------------------------------------
 proj = region["projection"]
-geo = spawn(unreal.GeoReference, "GeoReference", "Region")
-geo.set_editor_property("region_name", region["name"])
-geo.set_editor_property("route_ref", "RN " + region["route"]["ref"].replace("RN", "").strip())
+# Con marco hay UNO por mapa (carpeta Province) con los mojones de todas las regiones: se
+# reemplazan solo los de esta ruta. Ejemplo: armar la RN 8 no borra los mojones de la RN 188.
+route_name = "RN " + region["route"]["ref"].replace("RN", "").strip()
+geo = next((a for a in actors.get_all_level_actors() if a.get_class().get_name() == "GeoReference"), None) if FRAME else None
+if geo is None:
+    geo = spawn(unreal.GeoReference, "GeoReference", GLOBAL, always_loaded=True)
+geo.set_editor_property("region_name", FRAME["name"] if FRAME else region["name"])
+if not FRAME or OWNS_START:
+    geo.set_editor_property("route_ref", route_name)
 geo.set_editor_property("lat0", proj["lat_0"])
 geo.set_editor_property("lon0", proj["lon_0"])
 geo.set_editor_property("origin_easting", proj["origin_easting_m"])
 geo.set_editor_property("origin_northing", proj["origin_northing_m"])
-posts = []
+# Se reemplazan los de ESTA región: su ruta dentro de su rango de km (la RN 188 tiene dos regiones).
+km_lo, km_hi = region["route"]["km_from"], region["route"]["km_to"]
+posts = [p for p in geo.get_editor_property("km_posts") if FRAME and not (
+    p.get_editor_property("route") in ("", route_name) and km_lo <= p.get_editor_property("km") <= km_hi)]
+others = len(posts)
 for k in kmposts:
     post = unreal.GeoKmPost()
     post.set_editor_property("km", k["km"])
     post.set_editor_property("xy", unreal.Vector2D(k["xy"][0], k["xy"][1]))
+    post.set_editor_property("route", k.get("route", route_name))
     posts.append(post)
 geo.set_editor_property("km_posts", posts)
+if FRAME:
+    unreal.log(f"REGION mojones en el GeoReference del mapa: {len(posts) - others} de {route_name} + {others} de otras rutas")
 
 # --- 6b. Mojones visibles cada 1 km (D-047) ----------------------------------------------------
 band = paint_material("M_Region_KmBand", (0.01, 0.01, 0.01))
@@ -369,7 +441,7 @@ for k in kmposts:
     z = hit.to_tuple()[4].z if hit else 0.0
     # La placa mira a los que vienen (rumbo de circulación + 180°; en Unreal la Y va al sur).
     yaw = -k["heading_deg"] + 180.0
-    km_post = spawn(unreal.KmPost, f"Km_{k['km']}", "Region/KmPosts", unreal.Vector(x * 100.0, -y * 100.0, z), unreal.Rotator(0, 0, yaw))
+    km_post = spawn(unreal.KmPost, f"Km_{k['km']}", f"{GEN}/KmPosts", unreal.Vector(x * 100.0, -y * 100.0, z), unreal.Rotator(0, 0, yaw))
     km_post.set_editor_property("route_ref", k["route"])
     km_post.set_editor_property("km", k["km"])
     km_post.set_editor_property("box_mesh", cube_mesh)
@@ -380,7 +452,7 @@ for k in kmposts:
 unreal.log(f"REGION mojones: {len(kmposts)} (km {kmposts[0]['km']} a {kmposts[-1]['km']})")
 
 # --- 6c. Campo: alambrados y el generador de cultivos, yuyos y grupos de plantas (D-050) -------
-fence_panels = field_tools.place_region(world, REGION, GEO_DIR, actors)
+fence_panels = field_tools.place_region(world, REGION, GEO_DIR, actors, GEN, bool(FRAME))
 unreal.log(f"REGION campo: {fence_panels} paños de alambrado")
 
 # --- 7. Camión donde arranca la región, y el jugador al lado -----------------------------------
@@ -429,24 +501,37 @@ def start_in_town(name):
     return best
 
 
-best = start_on_route(START["km"]) if "km" in START else start_in_town(START["town"])
-if best is None:
+best = None
+if OWNS_START and FRAME and any(a.get_class().get_name() == "BP_TruckMule_C" for a in actors.get_all_level_actors()):
+    # El camión ya está en el mapa de la provincia: no se lo vuelve a poner en el arranque (el
+    # usuario sigue donde dejó: la posición la trae su partida guardada).
+    OWNS_START = False
+    unreal.log("REGION camión: ya estaba en el mapa, no se lo mueve")
+if OWNS_START:
+    for a in actors.get_all_level_actors():
+        if str(a.get_folder_path()) == f"{GLOBAL}/Gameplay":
+            actors.destroy_actor(a)
+    best = start_on_route(START["km"]) if "km" in START else start_in_town(START["town"])
+if OWNS_START and best is None:
     fail(f"no encontré dónde poner el camión ({START})")
-_, q, seg, road_z, start_edge = best
-n = math.hypot(*seg)
-if not start_edge["oneway"]:
-    # Doble mano: en el carril derecho (medio carril a la derecha del eje).
-    q = (q[0] + seg[1] / n * 1.8, q[1] - seg[0] / n * 1.8)
-yaw = math.degrees(math.atan2(-seg[1], seg[0]))         # Unreal: Y = -norte
-truck_loc = unreal.Vector(q[0] * 100.0, -q[1] * 100.0, road_z * 100.0 + 60.0)
-truck = spawn(eal.load_blueprint_class(TRUCK_BP), "Truck_Mule", "Region/Gameplay", truck_loc, unreal.Rotator(0, 0, yaw))
-rad = math.radians(yaw)
-right = unreal.Vector(-math.sin(rad), math.cos(rad), 0.0)
-fwd = unreal.Vector(math.cos(rad), math.sin(rad), 0.0)
-# El jugador, 4 m a la izquierda (lado del conductor) y 3 m adelante, mirando al camión.
-start = truck_loc + right * -400.0 + fwd * 300.0 + unreal.Vector(0, 0, 60.0)
-spawn(unreal.PlayerStart, "PlayerStart", "Region/Gameplay", start, unreal.Rotator(0, 0, yaw + 120.0))
-unreal.log(f"REGION camión en {START}: ({q[0]:.0f}, {q[1]:.0f}) m, {start_edge['highway']} {start_edge['name']}, rumbo {yaw:.1f}°")
+# El camión y el jugador: siempre cargados (el camión viaja de celda en celda; si se cargara por
+# celdas, desaparecería al descargarse la celda donde estaba al empezar).
+if OWNS_START:
+    _, q, seg, road_z, start_edge = best
+    n = math.hypot(*seg)
+    if not start_edge["oneway"]:
+        # Doble mano: en el carril derecho (medio carril a la derecha del eje).
+        q = (q[0] + seg[1] / n * 1.8, q[1] - seg[0] / n * 1.8)
+    yaw = math.degrees(math.atan2(-seg[1], seg[0]))         # Unreal: Y = -norte
+    truck_loc = unreal.Vector(q[0] * 100.0, -q[1] * 100.0, road_z * 100.0 + 60.0)
+    truck = spawn(eal.load_blueprint_class(TRUCK_BP), "Truck_Mule", f"{GLOBAL}/Gameplay", truck_loc, unreal.Rotator(0, 0, yaw), always_loaded=True)
+    rad = math.radians(yaw)
+    right = unreal.Vector(-math.sin(rad), math.cos(rad), 0.0)
+    fwd = unreal.Vector(math.cos(rad), math.sin(rad), 0.0)
+    # El jugador, 4 m a la izquierda (lado del conductor) y 3 m adelante, mirando al camión.
+    start = truck_loc + right * -400.0 + fwd * 300.0 + unreal.Vector(0, 0, 60.0)
+    spawn(unreal.PlayerStart, "PlayerStart", f"{GLOBAL}/Gameplay", start, unreal.Rotator(0, 0, yaw + 120.0), always_loaded=True)
+    unreal.log(f"REGION camión en {START}: ({q[0]:.0f}, {q[1]:.0f}) m, {start_edge['highway']} {start_edge['name']}, rumbo {yaw:.1f}°")
 
 if not level_editor.save_current_level():
     fail("no se pudo guardar el mapa")

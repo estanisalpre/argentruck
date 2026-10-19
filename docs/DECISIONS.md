@@ -1535,3 +1535,161 @@ pendientes, 80 a 87 cuadros por segundo):
 - molinos y casas de campo;
 - agua;
 - confirmar el color del eje con el manual de la DNV.
+
+## D-051 · Plan de la provincia de Buenos Aires (Fase 7.0)
+**Fecha:** 2026-10-16 · **Estado:** aprobado por el usuario (2026-10-16: "un solo mapa, que no le
+cargue todo"); 7.0.0 hecha y 7.0.1 empezada (ver "Implementación" abajo)
+
+El usuario pidió la provincia de Buenos Aires completa antes del gameplay, por zonas, con el
+campo, el relieve, las ciudades y además el agua (ríos, lagos, lagunas y puentes, con el pack
+de agua).
+
+**Problema de escala.** Lo de hoy es un mapa por región, todo cargado.
+- La RN 8 tiene 2.400 km² con detalle y ocupa 136 MB; la RN 188, 1.170 km² y 57 MB.
+- La provincia (~307.000 km²) es más de 100 veces la RN 8.
+- El editor ya usa 4,4 GB con la RN 188 sola, y la PC tiene 16 GB con un archivo de paginación
+  chico.
+- WSL tiene 5 GB: el raster de 10 m de la RN 8 la agotó.
+
+**Decisiones propuestas** (detalle en ROADMAP, Fase 7.0):
+1. **Un solo mapa con World Partition** (`L_BuenosAires`), con carga por celdas y HLOD. Lo
+   generado ya va en celdas de 2 km.
+2. **Proyección única** para la provincia, con el error medido en los bordes, y prueba de la
+   física de Chaos a 400-500 km del origen.
+3. **Pipeline y armado por bloques** de unos 50 km, con margen. Una zona nueva no rehace las demás.
+4. **Agua desde OSM** (`natural=water`, `waterway`, `natural=coastline`): el suelo se hunde, hay
+   mallas de agua con los materiales del pack, y los puentes quedan sobre agua.
+5. **Medir antes de escalar**: un bloque de prueba de 100 x 100 km (disco, memoria, cuadros por
+   segundo y tiempo). Con eso se decide la resolución de las celdas y si entran todos los caminos
+   rurales.
+6. **Zonas 7.0.1 a 7.0.9**: Noroeste agrícola, Paraná, Oeste, Salado, Costa, Sudeste serrano,
+   Sudoeste, Gran Buenos Aires y cierre. Cada una se valida antes de la siguiente.
+7. Gasolineras, hoteles, empresas y trabajos pasan a la **Fase 8**, sobre la provincia ya hecha.
+   Sin marcas reales.
+
+**Riesgos:**
+- Peso en disco y en Git LFS: hay que decidir si lo generado se versiona o se regenera.
+- Calidad de OSM en zonas rurales.
+- El Gran Buenos Aires (cantidad de edificios).
+- La física lejos del origen.
+- La memoria de la PC.
+
+### D-051 · Implementación de la 7.0.0 (y comienzo de la 7.0.1)
+Hecho el 2026-10-16, mientras el usuario no estaba ("hacelo vos"). Revisado por script; falta
+la prueba del usuario.
+
+**Marco común** (`Tools/GeoPipeline/frames/buenos_aires.json`):
+- Transversal de Mercator con (0, 0) en lat −37, lon −60. La región que lo pide (`"frame"` en su
+  JSON) usa esa proyección y ese origen. Junín queda en (−87 km, +267 km).
+- Error de la proyección medido: +0,015 % en la RN 188 y +0,006 % en la RN 8.
+- Largos contra los mojones: RN 188 −0,16 %, RN 8 +0,10 %, RN 188 norte +0,08 %, RN 7 +0,75 %.
+
+**Todo con dueño** (`SourceArt/Geo/_BuenosAires/`):
+- `cells.json`: cada celda de terreno de 2 km (detalle) o 10 km (horizonte, en grilla global) la
+  arma una sola región. Lo calcula `build_terrain.py`.
+- `owners.json`: cada camino de OSM y cada pueblo, una sola región. Lo calcula `build_roads.py`:
+  la RN 188 norte no repite Pergamino (que es de la RN 8); la RN 7 no repite Junín.
+- `build_fields.py` marca "afuera" (zona 5) lo que no es de la región: dos generadores del campo
+  no siembran lo mismo. Las zonas van ahora × 50 en el PNG.
+
+**Agua** (`build_water.py` + `UGeoImportLibrary::BuildWaterMeshes`):
+- de OSM: lagunas, lagos y represas (áreas, incluidas las multipolígono) y ríos, arroyos y
+  canales (cintas de 30, 10, 4 y 2 m si OSM no da el ancho);
+- la altura del agua sale del relieve, que sobre el agua es plano;
+- solo en las celdas propias, con los materiales `MI_Region_Lake` / `MI_Region_River` (pack
+  WaterMaterials) y sin colisión;
+- ejemplo: la laguna de Gómez, 3.200 ha.
+
+Falta: el mar y el Río de la Plata (`natural=coastline`, para la 7.0.5) y hundir el suelo bajo los
+ríos.
+
+**Un solo mapa**: `Maps/Provinces/L_BuenosAires`, con World Partition.
+- Cada región va en su carpeta `Regions/<id>`. `setup_region.py` con `"frame"` crea el mapa con
+  `new_level(..., True)`.
+- Al rearmar una región, primero carga los actores de su rectángulo
+  (`WorldPartitionBlueprintLibrary.get_intersecting_actor_descs` + `load_actors`). Si no, el editor
+  no los "ve" y quedarían duplicados.
+- No se cargan por celdas: el cielo, el reloj y el clima, el `GeoReference` (uno por mapa, con
+  los mojones de todas las rutas: `FGeoKmPost.Route`, `FindNearestRouteKm`), el camión y el
+  jugador (los pone solo la `start_region`, la RN 188, en Junín) y los generadores del campo.
+- Todo lo demás (terreno, rutas, pueblos, casas, alambrados, agua, mojones) se carga por celdas.
+
+**Precisión lejos del origen** (a 300 km, un float pierde centímetros):
+- `M_Region_Farmland` trabaja relativo a un origen por región (`OriginCm`), restado con
+  precisión de mundo grande (LWC) antes de los nodos HLSL. El origen es múltiplo de 36,4 km
+  (múltiplo común de los lotes de 400 m y de los surcos de 20, 35, 52 y 70 cm), así que la cuenta
+  da igual que en C++.
+- Las texturas del suelo y la pintura usan la UV de la malla (relativa a su celda).
+- El pasto de las banquinas pasa a `MI_Region_Grass` (Grass Material Pack 3).
+
+**Grilla de carga** (`UGeoImportLibrary::ConfigureWorldPartitionStreaming`, por reflexión porque
+Python no llega):
+- celdas de 4 km cargadas a menos de 8 km; el valor de fábrica de Unreal era un radio de 256 m y
+  dejaba UNA celda alrededor del jugador;
+- el horizonte (`SM_Horizon_*`) siempre cargado;
+- `setup_province_streaming.py` lo aplica a un mapa ya armado.
+
+**Prueba** (`capture_province.py`, 5/5, con los cuatro corredores):
+- en Junín, 80 celdas cargadas a menos de 15 km y el camión apoyado y andando;
+- salto a la RN 8 km 100 (unos 180 km): el suelo aparece en 0,4 s y las celdas de Junín se
+  descargan;
+- el mapa M dice "Estás en: RN 8, km 100";
+- en el mapa hay mojones de la RN 7, la RN 8 y la RN 188.
+
+**Mapa por defecto**: `L_BuenosAires`. Los viejos `L_Region_RN8` y `L_Region_RN188` quedaron con
+referencias rotas (sus mallas se regeneraron para el mapa nuevo): se borran cuando el usuario lo
+apruebe.
+
+**7.0.1 empezada**: RN 188 San Nicolás - Junín (km 1 a 150) y RN 7 Luján - Junín (km 60 a 262)
+armadas en el mismo mapa. El mapa suma ahora 613 celdas de terreno de la RN 7, 593 mojones y unos
+510.000 paños de alambrado entre las cuatro regiones. Faltan RN 7 Junín - límite (262-385), RN 188 Lincoln - límite (230-399) y RN 8
+Pergamino - límite (224-286).
+
+## D-052 · Agua de verdad, el camión donde quedó y cierre de la 7.0.1
+**Fecha:** 2026-10-16 · **Estado:** vigente (revisado por script, pendiente de probar)
+
+El usuario probó `L_BuenosAires` y pidió tres cosas:
+- que el camión quede donde lo dejó (no "reiniciado" en Junín);
+- que bajo el agua no se vea el campo, porque son ríos o agua profunda;
+- que el agua "no se mueva tanto".
+
+**Agua:**
+- Los materiales del pack WaterMaterials animan olas con la posición del mundo. A cientos de km
+  del centro de la provincia (float) temblaban, y además eran transparentes.
+- `M_Region_Water` (propio, `field_tools.water_master`): opaco, casi espejado (rugosidad 0,06),
+  con dos capas de ondas de `T_Water_Normal_Large` del pack que se deslizan despacio (2-3 cm/s),
+  en coordenadas de la malla. `MI_Region_Lake` es verdosa y `MI_Region_River`, marrón de llanura.
+- `build_water.py` hunde el suelo 3 m bajo cada laguna (y 40 m afuera de la orilla, un punto del
+  relieve) en `terrain.u16`. Guarda el relieve original en `terrain_dry.u16`, así que correrlo dos
+  veces no hunde dos veces; `build_terrain.py` borra esa copia al rehacer el relieve. Los ríos van
+  25 cm sobre el suelo.
+- `build_fields.py` lee `water.json`: en el agua no hay plantas (zona 0) y el alambrado se corta.
+
+**Orden del pipeline**: `build_roads` → `build_terrain` → `build_towns` → **`build_water`** →
+`build_fields`.
+
+**El camión donde quedó:**
+- `setup_region.py` ya no vuelve a poner el camión en el arranque si ya está en el mapa de la
+  provincia. La posición la trae la partida (`Partida_L_BuenosAires.sav`).
+- Las pruebas ya NO borran la partida al terminar: se respalda antes (`Saved/SaveBackup/`) y se
+  restaura después.
+
+**Mapas viejos borrados**: `L_Region_RN8` y `L_Region_RN188` (sin referencias en el Asset
+Registry). Queda `L_Proto_Depot` para pruebas.
+
+**Cierre de la 7.0.1 (Noroeste)**: tres corredores nuevos en el mismo mapa:
+- RN 7 Junín - límite (km 262 a 385);
+- RN 188 Lincoln - límite con La Pampa (230 a 399);
+- RN 8 Pergamino - límite con Santa Fe (221 a 286).
+
+Con eso, el noroeste completo son siete regiones: RN 8, RN 8 norte, RN 188 (tres tramos), RN 7 y
+RN 7 oeste.
+
+**Estado al 2026-10-19**:
+- Las 7 regiones están en `L_BuenosAires`.
+- Dos armados se quedaron sin memoria a mitad de camino (archivo de paginación chico) y hay que
+  rehacerlos:
+  - RN 8: sus mallas de pueblos se borraron y no se volvieron a crear;
+  - RN 7 Luján - Junín: le falta el agua.
+- El resto pasó la prueba `capture_province.py` (5/5): el camión arrancó donde lo había dejado el
+  usuario y el agua se ve opaca y quieta.

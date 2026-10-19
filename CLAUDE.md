@@ -81,6 +81,7 @@ Tools/GeoPipeline/run.sh build_roads.py --region rn8_pilar_pergamino   # Grafo d
 Tools/GeoPipeline/run.sh build_terrain.py --region rn8_pilar_pergamino  # Relieve + alturas de rutas y puentes (DESPUÉS de build_roads)
 Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzanas y edificios (DESPUÉS de build_terrain)
 Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino   # Alambrados + zonas del campo (DESPUÉS de build_towns; D-050)
+Tools/GeoPipeline/run.sh build_water.py --region rn8_pilar_pergamino    # Lagunas, lagos y ríos de OSM (DESPUÉS de build_terrain; D-051)
 Tools/Scripts/blender.sh Tools/Blender/make_field_props.py [--renders <carpeta>]   # Cultivos y alambrado -> SourceArt/Field/*.fbx
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_dressing.py --gui  # Rehace SOLO el campo de la RN 188 (~2 min)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick   # Capturas del campo + plantas y cuadros/s (borrar después Partida_L_Region_RN188.sav)
@@ -88,7 +89,12 @@ Tools/GeoPipeline/run.sh build_country_map.py     # Mapa de la Argentina -> Sour
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_country_map.py          # -> DA_CountryMap (mapa M)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui         # Arma L_Region_RN8 desde SourceArt/Geo/RN8
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_materials.py --gui   # Asfalto/veredas/hormigón del pack CitySample en las regiones (D-049)
-Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui   # Arma L_Region_RN188 (Junín - Lincoln), ~4 min
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui   # RN 188 Junín - Lincoln en L_BuenosAires (la región de arranque), ~4 min
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188n.py --gui  # RN 188 San Nicolás - Junín en L_BuenosAires (7.0.1)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7.py --gui     # RN 7 Luján - Junín en L_BuenosAires (7.0.1)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7w.py --gui    # RN 7 Junín - límite (7.0.1); ídem rn188w (Lincoln - límite) y rn8n (Pergamino - límite)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_province.py --gui-tick   # Prueba de L_BuenosAires: arranque, manejo, laguna, salto a la RN 8 y carga por celdas
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_province_streaming.py --gui # Grilla de carga (4 km / 8 km) y horizonte siempre cargado, sin regenerar
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_junin.py --gui-tick   # Prueba de la RN 188 (borrar después Partida_L_Region_RN188.sav)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_region.py --gui-tick  # Prueba manejo + mapa M (después borrar Partida_L_Region_RN8.sav)
 ```
@@ -178,8 +184,9 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 ```
 
 - Includes del proyecto con ruta de dominio: `#include "Core/ArgenTruckGameMode.h"`.
-- Mapa por defecto (juego y editor): `/Game/ArgenTruck/Maps/Regions/L_Region_RN188` (Junín -
-  Lincoln, Fase 7); también está `L_Region_RN8` (Pilar - Pergamino). El de pruebas, `/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot`, sigue para pruebas
+- Mapa por defecto (juego y editor): `/Game/ArgenTruck/Maps/Provinces/L_BuenosAires` (provincia,
+  World Partition, D-051/D-052: el noroeste, RN 7, RN 8 y RN 188; arranque en Junín la primera
+  vez, después donde quedó el camión). Los mapas por región se borraron (D-052). El de pruebas, `/Game/ArgenTruck/Maps/Prototype/L_Proto_Depot`, sigue para pruebas
   (los scripts simulate_*/capture_* viejos lo abren por su ruta).
 - GameMode global: `BP_ArgenTruckGameMode` → pawn `BP_DriverCharacter`, controller
   `BP_ArgenTruckPlayerController`.
@@ -237,7 +244,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `Virtual Color`/`Virtual Normal` (si no, no compila). `consolidate_assets` no cambia un
   `Material` por una instancia (clases distintas): se cambia ranura por ranura en cada malla.
 - **Orden del pipeline**: `build_roads.py` → `build_terrain.py` (agrega alturas a roads.json; se
-  niega a correr dos veces sobre el mismo) → `build_towns.py` → `build_fields.py` → `setup_region.py --gui` (~7 min).
+  niega a correr dos veces sobre el mismo) → `build_towns.py` → `build_water.py` (hunde el suelo bajo
+  las lagunas; usa terrain_dry.u16) → `build_fields.py` → `setup_region.py --gui` (~7 min).
+- **La partida del usuario NO se borra**: antes de una prueba con Play, copiar
+  `Saved/SaveGames/Partida_L_BuenosAires.sav` a `Saved/SaveBackup/` y restaurarla después (la
+  prueba la pisa al salir). El usuario sigue donde dejó el camión (D-052).
 - **Memoria (WSL de 5 GB)**: nada de dos procesos pesados a la vez (compilar + pipeline). Si WSL se
   queda sin memoria se cierra VS Code. Rasters grandes, por bloques (`build_fields.py`).
 - **Editor colgado al cerrar**: si `tasklist` muestra un `UnrealEditor.exe` viejo después de un
@@ -245,6 +256,18 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - **PNG de códigos** (zonas): leerlos SIN pasar de sRGB a lineal (`FImage.GammaSpace = Linear`).
 - **Hojas en Nanite**: material común y las dos caras en la geometría; con "Two Sided (Foliage)"
   salían grises (D-050).
+- **Mapa de la provincia (D-051)**: `L_BuenosAires` con World Partition; regiones con `"frame":
+  "buenos_aires"` comparten proyección (frames/) y se arman en ese mapa, cada una en
+  `Regions/<id>`. Registros de dueños en `SourceArt/Geo/_BuenosAires/` (cells.json, owners.json):
+  correr el pipeline de una región nueva DESPUÉS de las que ya están (lo de otra no se repite).
+  Con World Partition el editor no tiene cargado todo: un script que borra/rehace actores tiene
+  que cargarlos antes (`load_actors`). Lo que viaja o es global (camión, cielo, GeoReference,
+  FieldDressing) va con `is_spatially_loaded = False`.
+- **Esperar a otro proceso en un script**: nunca `pgrep -f "<texto>"` desde un comando que contiene
+  ese mismo texto (se encuentra a sí mismo y espera para siempre: perdió 2 h el 2026-10-16).
+  Encadenar los pasos uno detrás del otro.
+- **Precisión lejos del origen**: a cientos de km, nada de HLSL con la posición absoluta del
+  mundo (float): restar un origen con nodos de material (LWC) o usar la UV de la malla.
 - **Campo**: el cultivo de cada lote lo sortean IGUAL `World/FieldLots.h` y el HLSL de
   `field_tools.py` (M_Region_Farmland): si se cambia uno, cambiar el otro.
   Anchos de calzada en `Tools/GeoPipeline/road_profiles.json` (lo usan el pipeline y Unreal).
@@ -361,4 +384,11 @@ MetaRoad: CitySample (`Content/UnrealDrive_CitySample`) con nuestras líneas arg
 El campo (D-050): eje amarillo en rutas de doble mano, alambrados, suelo de lotes, cultivos en
 hileras, yuyos y grupos de plantas generados al jugar, lodo en caminos de tierra; revisado con
 capturas, pendiente de probar.
+Provincia de Buenos Aires (D-051/D-052, ROADMAP "Fase 7.0"): 7.0.0 hecha (L_BuenosAires con
+World Partition, marco común, agua opaca de OSM, suelo hundido bajo las lagunas; revisada por
+script; el usuario la probó y pidió los ajustes de D-052). 7.0.1 Noroeste: siete regiones
+armadas en L_BuenosAires, pero **RN 8 (sin pueblos) y RN 7 Luján - Junín (sin agua) quedaron a
+medio regenerar**: el editor se quedó sin memoria (archivo de paginación chico, D-014) y hay que
+volver a correr `setup_region.py --gui` y `setup_region_rn7.py --gui` con el editor cerrado y
+nada más abierto. Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

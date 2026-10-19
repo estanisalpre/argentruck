@@ -73,8 +73,28 @@ def load_kmposts(region):
 
 
 # --- 3. Proyección local ----------------------------------------------------------------------
-def make_projection(posts):
-    """Transversal de Mercator centrada en la región; (0, 0) en el primer mojón."""
+def load_frame(region):
+    """Marco común (frames/<nombre>.json) si la región lo pide, o None. D-051."""
+    if not region.get("frame"):
+        return None
+    with open(os.path.join(HERE, "frames", f"{region['frame']}.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def make_projection(posts, frame=None):
+    """Transversal de Mercator centrada en la región; (0, 0) en el primer mojón. Con un marco
+    común (provincia, D-051), la proyección y el origen del marco: todas sus regiones comparten
+    coordenadas. Ejemplo: Junín en el marco de Buenos Aires -> (-87 km, +267 km)."""
+    if frame:
+        fp = frame["projection"]
+        proj = Proj(proj="tmerc", lat_0=fp["lat_0"], lon_0=fp["lon_0"], k=fp["k"], ellps="WGS84")
+        ox, oy = proj(fp["origin_lon"], fp["origin_lat"])
+        params = dict(fp, origin_easting_m=ox, origin_northing_m=oy, frame=frame["id"])
+
+        def to_xy_frame(lon, lat):
+            x, y = proj(lon, lat)
+            return (x - ox, y - oy)
+        return proj, to_xy_frame, params
     lat0 = round(sum(p["lat"] for p in posts) / len(posts), 3)
     lon0 = round(sum(p["lon"] for p in posts) / len(posts), 3)
     proj = Proj(proj="tmerc", lat_0=lat0, lon_0=lon0, k=1.0, ellps="WGS84")
@@ -482,7 +502,7 @@ def main():
 
     posts = load_kmposts(region)
     log(f"Mojones {region['route']['ref']}: {len(posts)} (km {posts[0]['km']} a {posts[-1]['km']})")
-    proj, to_xy, proj_params = make_projection(posts)
+    proj, to_xy, proj_params = make_projection(posts, load_frame(region))
     posts_xy = [(p["km"], to_xy(p["lon"], p["lat"])) for p in posts]
 
     # Primero se busca el recorrido en una franja ANCHA (6 km por lado de los mojones: la
@@ -598,6 +618,27 @@ def main():
     total_proj = sum(e["length_m"] for e in edges)
     total_geo = sum(e["geodesic_m"] for e in edges)
     proj_err = (total_proj - total_geo) / total_geo * 100
+
+    # --- Marco común (provincia, D-051): cada camino de OSM y cada pueblo los arma UNA región ---
+    # Registro en SourceArt/Geo/_<marco>/owners.json. Ejemplo: Pergamino lo tiene la RN 8; el
+    # corredor de la RN 188 norte, que también pasa por ahí, no repite sus calles ni sus casas.
+    if proj_params.get("frame"):
+        reg_path = os.path.join(ROOT, "SourceArt", "Geo", f"_{proj_params['frame']}", "owners.json")
+        os.makedirs(os.path.dirname(reg_path), exist_ok=True)
+        reg = json.load(open(reg_path, encoding="utf-8")) if os.path.isfile(reg_path) else {"ways": {}, "towns": {}}
+        me = region["id"]
+        for kind in ("ways", "towns"):
+            reg[kind] = {k: v for k, v in reg[kind].items() if v != me}
+        before_e, before_t = len(edges), len(towns)
+        edges = [e for e in edges if str(e["osm_way"]) not in reg["ways"]]
+        towns = [t for t in towns if t["name"] not in reg["towns"]]
+        for e in edges:
+            reg["ways"][str(e["osm_way"])] = me
+        for t in towns:
+            reg["towns"][t["name"]] = me
+        with open(reg_path, "w", encoding="utf-8") as f:
+            json.dump(reg, f)
+        log(f"Marco {proj_params['frame']}: {before_e - len(edges)} tramos y {before_t - len(towns)} pueblos ya eran de otra región")
 
     # --- Archivos ---
     region_out = {"id": region["id"], "name": region["name"], "osm_date": region["osm_date"],

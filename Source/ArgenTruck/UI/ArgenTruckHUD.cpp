@@ -163,9 +163,10 @@ void AArgenTruckHUD::DrawHUD()
 		FString Line = FString::Printf(TEXT("CÁMARA LIBRE  -  %.0f km/h"), FreePC->GetFreeCameraSpeedKmh());
 		int32 Km = 0;
 		float Meters = 0.f;
-		if (const AGeoReference* Geo = AGeoReference::Get(this); Geo && Geo->FindNearestKmPost(FreePC->GetFreeCameraLocation(), Km, Meters) && Meters < 3000.f)
+		FString Route;
+		if (const AGeoReference* Geo = AGeoReference::Get(this); Geo && Geo->FindNearestRouteKm(FreePC->GetFreeCameraLocation(), Route, Km, Meters) && Meters < 3000.f)
 		{
-			Line += FString::Printf(TEXT("  -  %s, km %d"), *Geo->RouteRef, Km);
+			Line += FString::Printf(TEXT("  -  %s, km %d"), *Route, Km);
 		}
 		DrawCenteredText(FText::FromString(Line), 70.f, FLinearColor(1.f, 0.85f, 0.2f));
 		DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "FreeCamHelp",
