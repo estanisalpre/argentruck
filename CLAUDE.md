@@ -83,11 +83,12 @@ Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzan
 Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino   # Alambrados + zonas del campo (DESPUÉS de build_towns; D-050)
 Tools/GeoPipeline/run.sh build_water.py --region rn8_pilar_pergamino    # Lagunas, lagos y ríos de OSM (DESPUÉS de build_terrain; D-051)
 Tools/Scripts/blender.sh Tools/Blender/make_field_props.py [--renders <carpeta>]   # Cultivos y alambrado -> SourceArt/Field/*.fbx
-Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_dressing.py --gui  # Rehace SOLO el campo de la RN 188 (~2 min)
-Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick   # Capturas del campo + plantas y cuadros/s (borrar después Partida_L_Region_RN188.sav)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_dressing.py --gui  # Rehace SOLO el campo (material + etapa field) de la RN 188 en L_BuenosAires
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick   # Capturas del campo en L_BuenosAires + plantas y cuadros/s (respaldar antes la partida)
 Tools/GeoPipeline/run.sh build_country_map.py     # Mapa de la Argentina -> SourceArt/Geo/Argentina/country.json
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_country_map.py          # -> DA_CountryMap (mapa M)
-Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui         # Arma L_Region_RN8 desde SourceArt/Geo/RN8
+Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json   # ARMA DE CERO L_BuenosAires (7 regiones, ~1 h; lo normal tras clonar)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui         # RN 8 en L_BuenosAires, todas las etapas en una sesión (mejor: el armador)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_materials.py --gui   # Asfalto/veredas/hormigón del pack CitySample en las regiones (D-049)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui   # RN 188 Junín - Lincoln en L_BuenosAires (la región de arranque), ~4 min
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188n.py --gui  # RN 188 San Nicolás - Junín en L_BuenosAires (7.0.1)
@@ -96,8 +97,6 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7w.py --gui    
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_province.py --gui-tick   # Prueba de L_BuenosAires: arranque, manejo, laguna, salto a la RN 8 y carga por celdas
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_province_streaming.py --gui # Grilla de carga (4 km / 8 km) y horizonte siempre cargado, sin regenerar
 Tools/Scripts/build_queue.sh Tools/BuildQueue/<cola>.json   # ARMADOR DESATENDIDO (D-053): pipeline + etapas de Unreal, retoma y reintenta; informe en Saved/BuildQueue/
-Tools/Scripts/editor_python.sh Tools/EditorPython/capture_junin.py --gui-tick   # Prueba de la RN 188 (borrar después Partida_L_Region_RN188.sav)
-Tools/Scripts/editor_python.sh Tools/EditorPython/capture_region.py --gui-tick  # Prueba manejo + mapa M (después borrar Partida_L_Region_RN8.sav)
 ```
 
 - **IntelliSense de VS Code**: `.vscode/c_cpp_properties.json` no se versiona; se genera desde

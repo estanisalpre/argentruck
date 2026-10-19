@@ -1,7 +1,9 @@
 """Fase 7 (D-041): arma el mapa de una REGIÓN REAL desde la salida del pipeline geográfico
 (SourceArt/Geo/<región>/): relieve, rutas con terraplén, puentes y distribuidores (D-043).
 
-  1. Mapa nuevo Maps/Regions/L_Region_<id> (si ya existe, lo reusa y rehace lo generado).
+  1. Mapa: con "frame" en la región (todas las de hoy), el de la provincia Maps/Provinces/L_BuenosAires
+     con World Partition, cada región en su carpeta Regions/<id> (D-051); sin "frame", un mapa
+     propio Maps/Regions/L_Region_<id> (modo viejo). Si existe, se rehace solo lo de la región.
   2. Materiales provisorios: asfalto, tierra y campo pampeano (surcos y lotes de cultivos, para
      que se sienta la velocidad).
   3. Terreno real (relieve de Copernicus, build_terrain.py): celdas de 2 km cerca de las rutas y
@@ -26,7 +28,9 @@ el armador desatendido (Tools/Scripts/build_queue.ps1 -> build_stage.py). Una et
   4. recién después borra las carpetas viejas de esa etapa.
 Si el editor se cae en el medio, el mapa del disco queda como estaba (no se rompe la región).
 Salida: REGION ... y REGION_DONE.
-Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui        (RN 8)
+Ejecutar: lo normal es el armador por etapas (Tools/Scripts/build_queue.sh <cola>, D-053). A mano,
+todas las etapas juntas (puede quedarse sin memoria en regiones grandes):
+              Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui        (RN 8)
               Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui  (RN 188)
 """
 import json

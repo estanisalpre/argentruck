@@ -1763,3 +1763,14 @@ editor, comprimido con Oodle, empaquetado).
   reescribir el historial; no se hace.
 - Consecuencia: los retoques hechos a mano sobre el mapa se pierden al regenerar. Van en los
   datos (`SourceArt/Geo`, configuración de regiones) o en los scripts.
+
+**Puesta al día (2026-10-19)**:
+- Los scripts que apuntaban a los mapas viejos pasan a `L_BuenosAires`: `capture_field.py`,
+  `check_underground_load.py`, `setup_field_dressing.py` (ahora: material + etapa `field`) y el
+  encabezado de `setup_region.py`.
+- Se borran `capture_junin.py` y `capture_region.py`: probaban mapas que ya no existen; los
+  reemplaza `capture_province.py`.
+- `capture_field.py` suma los 7 generadores del campo del mapa (miraba solo uno y daba 0 plantas).
+  En `L_BuenosAires`: 52.040 plantas alrededor del km 160 de la RN 188 y 54 cuadros/s (contra 80
+  a 87 en el mapa de una sola región): a medir en el cocinado de prueba.
+- `check_underground_load.py` no se volvió a probar (necesita una partida bajo tierra).
