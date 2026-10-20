@@ -62,6 +62,10 @@ Tools/Scripts/blender.sh <script.py> [args]        # Script de Blender sin inter
 Tools/Scripts/editor_close.sh / editor_open.sh     # Cierra (amable, solo este proyecto) / abre el editor
 Tools/Scripts/rebuild_truck_mule.sh        # Regenera la mula del camión en Unreal desde el FBX, con verificación
 Tools/Scripts/rebuild_trailer_mule.sh      # Ídem para la mula del semirremolque
+Tools/Scripts/blender.sh Tools/Blender/make_truck_1114.py [--renders <carpeta>]   # Camión 1114 (D-057) -> SourceArt/Vehicles/Trucks/T1114
+Tools/Scripts/blender.sh Tools/Blender/make_acoplado.py [--renders <carpeta>]     # Acoplado 3 ejes (caja + tren delantero)
+Tools/Scripts/rebuild_1114.sh [--reset]    # Arma en Unreal el 1114 + acoplado, luces, vidrio, contratos y lo pone en los mapas
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_acoplado.py --gui-tick   # Prueba sin jugar: enganchado, doblar, cargado
 Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimporta DT_Contracts.csv, lugares de los semis y tablero
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
@@ -145,7 +149,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             USaveGameSubsystem + UArgenTruckSaveGame (partida en Saved/SaveGames/Partida.sav)
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona, linterna con E)
   Interaction/              IInteractable, UInteractionComponent (F)
-  Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi),
+  Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi; o ACOPLADO con
+                            ATrailerDolly = tren delantero con plato y lanza, D-057),
                             UTruckMovementComponent (aplica el Spec de cualquier vehículo),
                             UVehicleSpec -> UTruckSpec / UTrailerSpec (Data Assets DA_Truck_* / DA_Trailer_*),
                             UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension,
@@ -345,6 +350,10 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `simulate_weather_ladder.py --gui-tick` (el tiempo cambia de a un escalón, reloj acelerado).
 - **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
+- **Acoplado = dos vehículos de Chaos (D-057)**: la caja (`ATrailerVehicle`) crea su tren delantero
+  (`ATrailerDolly`) en el MISMO origen y los une con el plato. Para mover un acoplado por código usar
+  `TeleportWithDolly` / `PlaceCouplingPointAt` (mover solo la caja rompe el plato). El camión engancha
+  la lanza (`GetCouplingPoint`/`GetCouplingMesh`), no la caja.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
   `Material.diffuse_color` (ese es solo de la vista).
 - **Mallas estáticas Blender → Unreal (D-056)**: colisión simple = objetos `UCX_<malla>_NN`
@@ -418,6 +427,9 @@ la derecha; `ArgenTruck.FPS 0` lo apaga). Sigue: **rendimiento** (~54 cuadros/s 
 juntar los `AFieldDressing`, perfilar) y prueba de cocinado. Un solo mapa para todo el país, con el
 marco de Buenos Aires (D-055). 7.0.2 Corredor del Paraná (RN 9 Escobar - San Nicolás, RN 12 Zárate -
 Brazo Largo) armada con la cola `702_parana` (2026-10-20); revisada por script, pendiente de probar.
+Camión del juego (D-057): un "1114 trompudo" sin marcas con caja cerealera y acoplado de 3 ejes con
+lanza articulada (BP_Truck1114 + BP_Acoplado), ya puesto en L_Proto_Depot y L_BuenosAires; probado
+por script, pendiente de probar jugando.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
 estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,
 con minimercado transitable y sockets para surtidores y caja; scripts revisados con planos, pendiente

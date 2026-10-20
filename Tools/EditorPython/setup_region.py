@@ -43,6 +43,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(unreal.Paths.project_dir(), "Tools", "EditorPython"))
 import field_tools  # noqa: E402  (el campo: D-050)
+from truck_place_tools import TRUCK_CLASSES, place_truck  # noqa: E402  (el 1114 con su acoplado: D-057)
 
 REGION_CFG_NAME = globals().get("REGION_CFG_NAME", "rn8_pilar_pergamino")
 with open(os.path.join(unreal.Paths.project_dir(), "Tools", "GeoPipeline", "regions", f"{REGION_CFG_NAME}.json"), encoding="utf-8") as _f:
@@ -79,7 +80,7 @@ REGION_PKG = f"/Game/ArgenTruck/World/Regions/{REGION}"
 ROADS_PKG = f"{REGION_PKG}/Roads_{STAMP}"
 MAT_DIR = "/Game/ArgenTruck/World/Materials"
 GEO_DIR = os.path.join(unreal.Paths.project_dir(), "SourceArt", "Geo", REGION)
-TRUCK_BP = "/Game/ArgenTruck/Vehicles/Trucks/Mule/BP_TruckMule"
+# El camión del jugador (el 1114 con su acoplado, D-057): truck_place_tools.place_truck.
 CUBE = "/Engine/BasicShapes/Cube.Cube"
 CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"
 CELL_M = 2000.0
@@ -582,7 +583,7 @@ def start_in_town(name):
 def stage_start():
     """El camión y el jugador (solo la región de arranque, y solo si el camión no está ya)."""
     owns = OWNS_START
-    if owns and FRAME and any(a.get_class().get_name() == "BP_TruckMule_C" for a in actors.get_all_level_actors()):
+    if owns and FRAME and any(a.get_class().get_name() in TRUCK_CLASSES for a in actors.get_all_level_actors()):
         # El camión ya está en el mapa de la provincia: no se lo vuelve a poner en el arranque (el
         # usuario sigue donde dejó: la posición la trae su partida guardada).
         unreal.log("REGION camión: ya estaba en el mapa, no se lo mueve")
@@ -604,7 +605,7 @@ def stage_start():
         q = (q[0] + seg[1] / n * 1.8, q[1] - seg[0] / n * 1.8)
     yaw = math.degrees(math.atan2(-seg[1], seg[0]))         # Unreal: Y = -norte
     truck_loc = unreal.Vector(q[0] * 100.0, -q[1] * 100.0, road_z * 100.0 + 60.0)
-    spawn(eal.load_blueprint_class(TRUCK_BP), "Truck_Mule", f"{GLOBAL}/Gameplay", truck_loc, unreal.Rotator(0, 0, yaw), always_loaded=True)
+    place_truck(actors, truck_loc, unreal.Rotator(0, 0, yaw), f"{GLOBAL}/Gameplay", bool(FRAME))   # con su acoplado
     rad = math.radians(yaw)
     right = unreal.Vector(-math.sin(rad), math.cos(rad), 0.0)
     fwd = unreal.Vector(math.cos(rad), math.sin(rad), 0.0)

@@ -104,6 +104,12 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		Save->TruckName = Truck->GetFName();
 		Save->TruckTransform = Truck->GetActorTransform();
 		Save->TruckFuelLiters = Truck->GetFuelLiters();
+		if (const ATrailerVehicle* Own = Truck->GetStartingTrailer())
+		{
+			Save->bHasOwnTrailer = true;
+			Save->OwnTrailerTransform = Own->GetActorTransform();
+			Save->bOwnTrailerCoupled = Truck->GetCoupledTrailer() == Own;
+		}
 	}
 
 	// Reloj.
@@ -220,11 +226,33 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	ATruckVehicle* Truck = FindPlayerTruck(World, PC, Save->TruckName);
 	if (Truck && Save->bHasTruck)
 	{
+		// Si el camión ya arrancó enganchado a su acoplado (partida nueva), se suelta antes de
+		// moverlo: después se lo deja donde quedó o se lo vuelve a enganchar.
+		if (Truck->GetCoupledTrailer())
+		{
+			Truck->UncoupleTrailer(true, true);
+		}
 		Truck->SetActorTransform(Save->TruckTransform, false, nullptr, ETeleportType::TeleportPhysics);
 		LiftIfUnderground(Truck, 60.0);
 		if (Save->TruckFuelLiters >= 0.f)
 		{
 			Truck->SetFuelLiters(Save->TruckFuelLiters);
+		}
+
+		// Acoplado propio: suelto, donde quedó; enganchado (o partida vieja), derecho detrás.
+		if (ATrailerVehicle* Own = Truck->GetStartingTrailer())
+		{
+			if (Save->bHasOwnTrailer && !Save->bOwnTrailerCoupled)
+			{
+				Own->TeleportWithDolly(Save->OwnTrailerTransform);
+				LiftIfUnderground(Own, 60.0);
+				Own->TeleportWithDolly(Own->GetActorTransform());   // el tren delantero, con la caja
+			}
+			else
+			{
+				Truck->PlaceTrailerBehind(Own);
+				Truck->CoupleTrailer(Own);
+			}
 		}
 	}
 
@@ -249,8 +277,9 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 			{
 				continue;
 			}
-			Trailer->SetActorTransform(Save->TrailerTransform, false, nullptr, ETeleportType::TeleportPhysics);
+			Trailer->TeleportWithDolly(Save->TrailerTransform);
 			LiftIfUnderground(Trailer, 60.0);
+			Trailer->TeleportWithDolly(Trailer->GetActorTransform());   // acoplado: el tren delantero, con la caja
 
 			ADeliveryBay* Bay = nullptr;
 			for (TActorIterator<ADeliveryBay> BayIt(World); BayIt && !Save->AssignedBayLabel.IsEmpty(); ++BayIt)
@@ -263,8 +292,9 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 			}
 			Jobs->RestoreJob(Save->JobContractId, Offers[Index], Trailer, Save->JobStage, Save->JobSecondsLeft, Bay, World->GetTimeSeconds(),
 				Save->JobWaybill);
-			if (Save->bTrailerCoupled && Truck)
+			if (Save->bTrailerCoupled && Truck && !Truck->GetCoupledTrailer())
 			{
+				Truck->PlaceTrailerBehind(Trailer);   // derecho detrás, con el enganche en su lugar
 				Truck->CoupleTrailer(Trailer);
 			}
 			bRestored = true;

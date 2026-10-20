@@ -1,0 +1,172 @@
+{
+  "_comentario": "Generado por Tools/Blender/make_truck_1114.py. cm, ejes de Unreal (izquierda = -Y).",
+  "length_cm": 726.0,
+  "height_cm": 297.0,
+  "min_z_cm": 0.0,
+  "bones": {
+    "root": [
+      0.0,
+      -0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      241.5,
+      -96.0,
+      50.9
+    ],
+    "wheel_fr": [
+      241.5,
+      96.0,
+      50.9
+    ],
+    "wheel_rl": [
+      -241.5,
+      -87.3,
+      50.9
+    ],
+    "wheel_rr": [
+      -241.5,
+      87.3,
+      50.9
+    ],
+    "cab": [
+      220.0,
+      -0.0,
+      100.0
+    ],
+    "steering_wheel": [
+      240.0,
+      -53.0,
+      193.0
+    ]
+  },
+  "wheel_radius_cm": 50.9,
+  "tire_width_cm": 26.0,
+  "dual_width_cm": 56.0,
+  "hitch": [
+    -337.0,
+    -0.0,
+    70.0
+  ],
+  "door_center": [
+    215.0,
+    -109.0,
+    162.0
+  ],
+  "door_half_size": [
+    45.0,
+    10.0,
+    55.0
+  ],
+  "driver_seat": [
+    196.0,
+    -53.0,
+    150.0
+  ],
+  "cabin_camera_offset": [
+    0.0,
+    0.0,
+    72.0
+  ],
+  "exit_point": [
+    210.0,
+    -185.0,
+    0.0
+  ],
+  "engine_sound": [
+    305.0,
+    -0.0,
+    110.0
+  ],
+  "steering_wheel_axis": [
+    -0.5736,
+    0.0,
+    0.8192
+  ],
+  "cab_box": {
+    "center": [
+      270.0,
+      -0.0,
+      150.5
+    ],
+    "size": [
+      216.0,
+      230.0,
+      201.0
+    ]
+  },
+  "cargo_box": {
+    "center": [
+      -91.5,
+      -0.0,
+      170.0
+    ],
+    "size": [
+      479.0,
+      248.0,
+      220.0
+    ]
+  },
+  "windshield_min_x_cm": 267.0,
+  "lamps": {
+    "headlight": [
+      363.2,
+      -87.0,
+      113.0
+    ],
+    "headlight_radius_cm": 9.0,
+    "indicator_front": [
+      363.0,
+      -87.0,
+      93.0
+    ],
+    "tail": [
+      -331.5,
+      -100.0,
+      78.0
+    ],
+    "tail_indicator": [
+      -331.5,
+      -86.0,
+      78.0
+    ],
+    "reverse": [
+      -331.5,
+      -72.0,
+      78.0
+    ],
+    "box_side_x": [
+      -290.0,
+      -160.0,
+      -30.0,
+      100.0
+    ],
+    "box_side_y": 125.0,
+    "box_side_z": 125.0,
+    "box_rear_top": [
+      -326.0,
+      -112.0,
+      275.0
+    ],
+    "roof_front_x": 268.0,
+    "roof_z": 253.0
+  },
+  "wipers": [
+    {
+      "pivot": [
+        273.0,
+        -85.0,
+        234.0
+      ],
+      "length": 52.0
+    },
+    {
+      "pivot": [
+        273.0,
+        5.0,
+        234.0
+      ],
+      "length": 52.0
+    }
+  ]
+}

@@ -73,7 +73,8 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `AHotelDesk` (`Gameplay/Needs/`) | Recepción del hotel: cobra y hace dormir (D-030); la cucheta (H) la maneja el PlayerController | — |
 | `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida (versión 7): plata, camión y gasoil, jugador y necesidades, trabajo con su carta de porte, reloj y clima (D-027, D-036) | — |
 | `UVehicleLightsComponent` / `UVehicleLightsSpec` (`Vehicles/Lights/`) | Luces y limpiaparabrisas de cualquier vehículo desde su Data Asset (D-035) | — |
-| `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024) | — |
+| `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024). Con `DollyClass` es un ACOPLADO: crea su tren delantero y lo une con el plato giratorio (D-057) | — |
+| `ATrailerDolly` (`Vehicles/`) | Tren delantero del acoplado: eje, plato y lanza (vehículo de Chaos aparte; la lanza sube/baja hacia el perno del camión, D-057) | — |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
 | `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |
 | `UTruckEngineSoundComponent` (`Vehicles/`) | Sonido de motor diésel sintetizado (D-020) | Reemplazar por grabaciones para el juego final. |
@@ -88,6 +89,8 @@ Core/                 BP_ArgenTruckGameMode, BP_ArgenTruckPlayerController
 Characters/Driver/    BP_DriverCharacter
 Characters/Animation/
 Vehicles/Base|Trucks|Trailers|Components/   Trucks/Mule/ (BP_TruckMule, SKM/SK/PHYS_TruckMule, ruedas)
+                      Trucks/T1114/ (BP_Truck1114, el camión del juego) y Trailers/Acoplado/ (BP_Acoplado +
+                      Dolly/BP_AcopladoDolly), D-057; Lights/SM_LampRound (vidrio de faro redondo)
 Data/Vehicles/        Curve_Engine_Torque_Mule (curva de par, importada de SourceArt/Data/Vehicles/*.csv)
 Interaction/
 Input/Actions/        IA_*

@@ -8,6 +8,9 @@
   4. DA_Lights_TruckMule y DA_Lights_TrailerMule (Data/Vehicles): TODAS las luces, con sus
      posiciones según la geometría de las mulas (Tools/Blender/make_*_mule.py), y se asignan al
      componente "Lights" de BP_TruckMule y BP_TrailerMule. Se rehacen siempre (los datos viven acá).
+  5. DA_Lights_Truck1114 y DA_Lights_Acoplado (D-057), si existen BP_Truck1114 / BP_Acoplado: las
+     posiciones salen de los *_points.json que escribe Blender. Los faros del 1114 son REDONDOS
+     (SM_LampRound) y los limpiaparabrisas cuelgan de arriba del parabrisas.
 
 Las luces chicas (guiños, freno) son FOCOS que miran hacia afuera: puntuales pegadas al vidrio
 pintaban de rojo/naranja toda la chapa donde están montadas.
@@ -18,6 +21,9 @@ del camión con sus medidas.
 Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/setup_vehicle_lights.py --gui
 Después: setup_truck_mule_glass.py (el vidrio usa WipeTime).
 """
+import json
+import os
+
 import unreal
 
 ACTIONS = "/Game/ArgenTruck/Input/Actions"
@@ -27,6 +33,10 @@ DATA_DIR = "/Game/ArgenTruck/Data/Vehicles"
 TRUCK_BASE = "/Game/ArgenTruck/Vehicles/Base/BP_TruckBase"
 TRUCK_BP = "/Game/ArgenTruck/Vehicles/Trucks/Mule/BP_TruckMule"
 TRAILER_BP = "/Game/ArgenTruck/Vehicles/Trailers/Mule/BP_TrailerMule"
+T1114_BP = "/Game/ArgenTruck/Vehicles/Trucks/T1114/BP_Truck1114"
+ACOPLADO_BP = "/Game/ArgenTruck/Vehicles/Trailers/Acoplado/BP_Acoplado"
+LAMP_ROUND = "/Game/ArgenTruck/Vehicles/Lights/SM_LampRound"
+SOURCE = os.path.join(unreal.Paths.project_dir(), "SourceArt", "Vehicles")
 MPC_PATH = f"{MAT_DIR}/MPC_Weather"
 CUBE = "/Engine/BasicShapes/Cube.Cube"
 IES_LOW = "/Engine/EngineLightProfiles/NarrowComplex_IES.NarrowComplex_IES"
@@ -151,7 +161,7 @@ profiles = {"low": eal.load_asset(IES_LOW), "high": eal.load_asset(IES_HIGH), "w
 
 
 def lamp(function, location, size, color, emissive=40.0, yaw=0.0, bone="", kind=K.NONE, intensity=0.0,
-         radius=0.0, inner=20.0, outer=40.0, aim=0.0, profile=None, shadows=False):
+         radius=0.0, inner=20.0, outer=40.0, aim=0.0, profile=None, shadows=False, mesh=None):
     """Una luz. Ejemplo: lamp(F.LOW_BEAM, (323.5, -103.5, 149), (1, 16, 14), WHITE_HEAD, 60, ...)."""
     d = unreal.VehicleLampDef()
     d.set_editor_property("function", function)
@@ -169,6 +179,8 @@ def lamp(function, location, size, color, emissive=40.0, yaw=0.0, bone="", kind=
     d.set_editor_property("aim_pitch", aim)
     d.set_editor_property("profile", profiles.get(profile))
     d.set_editor_property("cast_shadows", shadows)
+    if mesh is not None:
+        d.set_editor_property("mesh", mesh)   # forma propia (p. ej. faro redondo)
     return d
 
 
@@ -212,13 +224,13 @@ for y in (-60, -30, 0, 30, 60):
 
 # Limpiaparabrisas (paralelos, conducción a la izquierda): ejes abajo del parabrisas, apuntando
 # a la derecha en reposo y barriendo ~95° hacia arriba.
-def wiper(pivot, length):
+def wiper(pivot, length, rest=5.0, sweep=95.0):
     w = unreal.VehicleWiperDef()
     w.set_editor_property("bone", "cab")
     w.set_editor_property("pivot", unreal.Vector(*pivot))
     w.set_editor_property("length", length)
-    w.set_editor_property("rest_angle", 5.0)
-    w.set_editor_property("sweep_angle", 95.0)
+    w.set_editor_property("rest_angle", rest)
+    w.set_editor_property("sweep_angle", sweep)
     return w
 
 
@@ -267,7 +279,80 @@ def make_spec(name, lamps, wipers):
 
 truck_spec = make_spec("DA_Lights_TruckMule", truck_lamps, truck_wipers)
 trailer_spec = make_spec("DA_Lights_TrailerMule", trailer_lamps, [])
-for bp_path, spec in ((TRUCK_BP, truck_spec), (TRAILER_BP, trailer_spec)):
+assign = [(TRUCK_BP, truck_spec), (TRAILER_BP, trailer_spec)]
+
+
+def lamps_1114(P, round_mesh):
+    """Camión 1114 (make_truck_1114.py): faros redondos en los guardabarros (baja visible; la alta
+    detrás de la baja, así no tapa su brillo), guiños y posición en el frente del guardabarros,
+    barra de luces atrás, laterales en la caja y gálibo en el techo y arriba atrás."""
+    L = P["lamps"]
+    out = []
+    hx, hy, hz = L["headlight"][0], abs(L["headlight"][1]), L["headlight"][2]
+    d = L["headlight_radius_cm"] * 2
+    for s in (-1, 1):
+        side_yaw = 90.0 * s
+        ind = F.INDICATOR_LEFT if s < 0 else F.INDICATOR_RIGHT
+        out += [
+            lamp(F.LOW_BEAM, (hx + 0.5, s * hy, hz), (1, d - 1, d - 1), WHITE_HEAD, 60, kind=K.SPOT, intensity=2500, radius=4500,
+                 inner=4, outer=55, aim=-3.0, shadows=True, mesh=round_mesh),
+            lamp(F.HIGH_BEAM, (hx - 0.6, s * hy, hz), (0.5, d - 3, d - 3), WHITE_HIGH, 80, kind=K.SPOT, intensity=8000,
+                 radius=12000, inner=2, outer=32, aim=0.0, mesh=round_mesh),
+            lamp(F.POSITION, (hx, s * (hy + 13), hz - 13), (1, 6, 6), WHITE, 25, mesh=round_mesh),
+            lamp(ind, (L["indicator_front"][0] + 0.5, s * abs(L["indicator_front"][1]), L["indicator_front"][2]), (1, 9, 9),
+                 AMBER, 50, kind=K.SPOT, intensity=150, radius=400, inner=50, outer=80, aim=-10.0, mesh=round_mesh),
+            lamp(ind, (L["tail_indicator"][0], s * abs(L["tail_indicator"][1]), L["tail_indicator"][2]), (1, 10, 9), AMBER, 50,
+                 yaw=180.0, kind=K.SPOT, intensity=100, radius=300, inner=50, outer=80, aim=-10.0),
+            lamp(F.TAIL_BRAKE, (L["tail"][0], s * abs(L["tail"][1]), L["tail"][2]), (1, 12, 9), RED, 60, yaw=180.0, kind=K.SPOT,
+                 intensity=60, radius=300, inner=50, outer=80, aim=-10.0),
+            lamp(F.REVERSE, (L["reverse"][0], s * abs(L["reverse"][1]), L["reverse"][2]), (1, 9, 9), WHITE, 50, yaw=180.0,
+                 kind=K.SPOT, intensity=3000, radius=1500, inner=30, outer=60, aim=-10.0, profile="wide"),
+            lamp(F.CLEARANCE, (L["box_rear_top"][0], s * abs(L["box_rear_top"][1]), L["box_rear_top"][2]), (1, 6, 4), RED, 25,
+                 yaw=180.0),
+        ]
+        for i, x in enumerate(L["box_side_x"]):
+            out.append(lamp(F.SIDE_MARKER, (x, s * L["box_side_y"], L["box_side_z"]), (1, 6, 4),
+                            RED if i == 0 else AMBER, 20, yaw=side_yaw))
+    for y in (-25, 0, 25):   # tres de gálibo sobre el parabrisas (típico de los camiones de antes)
+        out.append(lamp(F.CLEARANCE, (L["roof_front_x"], y, L["roof_z"]), (1, 6, 4), AMBER, 25, bone="cab"))
+    # Limpiaparabrisas colgados de arriba: en reposo apuntan a la derecha (0°) y barren hacia abajo.
+    wipers = [wiper(tuple(w["pivot"]), w["length"], rest=0.0, sweep=-95.0) for w in P["wipers"]]
+    return out, wipers
+
+
+def lamps_acoplado(P):
+    """Acoplado (make_acoplado.py): barra de luces atrás, gálibo blanco adelante y rojo atrás arriba,
+    laterales ámbar (la última roja)."""
+    L = P["lamps"]
+    out = []
+    for s in (-1, 1):
+        side_yaw = 90.0 * s
+        ind = F.INDICATOR_LEFT if s < 0 else F.INDICATOR_RIGHT
+        out += [
+            lamp(F.TAIL_BRAKE, (L["rear_x"], s * 103.0, L["rear_z"]), (1, 12, 10), RED, 60, yaw=180.0, kind=K.SPOT, intensity=60,
+                 radius=300, inner=50, outer=80, aim=-10.0),
+            lamp(ind, (L["rear_x"], s * 89.0, L["rear_z"]), (1, 10, 10), AMBER, 50, yaw=180.0, kind=K.SPOT, intensity=100,
+                 radius=300, inner=50, outer=80, aim=-10.0),
+            lamp(F.REVERSE, (L["rear_x"], s * 76.0, L["rear_z"]), (1, 8, 10), WHITE, 50, yaw=180.0, kind=K.SPOT, intensity=3000,
+                 radius=1500, inner=30, outer=60, aim=-10.0, profile="wide"),
+            lamp(F.CLEARANCE, (L["front_x"], s * (L["half_width"] - 8), L["top_z"]), (1, 6, 4), WHITE, 25),
+            lamp(F.CLEARANCE, (L["rear_x"] + 1.0, s * (L["half_width"] - 8), L["top_z"]), (1, 6, 4), RED, 25, yaw=180.0),
+        ]
+        last = len(L["side_x"]) - 1
+        for i, x in enumerate(L["side_x"]):
+            out.append(lamp(F.SIDE_MARKER, (x, s * (L["half_width"] + 4.5), 150), (1, 6, 4), RED if i == last else AMBER, 20,
+                            yaw=side_yaw))
+    return out
+
+
+if eal.does_asset_exist(T1114_BP):
+    with open(os.path.join(SOURCE, "Trucks", "T1114", "Truck1114_points.json"), encoding="utf-8") as fh:
+        lamps_t, wipers_t = lamps_1114(json.load(fh), eal.load_asset(LAMP_ROUND))
+    assign.append((T1114_BP, make_spec("DA_Lights_Truck1114", lamps_t, wipers_t)))
+if eal.does_asset_exist(ACOPLADO_BP):
+    with open(os.path.join(SOURCE, "Trailers", "Acoplado", "Acoplado_points.json"), encoding="utf-8") as fh:
+        assign.append((ACOPLADO_BP, make_spec("DA_Lights_Acoplado", lamps_acoplado(json.load(fh)), [])))
+for bp_path, spec in assign:
     bp = eal.load_asset(bp_path)
     cdo = unreal.get_default_object(bp.generated_class())
     cdo.get_editor_property("lights").set_editor_property("spec", spec)
@@ -275,5 +360,6 @@ for bp_path, spec in ((TRUCK_BP, truck_spec), (TRAILER_BP, trailer_spec)):
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     eal.save_loaded_asset(bp, only_if_is_dirty=False)
 
-unreal.log(f"LIGHTSSETUP_DONE camión {len(truck_lamps)} luces + {len(truck_wipers)} escobillas, semi {len(trailer_lamps)} luces")
+unreal.log(f"LIGHTSSETUP_DONE camión {len(truck_lamps)} luces + {len(truck_wipers)} escobillas, semi {len(trailer_lamps)} luces, "
+           f"{len(assign)} vehículos")
 unreal.SystemLibrary.quit_editor()

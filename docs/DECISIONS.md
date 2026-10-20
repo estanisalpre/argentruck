@@ -1930,3 +1930,63 @@ en Unreal.
 (script nuevo: mallas, materiales, BP por marca, actor de estación que pone surtidores y caja en los
 sockets) y probar cargar gasoil y comprar en una de cada marca. Después, la Fase 8.2: ubicarlas en
 las estaciones reales de OSM.
+
+## D-057 · El camión del juego: un "1114 trompudo" con acoplado de 3 ejes
+**Fecha:** 2026-10-20 · **Estado:** armado y probado por script; pendiente de probar jugando
+
+**Pedido del usuario**: reemplazar el camión mula (tractor con semi) por un camión como el
+Mercedes-Benz L-1114 de la foto (`Saved/Previews/screenshots/trucks/`), con su acoplado, sin marcas
+ni logos, y con la lanza del acoplado que se articula al doblar.
+
+**Datos reales** (ficha del L/LS/LK 1114 en el blog [Camión Argentino](https://camionargentino.blogspot.com/2012/05/mercedes-benz-lls-1114.html),
+que coincide con la de Wikipedia del LO 1114 en motor y distancias entre ejes): motor OM 352,
+6 cilindros, 5.675 cm³, 130 CV DIN a 2800 rpm, 37 kgm DIN (363 Nm) a 2000 rpm; caja de 5 marchas
+6,08 / 4,78 / 2,75 / 1,66 / 1,00; versión /48 con 4,83 m entre ejes y 7,5 m de largo; ancho
+2,30 m, alto 2,51 m, trochas 1,92 / 1,746 m, chasis a 0,839 m, cubiertas 9.00-20, tanque de 140 L.
+No se encontraron con fuente: tara, pesos por eje, relación de la marcha atrás ni relación final
+confirmada (el diferencial de dos velocidades da velocidades de la ficha que no cierran entre sí):
+se eligieron valores razonables (5,2 t; marcha atrás 6,5; final 6,0 -> ~90 km/h en 5ta) y quedan en
+`DA_Truck_1114` para ajustar. El acoplado (3 ejes, caja de 8,6 m, lona) usa medidas típicas, no de
+un fabricante: no se encontró una ficha confiable de plato y lanza.
+
+**Cómo funciona un acoplado (y cómo se simula)**: la caja se apoya atrás en el tándem y adelante en
+el TREN DELANTERO a través de un PLATO GIRATORIO (aro de bolas: gira solo en planta). La LANZA sale
+del tren delantero, se articula arriba/abajo en una bisagra y su OJO entra en el perno del camión.
+Al doblar, el camión tira de la lanza hacia el costado; la lanza y el eje delantero giran juntos y
+la caja los sigue. Chaos no articula cuerpos dentro de un mismo vehículo, así que son DOS:
+- `ATrailerVehicle` con `DollyClass` (BP_Acoplado: caja + tándem) crea al empezar su
+  `ATrailerDolly` (BP_AcopladoDolly: eje + aro de abajo + lanza) en el MISMO origen (el piso bajo el
+  centro del plato) y los une con una articulación: giro en planta libre hasta ±60°, cabeceo e
+  inclinación casi trabados (1°), sin choque entre ellos.
+- El camión engancha el OJO de la lanza (`GetCouplingPoint`) con la misma articulación que la quinta
+  rueda (giro libre, cabeceo ±30°, inclinación ±10°) más un JUEGO VERTICAL de ±40 cm
+  (`HitchVerticalPlay`): la lanza no carga peso y sube o baja con la altura del perno. El ángulo
+  de la lanza es solo visual (hueso "drawbar", lo calcula el tren delantero hacia el perno).
+- La "tijera" se mide entre el camión y la LANZA (80°). Los frenos van a la caja y al tren delantero.
+- La colisión del tren delantero es solo el eje y el plato: la lanza no choca con el camión.
+
+**Camión**: `Tools/Blender/make_truck_1114.py` (+ `vehicle_shapes.py`: trompa y guardabarros con
+cortes redondeados, paneles en ángulo, tapizado a cuadritos). Mismos huesos que la mula (el código
+del camión no cambia). La cabina es HUECA (paneles con espesor) para ver el interior desde el
+asiento: tablero oscuro con 3 relojes, consola con perillas, volante de 3 rayos sin logo, palanca
+larga, asientos con tela de 4 colores (como la foto del interior). Emblema propio en la parrilla
+(aro con una barra). Faros REDONDOS: nueva forma por luz (`FVehicleLampDef::Mesh` = SM_LampRound).
+Limpiaparabrisas colgados de arriba del parabrisas; el vidrio sabe dónde empieza el parabrisas por
+parámetro (`WindshieldMinX`, MI_Glass_Truck1114). Blender escribe `*_points.json` con todas las
+medidas y puntos ya en ejes de Unreal: los scripts de Unreal los leen (una sola fuente de verdad).
+
+**Acoplado propio del camión**: `ATruckVehicle::StartingTrailer` (en el mapa). Partida nueva: aparece
+enganchado y derecho detrás. La partida (versión 8) guarda dónde quedó y si iba enganchado; al
+cargarla, enganchado = derecho detrás del camión (`PlaceTrailerBehind`), suelto = donde quedó. Una
+partida vieja (sin ese dato) lo engancha detrás. Lo mismo para el semi/acoplado de un trabajo.
+
+**Trabajos**: los contratos usan `BP_Acoplado` y se bajaron las cargas a lo que entra en un acoplado
+de 3 ejes (yerba 15 t, cemento 18 t, alimentos 12 t; bultos en proporción; la paga no cambió). Los
+textos dicen "semi" o "acoplado" según lo enganchado (`KindName`).
+
+**Mapas**: `replace_truck_1114.py` cambia la mula por el 1114 + acoplado en L_Proto_Depot y en
+L_BuenosAires (mismo lugar); `setup_region.py` ya pone el 1114 con su acoplado al armar de cero
+(`truck_place_tools.py`). La mula queda (las pruebas viejas `simulate_*` la usan).
+
+**Para regenerar**: `blender.sh make_truck_1114.py` y `make_acoplado.py`, después
+`Tools/Scripts/rebuild_1114.sh --reset`. Prueba sin jugar: `simulate_acoplado.py --gui-tick`.

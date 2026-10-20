@@ -120,7 +120,8 @@ void AArgenTruckHUD::DrawHUD()
 		}
 		else if (Truck->GetCoupledTrailer())
 		{
-			DrawCenteredText(NSLOCTEXT("ArgenTruckHUD", "Coupled", "Semi enganchado   [J] Desenganchar (detenido)"),
+			DrawCenteredText(FText::Format(NSLOCTEXT("ArgenTruckHUD", "Coupled", "Enganchado el {0}   [J] Desenganchar (detenido)"),
+				Truck->GetCoupledTrailer()->GetKindName()),
 				Canvas->ClipY - 180.f, FLinearColor(0.7f, 0.9f, 1.f, 0.8f));
 		}
 
@@ -393,10 +394,12 @@ void AArgenTruckHUD::DrawJobInfo()
 		FText Step;
 		if (Job.Stage == EJobStage::PickUp)
 		{
-			Step = NSLOCTEXT("ArgenTruckHUD", "StepPickUp", "Buscá el semi y engancharlo");
-			if (const ATrailerVehicle* Trailer = Job.Trailer.Get())
+			const ATrailerVehicle* Trailer = Job.Trailer.Get();
+			const FText Kind = Trailer ? Trailer->GetKindName() : NSLOCTEXT("ArgenTruckHUD", "KindDefault", "semi");
+			Step = FText::Format(NSLOCTEXT("ArgenTruckHUD", "StepPickUp", "Buscá el {0} y engancharlo"), Kind);
+			if (Trailer)
 			{
-				DrawTargetArrow(Trailer->GetActorLocation(), NSLOCTEXT("ArgenTruckHUD", "TargetTrailer", "Tu semi"), 30.f, 58.f);
+				DrawTargetArrow(Trailer->GetActorLocation(), FText::Format(NSLOCTEXT("ArgenTruckHUD", "TargetTrailer", "Tu {0}"), Kind), 30.f, 58.f);
 			}
 		}
 		else if (Job.Stage == EJobStage::InTransit && !Job.AssignedBay.IsValid())
@@ -414,7 +417,8 @@ void AArgenTruckHUD::DrawJobInfo()
 		}
 		else if (Job.Stage == EJobStage::InTransit)
 		{
-			Step = FText::Format(NSLOCTEXT("ArgenTruckHUD", "StepPark", "Estacioná el semi en la {0} y desenganchá (J)"), Job.AssignedBay->GetBayLabel());
+			const FText Kind = Job.Trailer.IsValid() ? Job.Trailer->GetKindName() : NSLOCTEXT("ArgenTruckHUD", "KindDefault", "semi");
+			Step = FText::Format(NSLOCTEXT("ArgenTruckHUD", "StepPark", "Estacioná el {1} en la {0} y desenganchá (J)"), Job.AssignedBay->GetBayLabel(), Kind);
 		}
 		else
 		{

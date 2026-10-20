@@ -387,6 +387,15 @@ Validación de cada zona (como hasta ahora):
 - prueba del usuario en el editor;
 - docs (D-0xx, ROADMAP, CLAUDE.md).
 
+## Camión 1114 con acoplado (D-057, en `fase-7/mundo-real`)
+
+El camión del juego pasa a ser un "1114 trompudo" (sin marcas) con caja cerealera y ACOPLADO de 3
+ejes (tren delantero con plato giratorio y lanza articulada). Armado por código en Blender, física
+de dos cuerpos para el acoplado, interior de cabina, faros redondos, contratos con cargas de
+acoplado y el 1114 puesto en los mapas. Probado por script (`simulate_acoplado.py`); **pendiente de
+probar jugando**: manejo con el acoplado (doblar, retroceder), enganchar/desenganchar con J, la
+cabina por dentro y el guardado.
+
 ## Fase 8 — Vida en la ruta: gameplay sobre el mapa real (después de la Fase 7.0)
 
 Se arma sobre la provincia ya construida; cada etapa se valida antes de la siguiente.
