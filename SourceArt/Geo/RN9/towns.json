@@ -1,0 +1,347 @@
+[
+ {
+  "name": "Zárate",
+  "place": "city",
+  "population": 98522,
+  "lonlat": [
+   -59.0245097,
+   -34.0954713
+  ],
+  "xy": [
+   90021.1,
+   321829.9
+  ],
+  "radius_m": 5000,
+  "distance_m": 5408
+ },
+ {
+  "name": "Campana",
+  "place": "town",
+  "population": 86860,
+  "lonlat": [
+   -58.9586837,
+   -34.1636631
+  ],
+  "xy": [
+   96018.9,
+   314205.4
+  ],
+  "radius_m": 3000,
+  "distance_m": 1825
+ },
+ {
+  "name": "Belén de Escobar",
+  "place": "town",
+  "population": 54678,
+  "lonlat": [
+   -58.7950701,
+   -34.3453213
+  ],
+  "xy": [
+   110867.7,
+   293886.8
+  ],
+  "radius_m": 3000,
+  "distance_m": 1206
+ },
+ {
+  "name": "San Pedro",
+  "place": "town",
+  "population": 47452,
+  "lonlat": [
+   -59.6627189,
+   -33.6758085
+  ],
+  "xy": [
+   31277.6,
+   368757.6
+  ],
+  "radius_m": 3000,
+  "distance_m": 10779
+ },
+ {
+  "name": "Maquinista Savio",
+  "place": "town",
+  "population": 41092,
+  "lonlat": [
+   -58.768324,
+   -34.4056429
+  ],
+  "xy": [
+   113247.6,
+   287165.3
+  ],
+  "radius_m": 3000,
+  "distance_m": 7317
+ },
+ {
+  "name": "Baradero",
+  "place": "town",
+  "population": 28537,
+  "lonlat": [
+   -59.5051759,
+   -33.8120471
+  ],
+  "xy": [
+   45814.9,
+   353587.3
+  ],
+  "radius_m": 3000,
+  "distance_m": 5943
+ },
+ {
+  "name": "Luis Lagomarsino",
+  "place": "town",
+  "population": 25000,
+  "lonlat": [
+   -58.7792618,
+   -34.414841
+  ],
+  "xy": [
+   112229.5,
+   286157.0
+  ],
+  "radius_m": 3000,
+  "distance_m": 7827
+ },
+ {
+  "name": "Matheu",
+  "place": "town",
+  "population": 14319,
+  "lonlat": [
+   -58.8250914,
+   -34.3818222
+  ],
+  "xy": [
+   108058.4,
+   289869.9
+  ],
+  "radius_m": 3000,
+  "distance_m": 4037
+ },
+ {
+  "name": "Ramallo",
+  "place": "town",
+  "population": 13319,
+  "lonlat": [
+   -60.0044551,
+   -33.4849394
+  ],
+  "xy": [
+   -414.1,
+   389978.9
+  ],
+  "radius_m": 3000,
+  "distance_m": 10661
+ },
+ {
+  "name": "Ingeniero Maschwitz",
+  "place": "town",
+  "population": 12162,
+  "lonlat": [
+   -58.7378956,
+   -34.3891302
+  ],
+  "xy": [
+   116068.3,
+   288962.8
+  ],
+  "radius_m": 3000,
+  "distance_m": 7857
+ },
+ {
+  "name": "Villa Ramallo",
+  "place": "town",
+  "population": 11280,
+  "lonlat": [
+   -60.0647854,
+   -33.4984846
+  ],
+  "xy": [
+   -6020.1,
+   388474.7
+  ],
+  "radius_m": 3000,
+  "distance_m": 5635
+ },
+ {
+  "name": "Lima",
+  "place": "town",
+  "population": 10219,
+  "lonlat": [
+   -59.196098,
+   -34.0446637
+  ],
+  "xy": [
+   74230.3,
+   327603.8
+  ],
+  "radius_m": 3000,
+  "distance_m": 4132
+ },
+ {
+  "name": "La Emilia",
+  "place": "village",
+  "population": 5325,
+  "lonlat": [
+   -60.3167224,
+   -33.3492433
+  ],
+  "xy": [
+   -29481.6,
+   404984.4
+  ],
+  "radius_m": 1200,
+  "distance_m": 2477
+ },
+ {
+  "name": "Zelaya",
+  "place": "town",
+  "population": 3307,
+  "lonlat": [
+   -58.8693386,
+   -34.3705985
+  ],
+  "xy": [
+   104002.6,
+   291161.3
+  ],
+  "radius_m": 3000,
+  "distance_m": 5372
+ },
+ {
+  "name": "Loma Verde",
+  "place": "village",
+  "population": 3205,
+  "lonlat": [
+   -58.8445392,
+   -34.3305806
+  ],
+  "xy": [
+   106334.4,
+   295575.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 383
+ },
+ {
+  "name": "Gobernador Castro",
+  "place": "village",
+  "population": 2607,
+  "lonlat": [
+   -59.8675097,
+   -33.6585733
+  ],
+  "xy": [
+   12288.8,
+   370712.5
+  ],
+  "radius_m": 1200,
+  "distance_m": 4532
+ },
+ {
+  "name": "Río Tala",
+  "place": "village",
+  "population": 1814,
+  "lonlat": [
+   -59.6390662,
+   -33.7690748
+  ],
+  "xy": [
+   33434.8,
+   358405.3
+  ],
+  "radius_m": 1200,
+  "distance_m": 1346
+ },
+ {
+  "name": "Villa General Savio",
+  "place": "village",
+  "population": 1511,
+  "lonlat": [
+   -60.1459721,
+   -33.4350116
+  ],
+  "xy": [
+   -13574.2,
+   395507.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 1982
+ },
+ {
+  "name": "Alsina",
+  "place": "village",
+  "population": 1488,
+  "lonlat": [
+   -59.3885731,
+   -33.9084782
+  ],
+  "xy": [
+   56547.5,
+   342832.9
+  ],
+  "radius_m": 1200,
+  "distance_m": 3946
+ },
+ {
+  "name": "Theobald",
+  "place": "village",
+  "population": 529,
+  "lonlat": [
+   -60.3099856,
+   -33.3101025
+  ],
+  "xy": [
+   -28867.4,
+   409327.4
+  ],
+  "radius_m": 1200,
+  "distance_m": 2994
+ },
+ {
+  "name": "El Paraíso",
+  "place": "village",
+  "population": 423,
+  "lonlat": [
+   -59.9784948,
+   -33.5686817
+  ],
+  "xy": [
+   1996.7,
+   380690.5
+  ],
+  "radius_m": 1200,
+  "distance_m": 5872
+ },
+ {
+  "name": "Lomas del Río Luján",
+  "place": "village",
+  "population": 261,
+  "lonlat": [
+   -58.8917399,
+   -34.2795056
+  ],
+  "xy": [
+   102052.2,
+   301289.5
+  ],
+  "radius_m": 1200,
+  "distance_m": 190
+ },
+ {
+  "name": "Escalada",
+  "place": "village",
+  "population": 213,
+  "lonlat": [
+   -59.1173947,
+   -34.1609786
+  ],
+  "xy": [
+   81386.4,
+   314641.2
+  ],
+  "radius_m": 1200,
+  "distance_m": 4924
+ }
+]

@@ -287,7 +287,8 @@ def main():
                   f, ensure_ascii=False, separators=(",", ":"))
 
     # Imágenes de control: el pueblo más grande y San Antonio de Areco (con la autopista).
-    for big in [towns[0]] + [t for t in towns if t["name"] == "San Antonio de Areco"]:
+    # (una región sin pueblos, como la RN 12 por las islas del Delta, no tiene imagen de pueblo)
+    for big in ([towns[0]] if towns else []) + [t for t in towns if t["name"] == "San Antonio de Areco"]:
         draw_town(big, tree, lines, halfw, blocks_out, buildings_out + houses_out, roads, out_dir)
 
     lines_r = ["", "## Ciudades (build_towns.py)", ""] + [

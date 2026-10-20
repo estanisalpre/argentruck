@@ -1824,3 +1824,109 @@ cuadro más lento de ese medio segundo (muestra los tirones, p. ej. al cargar ce
 verde 45 o más, blanco 30-45, amarillo 20-30, rojo menos de 20. `ArgenTruck.FPS 0` lo apaga.
 Hoy con las 7 regiones: ~54 cuadros/s (con una sola región daba 80-87); sospechoso: los 7
 `AFieldDressing` generando a la vez.
+
+## D-055 · Un solo mapa para el país y 7.0.2 Corredor del Paraná
+**Fecha:** 2026-10-20 · **Estado:** decidido; 7.0.2 armada (cola `702_parana`), pendiente de probar
+
+**Un solo mapa que crece**: cuando se sume otra provincia, se arma en el MISMO mapa
+(`L_BuenosAires`, el nombre puede quedar) y con el MISMO marco (`frames/buenos_aires.json`). Las
+rutas se unen solas en la frontera: son los mismos caminos de OSM en el mismo plano. Sin
+transiciones de escena: World Partition carga celdas alrededor del camión.
+
+**El marco de Buenos Aires sirve para todo el país** (decisión del usuario: es un juego, no hace
+falta más precisión). Lo que se estiran las distancias con la Transversal de Mercator centrada en
+lon −60: Córdoba 0,2 %; Misiones, Jujuy y Ushuaia 0,35 %; Mendoza y oeste de Salta 0,8 %;
+cordillera (Neuquén, Bariloche) 1,1 %. Lo descartado: un marco por provincia (en la frontera las
+rutas llegan giradas 1-2°, kilómetros de diferencia a lo largo del límite) y un marco nacional
+nuevo (había que rearmar todo lo hecho). Pendiente para cuando haga falta: probar física y dibujo
+a ~2.000 km del origen (a 300 km ya se probó).
+
+**7.0.2 Corredor del Paraná** (dos regiones, en este orden):
+- `rn9_escobar_san_nicolas` (id `RN9`, relación OSM 3429120): RN 9 / Panamericana del km 50
+  (Escobar) al 236; el km 237 ya es Santa Fe (Arroyo del Medio) según el contorno de la provincia
+  de `country.json`. 185,3 km, error −0,19 % contra los mojones. Del km 12 al 50 queda para el
+  Gran Buenos Aires (7.0.8). San Nicolás ya es de la RN 188 norte (no se repite).
+- `rn12_zarate_brazo_largo` (id `RN12`, relación 4455835): km 81 (RN 9 en Zárate) a 112; el 113
+  ya es Entre Ríos. La RN 9 ya se queda con 22 de sus 30 km (los suma al conectar sus pedazos
+  sueltos): esta región aporta el resto, y el terreno, el agua y el campo del Delta. Su informe
+  dice "FUERA DE TOLERANCIA" (+1,7 %) por los mojones de Vialidad de esa ruta, mal espaciados (de
+  730 a 1.300 m en línea recta entre mojones consecutivos), no por la ruta.
+
+**Pueblos lejos de la ruta** (`"include"` en `towns` de la región): San Pedro y Ramallo están
+sobre el Paraná, a 10-12 km de la autopista (el corte normal es 8 km) y son los puertos del
+corredor. Entran por nombre, hasta 20 km. Arreglado de paso: el informe y la imagen de control
+decían "RN 8" en cualquier región.
+
+**Arreglos del armador en esta corrida**: se cortaba en silencio al empezar un paso del pipeline
+(dos veces). Causa: en Windows PowerShell, con `ErrorActionPreference = Stop`, cualquier línea que
+el paso escribe en stderr (avisos de Python, un traceback) mata el script. Ahora stderr se junta
+dentro de bash y esa función sigue ante errores; el paso fallido queda anotado y se reintenta.
+`build_queue.sh` lanza el armador por WMI (`build_queue_launch.ps1`): queda suelto de la terminal.
+`build_towns.py` ya no se cae en una región sin pueblos (la RN 12: islas y puentes).
+
+**Cola para armar de cero**: `buenos_aires_noroeste.json` pasa a ser `Tools/BuildQueue/buenos_aires.json`
+(las 9 regiones, en el orden en que se armaron). Cada zona nueva se agrega al final.
+
+**Resultado de `702_parana`** (2026-10-20): las dos regiones armadas sin fallas (RN 9: 158.318
+casas en 108 mallas; río Paraná de las Palmas como agua, 1.408 ha en la región). Prueba de la
+provincia 3/5: los mojones de la RN 9 y la RN 12 están, la carga y descarga por celdas anda; las dos
+que fallan son por la partida del usuario (camión a 4,8 m del suelo, en la laguna), igual que antes de
+sumar las regiones. Pendiente de probar por el usuario.
+
+## D-056 · Estaciones de servicio de marca (CPF, Maxion, Bhell), armadas en Blender por código
+**Fecha:** 2026-10-20 · **Estado:** scripts escritos y revisados sin Blender (planos de control);
+pendiente de correr Blender, importar a Unreal y probar
+
+**Qué**: 3 marcas FICTICIAS con 3 modelos cada una, tomados de fotos de referencia del usuario
+(`Saved/Previews/screenshots/gas_stations/`). De las marcas reales solo se toman los colores y la
+forma general; nombres, logos y textos son propios (regla 7):
+- **CPF** (azul, como YPF): V1 techos-nube con borde LED y cielorraso de madera; V2 techo oscuro
+  con franja LED y tiras de luz; V3 la clásica de ruta, techo blanco con carteles en las esquinas.
+  Logo: rectángulo azul redondeado, "CPF" en blanco y una rayita celeste.
+- **Maxion** (magenta, como Axion): V1 techo blanco de bordes redondos; V2 el techo baja curvo al
+  piso en las dos puntas; V3 en una sola. Logo: círculo magenta con una X blanca despareja.
+- **Bhell** (amarillo y rojo, como Shell): V1 frente amarillo con franja roja; V2 frente que
+  brilla; V3 playa larga de ruta (12 surtidores, columnas rojas). Logo: círculo rojo con centro
+  amarillo y una B (no la concha).
+El minimercado es el mismo "autoservicio" para las tres (foto del usuario), con los colores de
+cada una: frente vidriado con la **puerta corrediza abierta** (se entra caminando), fachada blanca
+con círculos, nombre ("CPF Mercado", etc.) y adentro piso, cielorraso de listones, heladeras,
+góndolas, mesas, baños, pantallas del menú, barra de café y la caja.
+
+**Cómo** (decisiones):
+- **Todo por código** (`Tools/Blender/make_gas_stations.py` + `gas_station_kit.py`), como la mula
+  y los cultivos: se puede rehacer, cambiar y versionar. Colores y medidas en
+  `Tools/Blender/gas_stations.json` (regla 6). Color en los vértices y 4 materiales genéricos
+  (`M_GS_Paint`, `M_GS_Metal`, `M_GS_Glass`, `M_GS_Emissive`), como el campo (D-050).
+- **Geometría separada de la funcionalidad**: la estación (`SM_GS_<ID>`) no trae los surtidores ni
+  la caja; trae **sockets** (`Pump_NN`, `ShopCounter`, `ShopVendor`, `ShopDoor`, `PriceSign`,
+  `CarStall_NN`, `TruckStall_NN`) y las piezas van en los Blueprints que ya cobran y venden
+  (Fase 5): `SM_GS_<Marca>_Island` y `_Dispenser` en `BP_FuelPump`, `_Counter` en
+  `BP_ShopCounter`. Así el surtidor de una estación nueva anda sin código nuevo.
+- **Vidrios en malla aparte** (`SM_GS_<ID>_Glass`): son transparentes y Nanite no los admite.
+- **Colisión simple a mano** (cajas `UCX_`): paredes, vidrios (con el hueco de la puerta), muebles,
+  columnas, islas, patas curvas (una caja por tramo). No colisión compleja (D-046).
+- **Medidas de camión**: techos de 5,8 a 6,6 m libres; islas a lo largo de la ruta (X) cada 8 m
+  (carriles de 6,5 m entre islas); patas de Maxion sobre la línea de las islas (no tapan carriles);
+  cajones de camión de 4,2 x 22 m en un costado, cajones de auto de 2,6 x 5 m de frente al
+  minimercado, senda peatonal frente a la puerta. Origen = medio del frente del lote: se apoya
+  al borde de la ruta.
+- **Lado del vendedor**: Blender → Unreal invierte el eje Y. El mostrador se modela con el
+  cliente en +Y de Blender (−Y en Unreal) y el vendedor del otro lado (donde `AShopCounter` lo
+  pone), y la estación lo gira 180°. Por las dudas, `ShopVendor` marca dónde tiene que quedar el
+  vendedor: el script de Unreal puede verificar la orientación con ese socket.
+- **Para usar en Blender**: `SourceArt/GasStations/GasStations.blend` trae cada estación como
+  **asset** (colección `GS_<ID>`, ya armada con sus surtidores y la caja); Asset Browser →
+  arrastrar a la escena. La colección "Vitrina" las muestra todas juntas.
+
+**Revisado sin Blender** (el usuario pidió no correrlo mientras se armaban regiones): el script se
+corrió con módulos de Blender de imitación (Python puro) y se dibujaron planta, alzado e interior
+de cada estación: sin errores, sin avisos de distribución (nada fuera del lote, cajones sin pisar el
+techo, columnas bajo el techo), de 16.000 a 28.000 triángulos por estación sin contar las letras.
+Lo que NO se probó: las letras (fuente de Blender), los materiales, la exportación FBX y los sockets
+en Unreal.
+
+**Pendiente**: correr Blender (`blender.sh ... --renders`), mirar los renders, importar a Unreal
+(script nuevo: mallas, materiales, BP por marca, actor de estación que pone surtidores y caja en los
+sockets) y probar cargar gasoil y comprar en una de cada marca. Después, la Fase 8.2: ubicarlas en
+las estaciones reales de OSM.

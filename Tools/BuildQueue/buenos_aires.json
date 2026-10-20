@@ -1,0 +1,115 @@
+{
+  "_comment": "Arma DE CERO el mapa de la provincia con TODO lo hecho hasta ahora desde los datos versionados en SourceArt/Geo (D-053): 7.0.1 noroeste (siete regiones) y 7.0.2 Paraná (RN 9 y RN 12). Para una PC recién clonada o para rehacer todo. Primero la región de arranque (RN 188, Junín): crea L_BuenosAires y pone el camión. Mismo orden en que se armaron (así nadie toma lo de otra). Al sumar una zona, agregarla al final. Cerca de 1 h 15 min.",
+  "name": "buenos_aires",
+  "test": true,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn9_escobar_san_nicolas",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn12_zarate_brazo_largo",
+      "pipeline": [],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    }
+  ]
+}

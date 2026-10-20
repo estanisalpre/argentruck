@@ -289,7 +289,7 @@ Piloto: RN 8 Pilar → Pergamino (~150 km), franja de terreno de ~2 km por lado 
 
 ### Fase 7.0 — Provincia de Buenos Aires completa (plan aprobado, D-051)
 
-Estado (2026-10-19):
+Estado (2026-10-20):
 - **7.0.0 hecha**, revisada por script, pendiente de probar: marco común, `L_BuenosAires` con
   World Partition, celdas, caminos y pueblos con dueño, agua de OSM, precisión lejos del origen.
 - **7.0.1 Noroeste**: siete regiones en el mismo mapa (RN 8 y RN 8 norte, RN 188 en tres tramos,
@@ -298,9 +298,12 @@ Estado (2026-10-19):
   rehicieron con el armador por etapas (D-053, cola `701_arreglo`: 20 min, sin caídas).
 - **MVP aligerado (D-054, 2026-10-19)**: sin caminos de tierra rurales y agua apoyada en el suelo;
   probado por el usuario en el editor. Contador de FPS en el HUD (`ArgenTruck.FPS`).
-- **Sigue: rendimiento** antes de sumar zonas: ~54 cuadros/s con 7 regiones (80-87 con una);
-  juntar los generadores del campo, perfilar, y prueba de cocinado (tamaño instalado, memoria,
-  cuadros/s). Recién después la 7.0.2.
+- **Un solo mapa para el país (D-055)**: las provincias que vengan se arman en el mismo mapa y con
+  el mismo marco; las rutas se unen solas en la frontera.
+- **7.0.2 Corredor del Paraná** armada (D-055, cola `702_parana`, 2026-10-20; pendiente de probar): RN 9 Escobar - San Nicolás
+  (185 km) y RN 12 Zárate - Brazo Largo, con San Pedro y Ramallo.
+- Pendiente: rendimiento (~54 cuadros/s con 7 regiones; 80-87 con una): juntar los generadores
+  del campo, perfilar, y prueba de cocinado (tamaño instalado, memoria, cuadros/s).
 Detalle en D-051, "Implementación".
 
 Objetivo: toda la provincia (~307.000 km²) manejable a escala 1:1, con lo que ya funciona en la
@@ -391,6 +394,10 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    distancias reales (p. ej. Junín - Bahía Blanca, unos 500 km).
 2. **Estaciones de servicio** en sus lugares reales (OSM `amenity=fuel`), con el surtidor y el
    minimercado que ya existen. **Sin marcas reales** (regla 7): nombres y colores propios.
+   Adelantado (D-056, 2026-10-20): 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, armados
+   por código en Blender (`make_gas_stations.py`), con minimercado transitable, caja, cajones y
+   sockets para surtidores. Scripts revisados con planos; **pendiente**: correr Blender, importar
+   a Unreal y probar.
 3. **Paradores, hoteles y lugares para dormir** (OSM `tourism=hotel/motel`, paradores de ruta)
    con el hotel y la cucheta que ya existen.
 4. **Empresas y lugares de carga**: acopios y silos (OSM `man_made=silo`, zonas industriales),

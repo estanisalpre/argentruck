@@ -1,0 +1,9 @@
+{
+  "_comment": "Fase 7.0.2 Corredor del Paraná (D-055): RN 9 Escobar - San Nicolás y RN 12 Zárate - Brazo Largo, en L_BuenosAires. Las rutas (build_roads) ya se corrieron y revisaron: acá van el resto del pipeline y las 6 etapas. La RN 9 primero (la RN 12 solo arma lo que la RN 9 no tiene). Al final, la prueba de la provincia.",
+  "name": "702_parana",
+  "test": true,
+  "regions": [
+    {"region": "rn9_escobar_san_nicolas", "pipeline": ["build_terrain", "build_towns", "build_water", "build_fields"], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn12_zarate_brazo_largo", "pipeline": ["build_terrain", "build_towns", "build_water", "build_fields"], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]}
+  ]
+}

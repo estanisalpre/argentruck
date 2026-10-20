@@ -1,0 +1,21 @@
+{
+ "x0": -34080.0,
+ "y1": 415720.0,
+ "width_m": 156560.0,
+ "height_m": 136560.0,
+ "axes": "fila 0 = norte (y1), columna 0 = oeste (x0)",
+ "zones": {
+  "file": "fieldzones.png",
+  "px_m": 10.0,
+  "nx": 15656,
+  "ny": 13656,
+  "codes": "valor / 50: 0 banquina, 1 yuyos, 2 orilla, 3 lote, 4 pueblo, 5 afuera (horizonte u otra regi\u00f3n)",
+  "scale": 50
+ },
+ "mask": {
+  "file": "fieldmask.png",
+  "px_m": 20.0,
+  "nx": 7828,
+  "ny": 6828
+ }
+}

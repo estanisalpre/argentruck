@@ -177,4 +177,4 @@ reintenta, prueba el mapa al final (`capture_province.py`) y deja un informe en 
 
 **Qué va a git**: los datos (`SourceArt/Geo`), los scripts, los materiales, los modelos y los
 Data Assets. Lo generado (`World/Regions`, `Maps/Provinces` y sus actores) NO va: se rearma con
-`Tools/BuildQueue/buenos_aires_noroeste.json`.
+`Tools/BuildQueue/buenos_aires.json`.

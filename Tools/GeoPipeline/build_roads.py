@@ -457,7 +457,7 @@ def game_kmposts(path, line, posts, to_xy, route_ref):
     return out
 
 
-def write_preview(path_png, edges, posts_xy, corridor, route_lines):
+def write_preview(path_png, edges, posts_xy, corridor, route_lines, label="RN 8"):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -481,9 +481,9 @@ def write_preview(path_png, edges, posts_xy, corridor, route_lines):
         if zoom:
             ax.set_xlim(zoom[0] - 2500, zoom[0] + 2500)
             ax.set_ylim(zoom[1] - 2500, zoom[1] + 2500)
-            ax.set_title("Detalle: inicio (km 54, Pilar), 5 x 5 km")
+            ax.set_title(f"Detalle: inicio de la {label}, 5 x 5 km")
         else:
-            ax.set_title("Corredor RN 8 (rojo autopista, naranja troncal, amarillo primaria, verde secundaria, azul terciaria, gris rural)")
+            ax.set_title(f"Corredor {label} (rojo autopista, naranja troncal, amarillo primaria, verde secundaria, azul terciaria, gris rural)")
         ax.set_aspect("equal")
         ax.set_xlabel("x este (m)")
         ax.set_ylabel("y norte (m)")
@@ -576,7 +576,9 @@ def main():
     for pl in places:
         xy = to_xy(*pl["lonlat"])
         dist = route_union.distance(Point(xy))
-        if dist <= tcfg.get("max_distance_m", 0):
+        # "include": pueblos que entran aunque estén más lejos (p. ej. San Pedro, a 10 km de la RN 9,
+        # sobre el río). Ejemplo: "include": ["San Pedro", "Ramallo"].
+        if dist <= tcfg.get("max_distance_m", 0) or (pl["name"] in tcfg.get("include", []) and dist <= 20000):
             radius = tcfg["radius_m"][pl["place"]]
             towns.append({**pl, "xy": [round(xy[0], 1), round(xy[1], 1)], "radius_m": radius, "distance_m": round(dist)})
     town_area = unary_union([Point(t["xy"]).buffer(t["radius_m"], quad_segs=16) for t in towns]) if towns else None
@@ -677,7 +679,7 @@ def main():
         json.dump([{"route": region["route"]["ref"], "km": km, "xy": [round(x, 2), round(y, 2)]} for km, (x, y) in posts_xy],
                   f, ensure_ascii=False, indent=0)
     log(f"Mojones del juego: {len(game_posts)} (km {game_posts[0]['km'] if game_posts else '-'} a {game_posts[-1]['km'] if game_posts else '-'})")
-    write_preview(os.path.join(out_dir, "preview.png"), edges, posts_xy, corridor, route_lines)
+    write_preview(os.path.join(out_dir, "preview.png"), edges, posts_xy, corridor, route_lines, route_label)
 
     # --- Informe ---
     by_class = defaultdict(float)
@@ -716,7 +718,7 @@ def main():
     main_km = sum(e["length_m"] for e in groups[0]) / 1000.0
     loose = [g for g in groups[1:] if sum(e["length_m"] for e in g) > 50.0]
     lines += ["", "## Conectividad", "",
-              f"- Red conectada a la RN 8: {main_km:.1f} de {total_km:.1f} km ({main_km / total_km * 100:.1f} %).",
+              f"- Red conectada a la {route_label}: {main_km:.1f} de {total_km:.1f} km ({main_km / total_km * 100:.1f} %).",
               f"- Pedazos que estaban sueltos (sus accesos salen del corredor): {connect_info['linked']} conectados agregando "
               f"{connect_info['extra_pieces']} tramos reales de OSM.",
               f"- Descartados por no tener camino a la red en 15 km: {connect_info['dropped_groups']} pedazos, "
@@ -735,7 +737,7 @@ def main():
               "- Km por clase: " + ", ".join(f"{k} {v:.1f}" for k, v in sorted(by_class.items(), key=lambda i: -i[1])),
               f"- Carriles: {dict(lanes_src)} (default = OSM no lo dice, se usa el de la clase).",
               f"- Superficie: {dict(surf_src)}.",
-              f"- RN 8 (tramos de la ruta): carriles {dict(sorted(route_lanes.items()))}; superficie {dict(route_surface)}.",
+              f"- {route_label} (tramos de la ruta): carriles {dict(sorted(route_lanes.items()))}; superficie {dict(route_surface)}.",
               f"- Puentes: {len(bridges)} tramos, {sum(e['length_m'] for e in bridges) / 1000:.2f} km.",
               f"- Rotondas: {sum(1 for e in edges if e['roundabout'])} tramos.",
               "", "Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (datos.gob.ar).", ""]

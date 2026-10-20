@@ -1,0 +1,65 @@
+{
+  "_comment": "Fase 7.0.2 (D-055): RN 12 desde la RN 9 en Zárate (km 81) por el complejo Zárate - Brazo Largo y las islas del Delta hasta el Paraná Guazú, límite con Entre Ríos (el km 113 ya es Entre Ríos según el contorno de OSM). Se arma DESPUÉS de la RN 9.",
+  "id": "RN12",
+  "name": "RN 12 Zárate - Brazo Largo (límite con Entre Ríos)",
+  "osm_date": "261014",
+  "route": {
+    "ref": "RN12",
+    "osm_relation": 4455835,
+    "cod_ruta": "0012",
+    "km_from": 81,
+    "km_to": 112
+  },
+  "corridor_m": 2000,
+  "highways": [
+    "motorway",
+    "motorway_link",
+    "trunk",
+    "trunk_link",
+    "primary",
+    "primary_link",
+    "secondary",
+    "secondary_link",
+    "tertiary",
+    "tertiary_link",
+    "unclassified"
+  ],
+  "default_lanes": {
+    "motorway": 2,
+    "trunk": 2,
+    "primary": 2,
+    "secondary": 2,
+    "tertiary": 2,
+    "unclassified": 2,
+    "motorway_link": 1,
+    "trunk_link": 1,
+    "primary_link": 1,
+    "secondary_link": 1,
+    "tertiary_link": 1,
+    "residential": 2,
+    "living_street": 1
+  },
+  "default_surface": {
+    "unclassified": "unpaved"
+  },
+  "towns": {
+    "_comment": "Pueblos y ciudades a menos de max_distance_m del recorrido: se agregan sus calles dentro de un círculo de radius_m según el tipo (D-045).",
+    "max_distance_m": 8000,
+    "radius_m": {
+      "city": 5000,
+      "town": 3000,
+      "village": 1200
+    },
+    "streets": [
+      "residential",
+      "living_street"
+    ]
+  },
+  "game": {
+    "_comment": "Solo la start_region del marco pone el camión (frames/buenos_aires.json).",
+    "start": {
+      "town": "Junín"
+    }
+  },
+  "frame": "buenos_aires"
+}

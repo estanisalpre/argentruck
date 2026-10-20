@@ -1,0 +1,215 @@
+{
+  "_comentario": [
+    "Datos de las estaciones de servicio que arma Tools/Blender/make_gas_stations.py (D-056).",
+    "Marcas FICTICIAS: solo toman la paleta de colores de las reales (CPF ~ azul, Maxion ~ magenta, Bhell ~ amarillo y rojo).",
+    "Colores en hexadecimal sRGB (como en cualquier programa de diseño). Medidas en METROS.",
+    "Ejes del lote: X a lo largo de la ruta, Y hacia adentro del lote (la ruta queda en Y < 0), Z arriba.",
+    "El origen (0, 0, 0) es el medio del frente del lote, al nivel del suelo: así se apoya al borde de la ruta.",
+    "Ejemplo: 'canopy.center_y': 22 = el techo de los surtidores queda centrado a 22 m de la ruta."
+  ],
+
+  "defaults": {
+    "_comentario": "Medidas comunes a todas las estaciones. island_* = isla de surtidores (igual que BP_FuelPump: 10 m a lo largo de X).",
+    "island_length": 10.0,
+    "island_width": 1.5,
+    "island_height": 0.2,
+    "column_offset": 4.5,
+    "car_stall": [2.6, 5.0],
+    "truck_stall": [4.2, 22.0],
+    "sidewalk_depth": 2.5,
+    "back_margin": 4.0,
+    "shop_floor": 0.12,
+    "shop_glass_top": 3.0,
+    "shop_ceiling": 3.4,
+    "price_rows": ["SÚPER", "PREMIUM", "DIÉSEL", "DIÉSEL PREMIUM"]
+  },
+
+  "neutral": {
+    "concrete": "#A7A7A2",
+    "concrete_dark": "#8C8C88",
+    "curb": "#C9C9C4",
+    "paint_white": "#F2F2EE",
+    "paint_yellow": "#F2C500",
+    "metal_dark": "#2B2E33",
+    "metal": "#9EA3A8",
+    "glass": "#A9C7D6",
+    "glass_dark": "#2E3A44",
+    "tile": "#D8D6D0",
+    "wood": "#B88A5A",
+    "wood_dark": "#8A6440",
+    "panel_white": "#EEF0F1",
+    "panel_shade": "#D9DDE0",
+    "screen": "#141820",
+    "screen_glow": "#DDE8F5",
+    "fridge_light": "#F4F8FF",
+    "led_white": "#FFF7E8",
+    "rubber": "#1C1C1C",
+    "pastry": "#C9924F",
+    "ice_blue": "#1E6FD9",
+    "_product_colors": "paquetes de las góndolas, heladeras y el mostrador (se sortean; siempre igual por estación)",
+    "product_colors": ["#D62828", "#F77F00", "#FCBF49", "#2A9D8F", "#264653", "#E9C46A", "#8E44AD",
+                       "#1D70B8", "#3A7D44", "#F2F2F2", "#6D4C41", "#E76F51", "#00A6A6", "#B5179E"]
+  },
+
+  "brands": {
+    "cpf": {
+      "name": "CPF",
+      "market": "CPF Mercado",
+      "_inspirada_en": "paleta azul de YPF (sin su logo ni su nombre)",
+      "logo": "cpf",
+      "palette": {
+        "primary": "#0047BB",
+        "primary_dark": "#00307E",
+        "led": "#2F6BFF",
+        "accent": "#36B7E8",
+        "text_on_primary": "#FFFFFF",
+        "body": "#F1F3F5",
+        "trim": "#0047BB",
+        "column": "#E6E8EA"
+      }
+    },
+    "maxion": {
+      "name": "MAXION",
+      "market": "Maxion Mercado",
+      "_inspirada_en": "paleta magenta y blanca de Axion (sin su logo ni su nombre)",
+      "logo": "maxion",
+      "palette": {
+        "primary": "#D4004F",
+        "primary_dark": "#9A0039",
+        "led": "#FF2E7E",
+        "accent": "#6B6F75",
+        "text_on_primary": "#FFFFFF",
+        "body": "#F4F4F4",
+        "trim": "#D4004F",
+        "column": "#F2F2F2"
+      }
+    },
+    "bhell": {
+      "name": "Bhell",
+      "market": "Bhell Mercado",
+      "_inspirada_en": "paleta amarilla y roja de Shell (sin su logo ni su nombre)",
+      "logo": "bhell",
+      "palette": {
+        "primary": "#FFCC00",
+        "primary_dark": "#E0A800",
+        "led": "#FFB400",
+        "accent": "#DD1D21",
+        "text_on_primary": "#DD1D21",
+        "body": "#E9EAEC",
+        "trim": "#DD1D21",
+        "column": "#F2F2F2"
+      }
+    }
+  },
+
+  "variants": [
+    {
+      "id": "CPF_V1",
+      "brand": "cpf",
+      "_foto": "cpf/variation_1: techos ondulados (nubes) con borde azul, columnas finas, tótem azul alto",
+      "lot": [110, 78],
+      "canopy": {"style": "cloud", "center_x": 0, "center_y": 22, "size": [36, 30], "height": 6.6},
+      "islands": {"rows": 3, "cols": 2, "row_spacing": 8.0, "col_spacing": 15.0},
+      "shop": {"style": "full", "center_x": -8, "size": [26, 13, 4.6]},
+      "car_stalls": 8,
+      "truck_stalls": {"count": 5, "side": "east", "start_y": 12},
+      "totem": {"x": -48, "height": 12}
+    },
+    {
+      "id": "CPF_V2",
+      "brand": "cpf",
+      "_foto": "cpf/variation_2: techo recto gris oscuro, franja LED azul arriba, cartel central, tiras de luz abajo",
+      "lot": [100, 72],
+      "canopy": {"style": "flat_led", "center_x": 0, "center_y": 20, "size": [34, 26], "height": 6.0},
+      "islands": {"rows": 3, "cols": 2, "row_spacing": 8.0, "col_spacing": 15.0},
+      "shop": {"style": "full", "center_x": -6, "size": [24, 12, 4.4]},
+      "car_stalls": 7,
+      "truck_stalls": {"count": 4, "side": "east", "start_y": 12},
+      "totem": {"x": -44, "height": 10}
+    },
+    {
+      "id": "CPF_V3",
+      "brand": "cpf",
+      "_foto": "cpf/variation_3: la clásica de ruta: techo blanco, línea azul arriba, cartel azul en la esquina",
+      "lot": [90, 66],
+      "canopy": {"style": "classic", "center_x": 0, "center_y": 18, "size": [28, 20], "height": 5.8},
+      "islands": {"rows": 2, "cols": 2, "row_spacing": 8.0, "col_spacing": 14.0},
+      "shop": {"style": "simple", "center_x": -4, "size": [20, 11, 4.2]},
+      "car_stalls": 6,
+      "truck_stalls": {"count": 4, "side": "east", "start_y": 10},
+      "totem": {"x": -40, "height": 9}
+    },
+    {
+      "id": "MAXION_V1",
+      "brand": "maxion",
+      "_foto": "maxion/variation_1: techo blanco ancho con bordes redondeados y líneas magenta",
+      "lot": [110, 74],
+      "canopy": {"style": "pill", "center_x": 0, "center_y": 20, "size": [38, 26], "height": 6.0},
+      "islands": {"rows": 3, "cols": 2, "row_spacing": 8.0, "col_spacing": 16.0},
+      "shop": {"style": "full", "center_x": -8, "size": [26, 12, 4.6]},
+      "car_stalls": 8,
+      "truck_stalls": {"count": 5, "side": "east", "start_y": 12},
+      "totem": {"x": -48, "height": 10}
+    },
+    {
+      "id": "MAXION_V2",
+      "brand": "maxion",
+      "_foto": "maxion/variation_2: el techo se curva hasta el piso en las dos puntas",
+      "lot": [110, 66],
+      "canopy": {"style": "swoop2", "center_x": 0, "center_y": 18, "size": [46, 20], "height": 6.2, "swoop_radius": 4.5},
+      "islands": {"rows": 2, "cols": 2, "row_spacing": 8.0, "col_spacing": 16.0},
+      "shop": {"style": "simple", "center_x": -10, "size": [22, 11, 4.4]},
+      "car_stalls": 7,
+      "truck_stalls": {"count": 4, "side": "east", "start_y": 10},
+      "totem": {"x": -50, "height": 9}
+    },
+    {
+      "id": "MAXION_V3",
+      "brand": "maxion",
+      "_foto": "maxion/variation_3: techo grueso redondeado con una sola pata curva, minimercado vidriado",
+      "lot": [96, 70],
+      "canopy": {"style": "swoop1", "center_x": 0, "center_y": 18, "size": [32, 22], "height": 6.0, "swoop_radius": 4.0},
+      "islands": {"rows": 2, "cols": 2, "row_spacing": 8.0, "col_spacing": 14.0},
+      "shop": {"style": "full", "center_x": -6, "size": [24, 12, 4.4]},
+      "car_stalls": 7,
+      "truck_stalls": {"count": 4, "side": "east", "start_y": 10},
+      "totem": {"x": -42, "height": 9}
+    },
+    {
+      "id": "BHELL_V1",
+      "brand": "bhell",
+      "_foto": "bhell/variation_1: frente amarillo con franja roja, techo blanco, tótem gris con precios",
+      "lot": [100, 72],
+      "canopy": {"style": "flat_band", "center_x": 0, "center_y": 20, "size": [34, 26], "height": 6.0},
+      "islands": {"rows": 3, "cols": 2, "row_spacing": 8.0, "col_spacing": 15.0},
+      "shop": {"style": "simple", "center_x": -8, "size": [22, 12, 4.4]},
+      "car_stalls": 7,
+      "truck_stalls": {"count": 4, "side": "east", "start_y": 12},
+      "totem": {"x": -44, "height": 11}
+    },
+    {
+      "id": "BHELL_V2",
+      "brand": "bhell",
+      "_foto": "bhell/variation_2: frente que brilla naranja-amarillo, emblemas redondos en las esquinas",
+      "lot": [96, 68],
+      "canopy": {"style": "glow_band", "center_x": 0, "center_y": 18, "size": [30, 22], "height": 5.8},
+      "islands": {"rows": 2, "cols": 2, "row_spacing": 8.0, "col_spacing": 14.0},
+      "shop": {"style": "full", "center_x": -6, "size": [24, 12, 4.4]},
+      "car_stalls": 7,
+      "truck_stalls": {"count": 4, "side": "east", "start_y": 10},
+      "totem": {"x": -42, "height": 9}
+    },
+    {
+      "id": "BHELL_V3",
+      "brand": "bhell",
+      "_foto": "bhell/varianton_3: playa larga de ruta, franja amarilla y roja, columnas rojas",
+      "lot": [140, 80],
+      "canopy": {"style": "long", "center_x": -6, "center_y": 22, "size": [66, 28], "height": 6.4},
+      "islands": {"rows": 3, "cols": 4, "row_spacing": 8.5, "col_spacing": 15.0},
+      "shop": {"style": "simple", "center_x": -10, "size": [26, 13, 4.6]},
+      "car_stalls": 9,
+      "truck_stalls": {"count": 8, "side": "east", "start_y": 10},
+      "totem": {"x": -64, "height": 12}
+    }
+  ]
+}

@@ -83,17 +83,19 @@ Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzan
 Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino   # Alambrados + zonas del campo (DESPUÉS de build_towns; D-050)
 Tools/GeoPipeline/run.sh build_water.py --region rn8_pilar_pergamino    # Lagunas, lagos y ríos de OSM (DESPUÉS de build_terrain; D-051)
 Tools/Scripts/blender.sh Tools/Blender/make_field_props.py [--renders <carpeta>]   # Cultivos y alambrado -> SourceArt/Field/*.fbx
+Tools/Scripts/blender.sh Tools/Blender/make_gas_stations.py [--only CPF_V1] [--renders <carpeta>]   # 9 estaciones (CPF/Maxion/Bhell) -> SourceArt/GasStations/ (FBX + GasStations.blend; D-056)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_dressing.py --gui  # Rehace SOLO el campo (material + etapa field) de la RN 188 en L_BuenosAires
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick   # Capturas del campo en L_BuenosAires + plantas y cuadros/s (respaldar antes la partida)
 Tools/GeoPipeline/run.sh build_country_map.py     # Mapa de la Argentina -> SourceArt/Geo/Argentina/country.json
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_country_map.py          # -> DA_CountryMap (mapa M)
-Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json   # ARMA DE CERO L_BuenosAires (7 regiones, ~1 h; lo normal tras clonar)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires.json   # ARMA DE CERO L_BuenosAires (todas las regiones hechas, ~1 h 15 min; lo normal tras clonar)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui         # RN 8 en L_BuenosAires, todas las etapas en una sesión (mejor: el armador)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_materials.py --gui   # Asfalto/veredas/hormigón del pack CitySample en las regiones (D-049)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui   # RN 188 Junín - Lincoln en L_BuenosAires (la región de arranque), ~4 min
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188n.py --gui  # RN 188 San Nicolás - Junín en L_BuenosAires (7.0.1)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7.py --gui     # RN 7 Luján - Junín en L_BuenosAires (7.0.1)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7w.py --gui    # RN 7 Junín - límite (7.0.1); ídem rn188w (Lincoln - límite) y rn8n (Pergamino - límite)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn9.py --gui     # RN 9 Escobar - San Nicolás (7.0.2); ídem rn12 (Zárate - Brazo Largo). Mejor: cola 702_parana
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_province.py --gui-tick   # Prueba de L_BuenosAires: arranque, manejo, laguna, salto a la RN 8 y carga por celdas
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_province_streaming.py --gui # Grilla de carga (4 km / 8 km) y horizonte siempre cargado, sin regenerar
 Tools/Scripts/build_queue.sh Tools/BuildQueue/<cola>.json   # ARMADOR DESATENDIDO (D-053): pipeline + etapas de Unreal, retoma y reintenta; informe en Saved/BuildQueue/
@@ -173,7 +175,8 @@ Content/UnrealDrive_CitySample   Pack de Fab "MetaRoad: CitySample" (terceros; m
 Content/GrassMat, Content/STF, Content/WaterMaterials   Packs de terceros: Grass Material Pack, Landscape Pro 2.0, agua (D-050)
                             (los 4 packs de Fab NO van a git: .gitignore; se agregan desde Fab, ver README)
 Tools/Scripts/              build.sh, editor_python.sh, blender.sh, gen_intellisense.sh, env.sh
-Tools/Blender/              Scripts de Blender (mule_common + make_truck_mule / make_trailer_mule)
+Tools/Blender/              Scripts de Blender (mule_common + make_truck_mule / make_trailer_mule, make_field_props,
+                            make_gas_stations + gas_station_kit + gas_stations.json: estaciones de marca, D-056)
 SourceArt/                  Archivos fuente de arte (FBX), fuera de Content/; Git LFS
 Tools/EditorPython/         Scripts de editor (blockout_tools = funciones comunes de armado de lugares, verify_project, create_prototype_map, setup_vehicle_input,
                             import_truck_mule, check_truck_mule, setup_truck_mule,
@@ -265,7 +268,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   FieldDressing) va con `is_spatially_loaded = False`.
 - **Lo generado NO va a git** (D-053): `Content/ArgenTruck/World/Regions/`, `Maps/Provinces/` y sus
   `__ExternalActors__`/`__ExternalObjects__` están en `.gitignore`. Se rearman desde `SourceArt/Geo`
-  con `build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json`. Lo hecho a mano sobre el mapa
+  con `build_queue.sh Tools/BuildQueue/buenos_aires.json`. Lo hecho a mano sobre el mapa
   se pierde al regenerar: los retoques van en los datos o en los scripts.
 - **Armar regiones: con el armador** (`build_queue.sh`, D-053), por etapas, una sesión del editor
   por etapa. `setup_region.py` con `STAGE="all"` en una sola sesión se queda sin memoria en las
@@ -275,6 +278,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   la lista con 1 hilo y varios GB tomados (trabado en el driver de video al cerrarse); `taskkill`
   dice "no hay ninguna instancia activa". Solo se libera **reiniciando Windows**. El armador ya no
   lo toma como editor abierto y cierra a los 30 s un editor que terminó pero no se cierra.
+- **PowerShell + programas que escriben en stderr**: con `$ErrorActionPreference = "Stop"`, en Windows
+  PowerShell 5.1 una línea en stderr de un programa (`& wsl.exe ... 2>&1`: un aviso de Python, un
+  traceback) es un error que MATA el script en el acto, sin dejar rastro en el log (le pasó dos veces
+  al armador el 2026-10-20). Juntar stderr DENTRO de bash (`... 2>&1` en el comando) y `Continue` en
+  esa función. Además el armador se crea por WMI (`build_queue_launch.ps1`), suelto de la terminal.
 - **Esperar a otro proceso en un script**: nunca `pgrep -f "<texto>"` desde un comando que contiene
   ese mismo texto (se encuentra a sí mismo y espera para siempre: perdió 2 h el 2026-10-16).
   Encadenar los pasos uno detrás del otro.
@@ -339,6 +347,10 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
   `Material.diffuse_color` (ese es solo de la vista).
+- **Mallas estáticas Blender → Unreal (D-056)**: colisión simple = objetos `UCX_<malla>_NN`
+  convexos en el mismo FBX; sockets = empties `SOCKET_<nombre>` HIJOS de la malla. El eje Y se
+  invierte (lo que en Blender está en +Y, en Unreal queda en −Y): piezas con "lado" (el mostrador
+  de la caja) se modelan pensando en eso; ver `build_counter` en `make_gas_stations.py`.
 - **Cerrar el editor (y `LiveCodingConsole`) antes de `git switch`, `pull` o `merge`.** Con Unreal
   abierto, Windows bloquea los `.uasset` y Git no puede borrarlos ni reemplazarlos: quedan como
   archivos sin rastrear y el siguiente `pull` aborta ("untracked working tree files would be
@@ -403,6 +415,11 @@ la RN 7 se rehicieron con el armador por etapas (cola `701_arreglo`, 2026-10-19:
 de la provincia 5/5, `verify_project` OK). MVP aligerado (D-054): sin caminos de tierra rurales,
 agua apoyada en el suelo; probado por el usuario (2026-10-19). Contador de FPS en el HUD (abajo a
 la derecha; `ArgenTruck.FPS 0` lo apaga). Sigue: **rendimiento** (~54 cuadros/s con 7 regiones;
-juntar los `AFieldDressing`, perfilar) y prueba de cocinado; después la 7.0.2.
-Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real).
+juntar los `AFieldDressing`, perfilar) y prueba de cocinado. Un solo mapa para todo el país, con el
+marco de Buenos Aires (D-055). 7.0.2 Corredor del Paraná (RN 9 Escobar - San Nicolás, RN 12 Zárate -
+Brazo Largo) armada con la cola `702_parana` (2026-10-20); revisada por script, pendiente de probar.
+Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
+estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,
+con minimercado transitable y sockets para surtidores y caja; scripts revisados con planos, pendiente
+correr Blender e importar a Unreal.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

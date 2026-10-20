@@ -1,0 +1,70 @@
+{
+  "_comment": "Fase 7.0.2 (D-055): RN 9 / Panamericana de Escobar (km 50) al Arroyo del Medio, límite con Santa Fe (el km 237 ya es Santa Fe según el contorno de OSM). Campana, Zárate, Baradero, San Pedro, Ramallo. San Nicolás ya es de la RN 188 norte: no se repite. Del km 12 al 50 queda para el Gran Buenos Aires (7.0.8).",
+  "id": "RN9",
+  "name": "RN 9 Escobar - San Nicolás (límite con Santa Fe)",
+  "osm_date": "261014",
+  "route": {
+    "ref": "RN9",
+    "osm_relation": 3429120,
+    "cod_ruta": "0009",
+    "km_from": 50,
+    "km_to": 236
+  },
+  "corridor_m": 2000,
+  "highways": [
+    "motorway",
+    "motorway_link",
+    "trunk",
+    "trunk_link",
+    "primary",
+    "primary_link",
+    "secondary",
+    "secondary_link",
+    "tertiary",
+    "tertiary_link",
+    "unclassified"
+  ],
+  "default_lanes": {
+    "motorway": 2,
+    "trunk": 2,
+    "primary": 2,
+    "secondary": 2,
+    "tertiary": 2,
+    "unclassified": 2,
+    "motorway_link": 1,
+    "trunk_link": 1,
+    "primary_link": 1,
+    "secondary_link": 1,
+    "tertiary_link": 1,
+    "residential": 2,
+    "living_street": 1
+  },
+  "default_surface": {
+    "unclassified": "unpaved"
+  },
+  "towns": {
+    "_comment": "Pueblos y ciudades a menos de max_distance_m del recorrido: se agregan sus calles dentro de un círculo de radius_m según el tipo (D-045).",
+    "max_distance_m": 8000,
+    "radius_m": {
+      "city": 5000,
+      "town": 3000,
+      "village": 1200
+    },
+    "streets": [
+      "residential",
+      "living_street"
+    ],
+    "include": [
+      "San Pedro",
+      "Ramallo"
+    ],
+    "_comment_include": "include: pueblos que entran aunque queden a más de max_distance_m (hasta 20 km). San Pedro y Ramallo están sobre el Paraná, a 10-12 km de la autopista: son los puertos del corredor."
+  },
+  "game": {
+    "_comment": "Solo la start_region del marco pone el camión (frames/buenos_aires.json).",
+    "start": {
+      "town": "Junín"
+    }
+  },
+  "frame": "buenos_aires"
+}
