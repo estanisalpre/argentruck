@@ -17,5 +17,7 @@
   "horizon_cell_m": 10000.0,
   "detail_cell_m": 2000.0,
   "start_region": "RN188",
-  "_comment_start": "start_region: la región que pone el camión y el jugador al empezar (la de Junín)."
+  "_comment_start": "start_region: la región que pone el camión y el jugador al empezar (la de Junín).",
+  "skip_unpaved_roads": true,
+  "_comment_unpaved": "skip_unpaved_roads: los caminos de tierra rurales NO se arman (MVP, pedido del usuario 2026-10-19: ahorra mallas, alambrados y memoria). Las calles de los pueblos quedan aunque sean de tierra. Un camino de tierra puntual (p. ej. el de una empresa) se agrega a mano."
 }

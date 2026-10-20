@@ -1,6 +1,6 @@
 # Informe del corredor RN 7 Luján - Junín
 
-Generado 2026-10-16 15:23 con OSM del 261014 y mojones de Vialidad (2018/2019).
+Generado 2026-10-19 16:46 con OSM del 261014 y mojones de Vialidad (2018/2019).
 
 ## Validación del largo (mojones oficiales)
 
@@ -17,14 +17,18 @@ Generado 2026-10-16 15:23 con OSM del 261014 y mojones de Vialidad (2018/2019).
 
 ## Conectividad
 
-- Red conectada a la RN 8: 2351.3 de 2433.9 km (96.6 %).
+- Red conectada a la RN 8: 1592.9 de 1607.8 km (99.1 %).
 - Pedazos que estaban sueltos (sus accesos salen del corredor): 25 conectados agregando 101 tramos reales de OSM.
 - Descartados por no tener camino a la red en 15 km: 7 pedazos, 2.6 km.
-- Sueltos que quedan: 4.
-  - 62.84 km: tertiary Colectora Sur cerca de (-69823, 260859)
-  - 10.89 km: unclassified (sin nombre) cerca de (-83057, 258061)
-  - 5.74 km: unclassified (sin nombre) cerca de (-80509, 260566)
+- Sueltos que quedan: 26.
   - 3.14 km: secondary Camino al Parque Natural Laguna de Gómez cerca de (-90940, 261768)
+  - 1.93 km: living_street (sin nombre) cerca de (78897, 268102)
+  - 1.48 km: residential (sin nombre) cerca de (59484, 282590)
+  - 1.46 km: primary Ruta Provincial 191 cerca de (-43717, 267950)
+  - 1.01 km: residential (sin nombre) cerca de (-63726, 267997)
+  - 0.90 km: tertiary Colectora Sur cerca de (81335, 266697)
+  - 0.70 km: residential (sin nombre) cerca de (-37047, 263323)
+  - 0.65 km: tertiary Colectora Sur cerca de (-77383, 259625)
 
 ## Pueblos y ciudades
 
@@ -46,46 +50,46 @@ Error de la proyección local (largo proyectado vs. geodésico, todo el grafo): 
 
 ## Contenido
 
-- Tramos: 14133, nodos: 13459, corredor de 2000 m por lado.
-- Km por clase: residential 936.9, unclassified 690.5, tertiary 297.4, trunk 202.6, motorway 97.4, secondary 81.3, primary 60.6, motorway_link 25.7, living_street 25.1, trunk_link 14.4, primary_link 0.8, tertiary_link 0.6, secondary_link 0.6
-- Carriles: {'osm': 1641, 'default': 12492} (default = OSM no lo dice, se usa el de la clase).
-- Superficie: {'osm': 8922, 'default': 5211}.
+- Tramos: 12100, nodos: 13459, corredor de 2000 m por lado.
+- Km por clase: residential 936.9, trunk 202.6, tertiary 150.3, motorway 97.4, secondary 81.3, primary 60.0, motorway_link 25.7, living_street 25.1, trunk_link 14.4, unclassified 12.1, primary_link 0.8, tertiary_link 0.6, secondary_link 0.6
+- Carriles: {'osm': 1507, 'default': 10593} (default = OSM no lo dice, se usa el de la clase).
+- Superficie: {'osm': 7171, 'default': 4929}.
 - RN 8 (tramos de la ruta): carriles {(1, 'default'): 21, (1, 'osm'): 110, (2, 'default'): 15, (2, 'osm'): 485, (3, 'osm'): 4}; superficie {'asphalt': 578, 'paved': 9, 'concrete': 48}.
-- Puentes: 119 tramos, 5.14 km.
-- Rotondas: 209 tramos.
+- Puentes: 110 tramos, 4.92 km.
+- Rotondas: 191 tramos.
 
 Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (datos.gob.ar).
 
 ## Relieve y puentes (build_terrain.py)
 
 - Relieve: 4823 x 1131 puntos cada 40 m; de 7.0 a 100.7 m sobre el nivel del mar.
-- Celdas de 2 km con detalle: 578.
-- Puentes: 45 tramos de viaducto (sobre otra ruta), 74 sobre agua u otra cosa.
-- Tramos con rampa (a más de 0,5 m sobre el terraplén): 161.
+- Celdas de 2 km con detalle: 461.
+- Puentes: 43 tramos de viaducto (sobre otra ruta), 67 sobre agua u otra cosa.
+- Tramos con rampa (a más de 0,5 m sobre el terraplén): 152.
 - Calzada más alta sobre el campo: 7.3 m (tramo 19533).
 
 ## Ciudades (build_towns.py)
 
-- Luján: 1064 manzanas, 1912 edificios de OSM, 23197 casas generadas
-- Chacabuco: 915 manzanas, 6 edificios de OSM, 25522 casas generadas
-- San Andrés de Giles: 513 manzanas, 3 edificios de OSM, 10959 casas generadas
-- Carmen de Areco: 469 manzanas, 1 edificios de OSM, 10220 casas generadas
-- Open Door: 132 manzanas, 17 edificios de OSM, 3787 casas generadas
-- Lezica y Torrezuri: 64 manzanas, 35 edificios de OSM, 921 casas generadas
-- Pueblo Nuevo: 61 manzanas, 0 edificios de OSM, 1423 casas generadas
-- Jáuregui: 48 manzanas, 3 edificios de OSM, 952 casas generadas
-- O’Higgins: 42 manzanas, 0 edificios de OSM, 1087 casas generadas
+- Luján: 1058 manzanas, 1912 edificios de OSM, 23039 casas generadas
+- Chacabuco: 801 manzanas, 4 edificios de OSM, 22550 casas generadas
+- San Andrés de Giles: 498 manzanas, 3 edificios de OSM, 10737 casas generadas
+- Carmen de Areco: 460 manzanas, 1 edificios de OSM, 10006 casas generadas
+- Open Door: 132 manzanas, 17 edificios de OSM, 3790 casas generadas
+- Lezica y Torrezuri: 64 manzanas, 35 edificios de OSM, 932 casas generadas
+- Pueblo Nuevo: 61 manzanas, 0 edificios de OSM, 1427 casas generadas
+- Jáuregui: 48 manzanas, 3 edificios de OSM, 944 casas generadas
+- O’Higgins: 35 manzanas, 0 edificios de OSM, 898 casas generadas
 - Cortínez: 26 manzanas, 1 edificios de OSM, 588 casas generadas
-- Tres Sargentos: 26 manzanas, 0 edificios de OSM, 840 casas generadas
-- Carlos Keen: 24 manzanas, 0 edificios de OSM, 565 casas generadas
-- Cucullú: 17 manzanas, 0 edificios de OSM, 354 casas generadas
+- Carlos Keen: 24 manzanas, 0 edificios de OSM, 568 casas generadas
+- Tres Sargentos: 20 manzanas, 0 edificios de OSM, 572 casas generadas
+- Cucullú: 11 manzanas, 0 edificios de OSM, 302 casas generadas
 
 ## Agua (build_water.py)
 
-- 149 lagunas, lagos y represas; 808 tramos de ríos, arroyos y canales (513 km).
-- Más grandes: sin nombre (178 ha), sin nombre (131 ha), Laguna de Rocha (94 ha), sin nombre (26 ha), sin nombre (25 ha)
+- 143 lagunas, lagos y represas; 54 tramos de ríos, arroyos y canales (112 km).
+- Más grandes: sin nombre (141 ha), sin nombre (101 ha), sin nombre (95 ha), sin nombre (31 ha), sin nombre (27 ha)
 
 ## Campo (build_fields.py)
 
-- Alambrados: 3935 tramos, 1974.2 km.
+- Alambrados: 1054 tramos, 602.2 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

@@ -271,6 +271,10 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   por etapa. `setup_region.py` con `STAGE="all"` en una sola sesión se queda sin memoria en las
   regiones grandes. Las mallas de cada armado van a carpetas con fecha (`Roads_<fecha>`); las
   viejas se borran recién después de guardar el mapa.
+- **Editor "zombi"**: a veces el editor termina ("Log file closed", `HasExited` = True) pero queda en
+  la lista con 1 hilo y varios GB tomados (trabado en el driver de video al cerrarse); `taskkill`
+  dice "no hay ninguna instancia activa". Solo se libera **reiniciando Windows**. El armador ya no
+  lo toma como editor abierto y cierra a los 30 s un editor que terminó pero no se cierra.
 - **Esperar a otro proceso en un script**: nunca `pgrep -f "<texto>"` desde un comando que contiene
   ese mismo texto (se encuentra a sí mismo y espera para siempre: perdió 2 h el 2026-10-16).
   Encadenar los pasos uno detrás del otro.

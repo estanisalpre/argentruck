@@ -1,6 +1,6 @@
 # Informe del corredor RN 8 Pilar - Pergamino
 
-Generado 2026-10-16 15:10 con OSM del 261014 y mojones de Vialidad (2018/2019).
+Generado 2026-10-19 16:21 con OSM del 261014 y mojones de Vialidad (2018/2019).
 
 ## Validación del largo (mojones oficiales)
 
@@ -16,10 +16,18 @@ Generado 2026-10-16 15:10 con OSM del 261014 y mojones de Vialidad (2018/2019).
 
 ## Conectividad
 
-- Red conectada a la RN 8: 3380.7 de 3380.7 km (100.0 %).
+- Red conectada a la RN 8: 2725.8 de 2756.4 km (98.9 %).
 - Pedazos que estaban sueltos (sus accesos salen del corredor): 80 conectados agregando 369 tramos reales de OSM.
 - Descartados por no tener camino a la red en 15 km: 29 pedazos, 10.9 km.
-- Sueltos que quedan: 0.
+- Sueltos que quedan: 30.
+  - 10.53 km: tertiary Acceso a Diego Gaynor cerca de (70448, 300134)
+  - 3.22 km: residential (sin nombre) cerca de (93549, 284151)
+  - 2.80 km: residential Beethoven cerca de (90478, 282215)
+  - 2.65 km: tertiary Colectora Norte cerca de (21710, 315163)
+  - 1.47 km: tertiary Colectora Sur cerca de (21619, 315113)
+  - 1.42 km: residential La Rioja cerca de (101808, 287206)
+  - 1.07 km: tertiary Colectora Norte cerca de (45294, 308300)
+  - 0.83 km: residential (sin nombre) cerca de (82146, 295701)
 
 ## Pueblos y ciudades
 
@@ -54,59 +62,59 @@ Error de la proyección local (largo proyectado vs. geodésico, todo el grafo): 
 
 ## Contenido
 
-- Tramos: 24298, nodos: 16653, corredor de 2000 m por lado.
-- Km por clase: residential 1583.6, unclassified 557.4, motorway 352.2, tertiary 298.0, living_street 224.9, primary 136.2, secondary 128.9, motorway_link 68.2, trunk 25.2, primary_link 2.2, trunk_link 1.5, secondary_link 1.4, tertiary_link 0.8
-- Carriles: {'osm': 1857, 'default': 22441} (default = OSM no lo dice, se usa el de la clase).
-- Superficie: {'osm': 13762, 'default': 10536}.
+- Tramos: 22869, nodos: 16653, corredor de 2000 m por lado.
+- Km por clase: residential 1583.6, motorway 352.2, living_street 224.9, tertiary 215.8, primary 135.8, secondary 128.9, motorway_link 68.2, trunk 25.2, unclassified 15.9, primary_link 2.2, trunk_link 1.5, secondary_link 1.4, tertiary_link 0.7
+- Carriles: {'osm': 1809, 'default': 21060} (default = OSM no lo dice, se usa el de la clase).
+- Superficie: {'osm': 12685, 'default': 10184}.
 - RN 8 (tramos de la ruta): carriles {(1, 'default'): 96, (1, 'osm'): 32, (2, 'default'): 103, (2, 'osm'): 246, (3, 'osm'): 147, (4, 'osm'): 4}; superficie {'asphalt': 406, 'paved': 187, 'concrete': 35}.
-- Puentes: 259 tramos, 11.02 km.
-- Rotondas: 173 tramos.
+- Puentes: 251 tramos, 10.84 km.
+- Rotondas: 166 tramos.
 
 Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (datos.gob.ar).
 
 ## Relieve y puentes (build_terrain.py)
 
 - Relieve: 4333 x 2017 puntos cada 40 m; de -6.2 a 81.0 m sobre el nivel del mar.
-- Celdas de 2 km con detalle: 605.
-- Puentes: 62 tramos de viaducto (sobre otra ruta), 197 sobre agua u otra cosa.
-- Tramos con rampa (a más de 0,5 m sobre el terraplén): 288.
+- Celdas de 2 km con detalle: 552.
+- Puentes: 59 tramos de viaducto (sobre otra ruta), 192 sobre agua u otra cosa.
+- Tramos con rampa (a más de 0,5 m sobre el terraplén): 260.
 - Calzada más alta sobre el campo: 7.3 m (tramo 19896).
 
 ## Ciudades (build_towns.py)
 
-- Pergamino: 1705 manzanas, 37818 edificios de OSM, 9053 casas generadas
-- Pilar: 757 manzanas, 62 edificios de OSM, 18499 casas generadas
-- Arrecifes: 555 manzanas, 2 edificios de OSM, 12256 casas generadas
-- Villa Rosa: 462 manzanas, 107 edificios de OSM, 10779 casas generadas
-- San Antonio de Areco: 405 manzanas, 4 edificios de OSM, 9785 casas generadas
-- Capitán Sarmiento: 381 manzanas, 2 edificios de OSM, 9374 casas generadas
-- La Lonja: 333 manzanas, 37 edificios de OSM, 6850 casas generadas
-- Manzone: 330 manzanas, 0 edificios de OSM, 6805 casas generadas
-- Champagnat: 151 manzanas, 13 edificios de OSM, 3709 casas generadas
-- Manzanares: 123 manzanas, 0 edificios de OSM, 3019 casas generadas
+- Pergamino: 1694 manzanas, 37746 edificios de OSM, 8943 casas generadas
+- Pilar: 757 manzanas, 62 edificios de OSM, 18431 casas generadas
+- Arrecifes: 541 manzanas, 2 edificios de OSM, 12104 casas generadas
+- Villa Rosa: 462 manzanas, 107 edificios de OSM, 10802 casas generadas
+- San Antonio de Areco: 395 manzanas, 4 edificios de OSM, 9514 casas generadas
+- Capitán Sarmiento: 360 manzanas, 2 edificios de OSM, 8992 casas generadas
+- La Lonja: 333 manzanas, 37 edificios de OSM, 6819 casas generadas
+- Manzone: 287 manzanas, 0 edificios de OSM, 5876 casas generadas
+- Champagnat: 151 manzanas, 13 edificios de OSM, 3721 casas generadas
+- Manzanares: 120 manzanas, 0 edificios de OSM, 2972 casas generadas
 - Los Cardales: 101 manzanas, 124 edificios de OSM, 2234 casas generadas
-- Torres: 64 manzanas, 1158 edificios de OSM, 444 casas generadas
-- Arroyo de la Cruz: 55 manzanas, 0 edificios de OSM, 1433 casas generadas
-- Duggan: 53 manzanas, 0 edificios de OSM, 1340 casas generadas
+- Torres: 64 manzanas, 1158 edificios de OSM, 439 casas generadas
+- Duggan: 49 manzanas, 0 edificios de OSM, 1318 casas generadas
 - Urquiza: 47 manzanas, 19 edificios de OSM, 1111 casas generadas
-- Parada Orlando: 43 manzanas, 0 edificios de OSM, 891 casas generadas
-- Parada Robles: 41 manzanas, 0 edificios de OSM, 798 casas generadas
-- Pilar Sur: 38 manzanas, 0 edificios de OSM, 968 casas generadas
-- Fátima: 32 manzanas, 0 edificios de OSM, 715 casas generadas
-- Viña: 31 manzanas, 0 edificios de OSM, 599 casas generadas
-- Diego Gaynor: 27 manzanas, 0 edificios de OSM, 847 casas generadas
-- Fontezuela: 21 manzanas, 0 edificios de OSM, 444 casas generadas
-- Pavón: 20 manzanas, 0 edificios de OSM, 442 casas generadas
-- Todd: 16 manzanas, 0 edificios de OSM, 293 casas generadas
-- Solís: 13 manzanas, 0 edificios de OSM, 345 casas generadas
-- La Luisa: 6 manzanas, 0 edificios de OSM, 61 casas generadas
+- Parada Orlando: 43 manzanas, 0 edificios de OSM, 895 casas generadas
+- Parada Robles: 41 manzanas, 0 edificios de OSM, 791 casas generadas
+- Pilar Sur: 38 manzanas, 0 edificios de OSM, 975 casas generadas
+- Arroyo de la Cruz: 33 manzanas, 0 edificios de OSM, 678 casas generadas
+- Fátima: 31 manzanas, 0 edificios de OSM, 719 casas generadas
+- Viña: 28 manzanas, 0 edificios de OSM, 489 casas generadas
+- Diego Gaynor: 22 manzanas, 0 edificios de OSM, 714 casas generadas
+- Pavón: 20 manzanas, 0 edificios de OSM, 441 casas generadas
+- Fontezuela: 19 manzanas, 0 edificios de OSM, 415 casas generadas
+- Todd: 15 manzanas, 0 edificios de OSM, 285 casas generadas
+- Solís: 12 manzanas, 0 edificios de OSM, 337 casas generadas
+- La Luisa: 5 manzanas, 0 edificios de OSM, 61 casas generadas
 
 ## Agua (build_water.py)
 
-- 217 lagunas, lagos y represas; 2722 tramos de ríos, arroyos y canales (1018 km).
-- Más grandes: sin nombre (26 ha), Río Luján (25 ha), sin nombre (25 ha), sin nombre (24 ha), sin nombre (20 ha)
+- 213 lagunas, lagos y represas; 31 tramos de ríos, arroyos y canales (59 km).
+- Más grandes: Río Luján (88 ha), sin nombre (73 ha), sin nombre (41 ha), sin nombre (40 ha), sin nombre (36 ha)
 
 ## Campo (build_fields.py)
 
-- Alambrados: 3887 tramos, 1713.9 km.
+- Alambrados: 1739 tramos, 736.3 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

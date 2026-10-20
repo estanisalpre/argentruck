@@ -40,10 +40,16 @@ CACHE = os.environ.get("GEO_CACHE", os.path.expanduser("~/.cache/argentruck-geo"
 MIN_LAKE_M2 = 400.0          # áreas de agua más chicas: no
 LAKE_SIMPLIFY_M = 2.0        # orilla simplificada (menos triángulos, no se nota)
 RIVER_STEP_M = 25.0          # un punto del río cada esto (para seguir el relieve)
-SURFACE_ABOVE_M = 0.25       # el agua apenas arriba del suelo del modelo (que sobre el agua es plano)
-LAKE_DEPTH_M = 3.0           # el suelo se hunde esto debajo de las lagunas (no se ve el campo bajo el agua)
-LAKE_SHORE_M = 40.0          # y un poco afuera de la orilla (un punto del relieve), para que no asome
-WIDTH_M = {"river": 30.0, "canal": 10.0, "stream": 4.0, "drain": 2.0, "ditch": 2.0}
+RIVER_ABOVE_M = 0.05         # los ríos, apenas arriba del suelo (si van más alto se ven "flotando")
+LAKE_BELOW_SHORE_M = 0.05    # la laguna, a la altura de su orilla MÁS BAJA menos esto: el borde toca el piso
+LAKE_DEPTH_M = 3.0           # el suelo se hunde esto debajo del agua (no se ve el campo bajo el agua)
+LAKE_SPILL_M = 20.0          # el agua se dibuja 20 m más grande que la laguna: su borde queda ESCONDIDO bajo
+                             # el suelo de la orilla (más alto que el agua), así nunca se ve "flotando" y las
+                             # lagunas angostas no quedan tapadas por el pasto (D-054). El suelo se hunde
+                             # solo ADENTRO de la laguna (todos sus puntos), nunca afuera.
+# MVP (D-054): solo ríos y canales; arroyos, desagües y zanjas (2-4 m) casi no se ven y eran la
+# mayoría de los tramos.
+WIDTH_M = {"river": 30.0, "canal": 10.0}
 
 
 def log(msg):
@@ -145,6 +151,7 @@ def main():
 
     lakes = []
     water_union = []
+    carve_polys = []   # lagunas tal cual (para hundir el suelo); las mallas van 20 m más grandes
     for poly, name, kind in areas:
         clipped = poly.intersection(own).simplify(LAKE_SIMPLIFY_M)
         for part in getattr(clipped, "geoms", [clipped]):
@@ -152,9 +159,15 @@ def main():
                 continue
             water_union.append(part)
             ring = np.asarray(part.exterior.coords)
-            # Altura del agua: la más baja de las orillas (el relieve sobre el agua es plano).
-            z = float(np.percentile(ground(ring[:, 0], ring[:, 1]), 10)) + SURFACE_ABOVE_M
-            rings = [list(part.exterior.coords)[:-1]] + [list(r.coords)[:-1] for r in part.interiors]
+            carve_polys.append(part)
+            shown = part.buffer(LAKE_SPILL_M).intersection(own).simplify(LAKE_SIMPLIFY_M)
+            shown = max(getattr(shown, "geoms", [shown]), key=lambda g: g.area) if not shown.is_empty else part
+            if shown.geom_type != "Polygon":
+                shown = part
+            # Altura del agua: la orilla más baja (percentil 2, por si hay un punto raro) menos 5 cm.
+            # Así el agua nunca queda por encima del suelo de alrededor (no "flota").
+            z = float(np.percentile(ground(ring[:, 0], ring[:, 1]), 2)) - LAKE_BELOW_SHORE_M
+            rings = [list(shown.exterior.coords)[:-1]] + [list(r.coords)[:-1] for r in shown.interiors]
             pts = np.array([q for r in rings for q in r], dtype=np.float64)
             ends = np.cumsum([len(r) for r in rings]).astype(np.uint32)
             tris = mapbox_earcut.triangulate_float64(pts, ends)
@@ -162,16 +175,15 @@ def main():
                           "pts": [[round(a, 2), round(b, 2)] for a, b in pts], "tris": [int(i) for i in tris]})
     drawn = unary_union(water_union) if water_union else None
 
-    # Suelo hundido bajo las lagunas: cada punto del relieve dentro de una laguna (o a menos de
-    # LAKE_SHORE_M de su orilla) baja a la altura del agua menos LAKE_DEPTH_M. Ejemplo: laguna de
-    # Gómez a 72,3 m -> su fondo a 69,3 m; el campo ya no asoma por debajo del agua.
+    # Suelo hundido bajo las lagunas: cada punto del relieve ADENTRO de una laguna baja a la altura
+    # del agua menos LAKE_DEPTH_M. Afuera no se toca: el agua (dibujada 20 m más grande) termina
+    # escondida bajo el suelo de la orilla. Ejemplo: laguna de Gómez a 74,0 m -> su fondo a 71,0 m.
     carved = raw.copy()
     from matplotlib.path import Path
     sp, x0, y0 = terrain["spacing_m"], terrain["x0"], terrain["y0"]
     n_carved = 0
-    for lake in lakes:
-        poly = Polygon(lake["pts"][:len(lake["pts"])]).buffer(0)
-        grown = poly.buffer(LAKE_SHORE_M)
+    for lake, poly in zip(lakes, carve_polys):
+        grown = poly
         minx, miny, maxx, maxy = grown.bounds
         c0, c1 = max(0, int((minx - x0) / sp)), min(terrain["nx"] - 1, int((maxx - x0) / sp) + 1)
         r0, r1 = max(0, int((miny - y0) / sp)), min(terrain["ny"] - 1, int((maxy - y0) / sp) + 1)
@@ -200,7 +212,7 @@ def main():
                 continue
             xy = densify(part, RIVER_STEP_M)
             arr = np.asarray(xy)
-            z = ground(arr[:, 0], arr[:, 1]) + SURFACE_ABOVE_M
+            z = ground(arr[:, 0], arr[:, 1]) + RIVER_ABOVE_M
             rivers.append({"name": name, "kind": kind, "width_m": width,
                            "xy": [[round(a, 2), round(b, 2)] for a, b in xy], "z": [round(float(v), 2) for v in z]})
 

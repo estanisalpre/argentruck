@@ -1,0 +1,133 @@
+{
+  "_comment": "MVP (D-054): rehace las 7 regiones del noroeste SIN caminos de tierra rurales y con el agua corregida (apoyada en el suelo, solo ríos y canales). Pipeline completo (las rutas cambian) y las 6 etapas de Unreal. Mismo orden de siempre (la RN 188 primero), así no cambia de qué región es cada celda, camino o pueblo. Unas 2 horas.",
+  "name": "buenos_aires_mvp",
+  "test": true,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    }
+  ]
+}

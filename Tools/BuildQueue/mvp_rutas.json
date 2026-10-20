@@ -1,0 +1,97 @@
+{
+  "_comment": "Arreglo del MVP (D-054): las regiones de la RN 188 y la RN 7, cuyas relaciones en OSM tienen tramos 'de tierra' que el filtro había sacado (se cortaba la RN 188 en Lincoln). En el orden de siempre (la RN 8 y la RN 8 norte no cambian).",
+  "name": "mvp_rutas",
+  "test": true,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [
+        "build_roads",
+        "build_terrain",
+        "build_towns",
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "roads",
+        "towns",
+        "water",
+        "field",
+        "globals"
+      ]
+    }
+  ]
+}

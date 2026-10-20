@@ -43,6 +43,8 @@ CACHE = os.environ.get("GEO_CACHE", os.path.expanduser("~/.cache/argentruck-geo"
 GEOD = Geod(ellps="WGS84")
 
 # Datos de OSM que se copian a cada tramo (el resto se descarta).
+# Superficies "de tierra" (OSM). Ejemplo: surface=ground -> camino de tierra.
+UNPAVED = {"unpaved", "dirt", "ground", "gravel", "compacted", "fine_gravel", "earth", "mud", "sand", "grass", "pebblestone"}
 KEEP_TAGS = ("highway", "ref", "name", "oneway", "lanes", "surface", "maxspeed", "bridge",
              "tunnel", "layer", "junction", "lanes:forward", "lanes:backward", "overtaking")
 
@@ -618,6 +620,17 @@ def main():
     total_proj = sum(e["length_m"] for e in edges)
     total_geo = sum(e["geodesic_m"] for e in edges)
     proj_err = (total_proj - total_geo) / total_geo * 100
+
+    # --- MVP (marco de la provincia, "skip_unpaved_roads", D-054): sin caminos de tierra rurales ---
+    # Se sacan DESPUÉS de encontrar el recorrido de la ruta: lo que es parte del recorrido se queda
+    # siempre (en OSM hay tramos de la RN 188 cerca de Lincoln sin superficie cargada, que valen
+    # "de tierra": sacarlos antes cortaba la ruta). Las calles de los pueblos quedan aunque sean
+    # de tierra (sin ellas no hay manzanas). Ejemplo: un "unclassified" de tierra entre dos campos -> afuera.
+    frame_cfg = load_frame(region)
+    if frame_cfg and frame_cfg.get("skip_unpaved_roads"):
+        before = len(edges)
+        edges = [e for e in edges if e.get("main_path") or e["highway"] in streets or e["surface"] not in UNPAVED]
+        log(f"Sin caminos de tierra (MVP): {before - len(edges)} de {before} tramos afuera (el recorrido de la ruta queda entero)")
 
     # --- Marco común (provincia, D-051): cada camino de OSM y cada pueblo los arma UNA región ---
     # Registro en SourceArt/Geo/_<marco>/owners.json. Ejemplo: Pergamino lo tiene la RN 8; el

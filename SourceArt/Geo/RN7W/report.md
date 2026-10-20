@@ -1,6 +1,6 @@
 # Informe del corredor RN 7 Junín - límite con Santa Fe/Córdoba
 
-Generado 2026-10-16 19:00 con OSM del 261014 y mojones de Vialidad (2018/2019).
+Generado 2026-10-19 16:58 con OSM del 261014 y mojones de Vialidad (2018/2019).
 
 ## Validación del largo (mojones oficiales)
 
@@ -11,13 +11,15 @@ Generado 2026-10-16 19:00 con OSM del 261014 y mojones de Vialidad (2018/2019).
 
 ## Conectividad
 
-- Red conectada a la RN 8: 598.1 de 602.5 km (99.3 %).
+- Red conectada a la RN 8: 315.5 de 322.3 km (97.9 %).
 - Pedazos que estaban sueltos (sus accesos salen del corredor): 4 conectados agregando 38 tramos reales de OSM.
 - Descartados por no tener camino a la red en 15 km: 3 pedazos, 1.5 km.
-- Sueltos que quedan: 3.
-  - 2.60 km: unclassified (sin nombre) cerca de (-96628, 265285)
-  - 1.60 km: unclassified (sin nombre) cerca de (-95570, 267887)
-  - 0.21 km: unclassified (sin nombre) cerca de (-97276, 269117)
+- Sueltos que quedan: 5.
+  - 5.07 km: residential (sin nombre) cerca de (-166192, 282944)
+  - 1.03 km: residential (sin nombre) cerca de (-142395, 274867)
+  - 0.49 km: residential (sin nombre) cerca de (-152721, 280010)
+  - 0.11 km: residential (sin nombre) cerca de (-177021, 285148)
+  - 0.06 km: unclassified (sin nombre) cerca de (-132672, 273381)
 
 ## Pueblos y ciudades
 
@@ -32,12 +34,12 @@ Error de la proyección local (largo proyectado vs. geodésico, todo el grafo): 
 
 ## Contenido
 
-- Tramos: 2216, nodos: 5718, corredor de 2000 m por lado.
-- Km por clase: unclassified 208.8, residential 162.8, trunk 117.1, tertiary 83.4, secondary 24.5, primary 2.8, trunk_link 2.6, secondary_link 0.3, tertiary_link 0.2, primary_link 0.0
-- Carriles: {'default': 2097, 'osm': 119} (default = OSM no lo dice, se usa el de la clase).
-- Superficie: {'osm': 980, 'default': 1236}.
+- Tramos: 1789, nodos: 5718, corredor de 2000 m por lado.
+- Km por clase: residential 162.8, trunk 117.1, secondary 24.5, tertiary 11.9, primary 2.8, trunk_link 2.6, secondary_link 0.3, tertiary_link 0.2, unclassified 0.1, primary_link 0.0
+- Carriles: {'default': 1712, 'osm': 77} (default = OSM no lo dice, se usa el de la clase).
+- Superficie: {'osm': 563, 'default': 1226}.
 - RN 8 (tramos de la ruta): carriles {(1, 'default'): 10, (1, 'osm'): 10, (2, 'default'): 73, (2, 'osm'): 162}; superficie {'asphalt': 184, 'paved': 71}.
-- Puentes: 11 tramos, 0.41 km.
+- Puentes: 9 tramos, 0.40 km.
 - Rotondas: 49 tramos.
 
 Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (datos.gob.ar).
@@ -45,26 +47,26 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 ## Relieve y puentes (build_terrain.py)
 
 - Relieve: 3474 x 1016 puntos cada 40 m; de 62.4 a 123.0 m sobre el nivel del mar.
-- Celdas de 2 km con detalle: 289.
-- Puentes: 0 tramos de viaducto (sobre otra ruta), 11 sobre agua u otra cosa.
+- Celdas de 2 km con detalle: 230.
+- Puentes: 0 tramos de viaducto (sobre otra ruta), 9 sobre agua u otra cosa.
 - Tramos con rampa (a más de 0,5 m sobre el terraplén): 0.
 - Calzada más alta sobre el campo: 0.8 m (tramo 6749).
 
 ## Ciudades (build_towns.py)
 
-- Vedia: 234 manzanas, 36 edificios de OSM, 5595 casas generadas
-- Juan Bautista Alberdi: 97 manzanas, 2 edificios de OSM, 1890 casas generadas
-- Leandro N. Alem: 96 manzanas, 0 edificios de OSM, 2381 casas generadas
-- Diego de Alvear: 63 manzanas, 0 edificios de OSM, 1480 casas generadas
-- Iriarte: 46 manzanas, 0 edificios de OSM, 1321 casas generadas
-- Alberdi Viejo: 36 manzanas, 0 edificios de OSM, 0 casas generadas
+- Vedia: 232 manzanas, 36 edificios de OSM, 5543 casas generadas
+- Leandro N. Alem: 79 manzanas, 0 edificios de OSM, 2146 casas generadas
+- Juan Bautista Alberdi: 75 manzanas, 2 edificios de OSM, 1554 casas generadas
+- Diego de Alvear: 60 manzanas, 0 edificios de OSM, 1471 casas generadas
+- Iriarte: 45 manzanas, 0 edificios de OSM, 1333 casas generadas
+- Alberdi Viejo: 15 manzanas, 0 edificios de OSM, 0 casas generadas
 
 ## Agua (build_water.py)
 
-- 200 lagunas, lagos y represas; 311 tramos de ríos, arroyos y canales (154 km).
-- Más grandes: sin nombre (569 ha), sin nombre (255 ha), sin nombre (210 ha), sin nombre (177 ha), sin nombre (156 ha)
+- 184 lagunas, lagos y represas; 62 tramos de ríos, arroyos y canales (58 km).
+- Más grandes: sin nombre (500 ha), sin nombre (261 ha), sin nombre (230 ha), sin nombre (193 ha), sin nombre (170 ha)
 
 ## Campo (build_fields.py)
 
-- Alambrados: 856 tramos, 752.4 km.
+- Alambrados: 174 tramos, 247.8 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

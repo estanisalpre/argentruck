@@ -1774,3 +1774,32 @@ editor, comprimido con Oodle, empaquetado).
   En `L_BuenosAires`: 52.040 plantas alrededor del km 160 de la RN 188 y 54 cuadros/s (contra 80
   a 87 en el mapa de una sola región): a medir en el cocinado de prueba.
 - `check_underground_load.py` no se volvió a probar (necesita una partida bajo tierra).
+
+## D-054 · MVP de Buenos Aires: sin caminos de tierra y agua apoyada en el suelo
+**Fecha:** 2026-10-19 · **Estado:** en curso (cola `buenos_aires_mvp`)
+
+**Rumbo del usuario**: lanzar primero solo la provincia de Buenos Aires completa (MVP) y sumar
+las otras provincias de a una después. Preocupa el rendimiento del Gran Buenos Aires. Antes de
+avanzar, aligerar.
+
+**Sin caminos de tierra rurales** (`skip_unpaved_roads` en `frames/buenos_aires.json`, filtro en
+`build_roads.py` apenas se leen de OSM):
+- se quedan las rutas asfaltadas, nacionales y provinciales, y las autopistas, con su
+  demarcación, y las calles de los pueblos aunque sean de tierra (sin ellas no hay manzanas);
+- un camino de tierra que haga falta (p. ej. el de una empresa) se agrega a mano;
+- ahorra mallas, alambrados (los de los caminos de tierra) y memoria.
+
+Superficies "de tierra": `UNPAVED` en `build_roads.py`. Un `unclassified` sin superficie en OSM
+vale `unpaved` (por `default_surface`), así que también sale.
+
+**Agua apoyada en el suelo** (el usuario la veía "flotando" cerca del camión). La causa: el suelo
+se hundía 3 m también 40 m AFUERA de la orilla, así que esa franja quedaba más baja que el agua y
+el borde quedaba en el aire. Ahora:
+- el suelo se hunde solo ADENTRO de la laguna (a más de 10 m de la orilla);
+- la laguna va a la altura de su orilla más baja (percentil 2) menos 5 cm;
+- los ríos van 5 cm sobre el suelo (antes 25 cm);
+- solo ríos y canales: arroyos, desagües y zanjas (de 2 a 4 m) casi no se ven y eran la mayoría
+  de los tramos.
+
+**Rearmado**: la cola `Tools/BuildQueue/buenos_aires_mvp.json` hace las 7 regiones (pipeline
+completo y las 6 etapas) en el orden de siempre.

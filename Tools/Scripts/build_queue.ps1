@@ -46,7 +46,14 @@ $Report = New-Object System.Collections.Generic.List[string]
 
 # Cualquier Unreal Editor abierto (el del usuario incluido): al empezar, la cola no arranca si hay
 # uno (ocupa la memoria). Cerrar a la fuerza, solo los que lanzó esta cola (por su número).
-function Get-AnyEditor { Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe'" }
+# Un "zombi" (terminó pero el driver de video no lo suelta: sigue en la lista, no se puede cerrar
+# y se va recién al reiniciar Windows) no cuenta como abierto.
+function Get-AnyEditor {
+    Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe'" | Where-Object {
+        $proc = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+        $proc -and -not $proc.HasExited
+    }
+}
 function Stop-Mine([System.Diagnostics.Process]$proc) {
     if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
 }
@@ -67,8 +74,16 @@ function Run-Stage([string]$stage, [string]$region) {
     $script = (Join-Path $Root "Tools\EditorPython\build_stage.py") -replace '\\', '/'
     $argList = @("`"$Project`"", "-ExecutePythonScript=`"$script`"", "-unattended", "-nosplash", "-nop4", "-NoSound", "-abslog=`"$stageLog`"")
     $p = Start-Process -FilePath $UE -ArgumentList $argList -PassThru
-    if (-not $p.WaitForExit($StageTimeoutMin * 60 * 1000)) {
-        Log "  la etapa $stage pasó los $StageTimeoutMin min: se cierra el editor a la fuerza"
+    # Se espera al editor, mirando su log: a veces termina ("Log file closed") pero el proceso
+    # queda colgado al cerrar. En ese caso se lo cierra a los 30 s (antes se esperaban 2 horas:
+    # le pasó a la cola mvp_agua el 2026-10-19).
+    $deadline = (Get-Date).AddMinutes($StageTimeoutMin)
+    $closedAt = $null
+    while (-not $p.HasExited) {
+        Start-Sleep -Seconds 5
+        if ((Get-Date) -gt $deadline) { Log "  la etapa $stage pasó los $StageTimeoutMin min: se cierra el editor a la fuerza"; break }
+        if (-not $closedAt -and (Test-Path $stageLog) -and (Select-String -Path $stageLog -Pattern "Log file closed" -Quiet)) { $closedAt = Get-Date }
+        if ($closedAt -and ((Get-Date) - $closedAt).TotalSeconds -gt 30) { Log "  el editor terminó pero quedó colgado al cerrar: se lo cierra"; break }
     }
     # Si quedó colgado al cerrar (ya guardó y escribió STAGE_DONE), ocupa memoria y hace caer al
     # siguiente: se lo cierra. Solo este, el que lanzó la cola.
