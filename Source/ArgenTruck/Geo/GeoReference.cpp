@@ -78,6 +78,12 @@ FVector2D AGeoReference::WorldToLonLat(const FVector& WorldLocation) const
 
 bool AGeoReference::FindNearestKmPost(const FVector& WorldLocation, int32& OutKm, float& OutMeters) const
 {
+	FString Route;
+	return FindNearestRouteKm(WorldLocation, Route, OutKm, OutMeters);
+}
+
+bool AGeoReference::FindNearestRouteKm(const FVector& WorldLocation, FString& OutRoute, int32& OutKm, float& OutMeters) const
+{
 	if (KmPosts.IsEmpty())
 	{
 		return false;
@@ -91,6 +97,7 @@ bool AGeoReference::FindNearestKmPost(const FVector& WorldLocation, int32& OutKm
 		{
 			Best = Dist;
 			OutKm = Post.Km;
+			OutRoute = Post.Route.IsEmpty() ? RouteRef : Post.Route;
 		}
 	}
 	OutMeters = static_cast<float>(Best);

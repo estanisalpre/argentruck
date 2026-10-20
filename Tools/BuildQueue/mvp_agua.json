@@ -1,0 +1,91 @@
+{
+  "_comment": "Agua del MVP (D-054): lagunas con todos sus puntos del suelo hundidos y el agua 20 m más grande (el borde queda bajo la orilla: ni flota ni queda tapada). Solo agua y campo en el pipeline; terreno, agua y campo en Unreal.",
+  "name": "mvp_agua",
+  "test": true,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "water",
+        "field"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "water",
+        "field"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "water",
+        "field"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "water",
+        "field"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "water",
+        "field"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "water",
+        "field"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [
+        "build_water",
+        "build_fields"
+      ],
+      "stages": [
+        "terrain",
+        "water",
+        "field"
+      ]
+    }
+  ]
+}

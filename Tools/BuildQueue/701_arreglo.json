@@ -1,0 +1,9 @@
+{
+  "_comment": "Rehace la RN 7 Luján - Junín (le faltaba el agua) y la RN 8 (le faltaban los pueblos), por etapas (D-053). Sus datos del pipeline ya están al día.",
+  "name": "701_arreglo",
+  "test": true,
+  "regions": [
+    {"region": "rn7_lujan_junin", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn8_pilar_pergamino", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]}
+  ]
+}

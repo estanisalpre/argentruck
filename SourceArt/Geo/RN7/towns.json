@@ -1,0 +1,197 @@
+[
+ {
+  "name": "Luján",
+  "place": "town",
+  "population": 86653,
+  "lonlat": [
+   -59.1152598,
+   -34.5661734
+  ],
+  "xy": [
+   81191.4,
+   269689.7
+  ],
+  "radius_m": 3000,
+  "distance_m": 1664
+ },
+ {
+  "name": "Chacabuco",
+  "place": "town",
+  "population": 38418,
+  "lonlat": [
+   -60.4708815,
+   -34.6423582
+  ],
+  "xy": [
+   -43172.3,
+   261493.0
+  ],
+  "radius_m": 3000,
+  "distance_m": 3916
+ },
+ {
+  "name": "San Andrés de Giles",
+  "place": "town",
+  "population": 16243,
+  "lonlat": [
+   -59.4475148,
+   -34.4423682
+  ],
+  "xy": [
+   50775.4,
+   283640.8
+  ],
+  "radius_m": 3000,
+  "distance_m": 2574
+ },
+ {
+  "name": "Carmen de Areco",
+  "place": "town",
+  "population": 12775,
+  "lonlat": [
+   -59.8227267,
+   -34.3766574
+  ],
+  "xy": [
+   16304.7,
+   291054.3
+  ],
+  "radius_m": 3000,
+  "distance_m": 3039
+ },
+ {
+  "name": "Open Door",
+  "place": "village",
+  "population": 7041,
+  "lonlat": [
+   -59.0754031,
+   -34.4910826
+  ],
+  "xy": [
+   84925.3,
+   277987.2
+  ],
+  "radius_m": 1200,
+  "distance_m": 7375
+ },
+ {
+  "name": "Jáuregui",
+  "place": "village",
+  "population": 2490,
+  "lonlat": [
+   -59.1741206,
+   -34.6001591
+  ],
+  "xy": [
+   75758.9,
+   265965.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 5713
+ },
+ {
+  "name": "Pueblo Nuevo",
+  "place": "village",
+  "population": 2000,
+  "lonlat": [
+   -59.178137,
+   -34.5771374
+  ],
+  "xy": [
+   75411.2,
+   268522.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 3133
+ },
+ {
+  "name": "Lezica y Torrezuri",
+  "place": "village",
+  "population": 1800,
+  "lonlat": [
+   -59.0578242,
+   -34.5859667
+  ],
+  "xy": [
+   86441.9,
+   267446.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 1790
+ },
+ {
+  "name": "Cortínez",
+  "place": "village",
+  "population": 1462,
+  "lonlat": [
+   -59.2035552,
+   -34.55696
+  ],
+  "xy": [
+   73096.5,
+   270779.2
+  ],
+  "radius_m": 1200,
+  "distance_m": 1066
+ },
+ {
+  "name": "O’Higgins",
+  "place": "village",
+  "population": 1206,
+  "lonlat": [
+   -60.7019251,
+   -34.584395
+  ],
+  "xy": [
+   -64400.3,
+   267800.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 6714
+ },
+ {
+  "name": "Carlos Keen",
+  "place": "village",
+  "population": 995,
+  "lonlat": [
+   -59.2191572,
+   -34.4863579
+  ],
+  "xy": [
+   71725.1,
+   278622.7
+  ],
+  "radius_m": 1200,
+  "distance_m": 6465
+ },
+ {
+  "name": "Cucullú",
+  "place": "village",
+  "population": 551,
+  "lonlat": [
+   -59.3617276,
+   -34.4446675
+  ],
+  "xy": [
+   58658.1,
+   283339.4
+  ],
+  "radius_m": 1200,
+  "distance_m": 3707
+ },
+ {
+  "name": "Tres Sargentos",
+  "place": "village",
+  "population": 391,
+  "lonlat": [
+   -60.0008939,
+   -34.4670175
+  ],
+  "xy": [
+   -82.1,
+   281044.9
+  ],
+  "radius_m": 1200,
+  "distance_m": 288
+ }
+]

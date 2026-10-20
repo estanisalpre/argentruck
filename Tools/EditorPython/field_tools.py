@@ -34,6 +34,14 @@ STF_GROUND = "/Game/STF/Pack03-LandscapePro/Environment/Landscape/Landscape"
 # Lodo de los caminos de tierra: Grass Material Pack, variante 4 (barro con pasto seco). El
 # MIC_Riverbank_Pond del pack de agua quedaba casi blanco en nuestras mallas.
 MUD_PARENT = "/Game/GrassMat/Materials/IM_GrassMat_Inst4"
+# Agua (D-051): material PROPIO (los del pack WaterMaterials animan olas con la posición del mundo:
+# a cientos de km del centro de la provincia "se movían para todos lados" y eran transparentes,
+# se veía el campo abajo). Opaco, casi espejado, con ondas suaves de una textura normal del pack.
+WATER_NORMAL = "/Game/WaterMaterials/Textures/T_Water_Normal_Large"
+WATER_VERSION = 1
+# Color del agua (lineal): lagunas verdosas y ríos de llanura algo marrones.
+LAKE_COLOR = (0.018, 0.034, 0.030)
+RIVER_COLOR = (0.030, 0.028, 0.018)
 PROPS = ["SM_Crop_Maize", "SM_Crop_Sunflower", "SM_Crop_Soy", "SM_Crop_Wheat", "SM_Crop_Colza", "SM_FencePanel", "SM_FencePost"]
 FENCE_PANEL_M = 12.0       # largo de SM_FencePanel (make_field_props.py)
 FENCE_CULL_M = 1200.0      # el alambrado se deja de dibujar a esta distancia
@@ -171,6 +179,50 @@ def import_prop(name, foliage_mat, solid_mat):
     return mesh
 
 
+def water_master():
+    """M_Region_Water: opaco, casi espejado, dos capas de ondas (normal del pack) que se deslizan
+    despacio en direcciones distintas, en coordenadas de la malla (1 = 10 m). Ejemplo: una laguna
+    pampeana quieta, con el cielo reflejado."""
+    path = f"{MAT_DIR}/M_Region_Water"
+    if eal.does_asset_exist(path) and eal.get_metadata_tag(eal.load_asset(path), "WaterVersion") == str(WATER_VERSION):
+        return eal.load_asset(path)
+    mat = new_material(path)
+    F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    F2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
+    uv = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 0)
+    time = mel.create_material_expression(mat, unreal.MaterialExpressionTime, -1400, 150)
+    tex = eal.load_asset(WATER_NORMAL)
+    layers = []
+    # Dos capas: ondas de ~6 m a 2 cm/s y de ~2,5 m a 3 cm/s, cruzadas (casi quieta, pero viva).
+    for k, (scale, speed) in enumerate(((0.6, (0.0020, 0.0012)), (0.25, (-0.0011, 0.0030)))):
+        pan = custom(mat, f"return UV / {scale} + T * float2({speed[0]}, {speed[1]}) / {scale};", ["UV", "T"], F2, -1100, k * 250)
+        mel.connect_material_expressions(uv, "", pan, "UV")
+        mel.connect_material_expressions(time, "", pan, "T")
+        n = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -800, k * 250)
+        n.set_editor_property("texture", tex)
+        n.set_editor_property("sampler_type", sampler_for(tex, normal=True))
+        mel.connect_material_expressions(pan, "", n, "UVs")
+        layers.append(n)
+    blend = custom(mat, "float3 n = normalize(float3(A.xy + B.xy, A.z * B.z)); return normalize(lerp(float3(0, 0, 1), n, 0.35));",
+                   ["A", "B"], F3, -500, 100)
+    mel.connect_material_expressions(layers[0], "RGB", blend, "A")
+    mel.connect_material_expressions(layers[1], "RGB", blend, "B")
+    mel.connect_material_property(blend, "", unreal.MaterialProperty.MP_NORMAL)
+    color = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -500, -200)
+    color.set_editor_property("parameter_name", "WaterColor")
+    color.set_editor_property("default_value", unreal.LinearColor(*LAKE_COLOR, 1.0))
+    mel.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    for prop, value, y in ((unreal.MaterialProperty.MP_ROUGHNESS, 0.06, 350), (unreal.MaterialProperty.MP_SPECULAR, 0.5, 450)):
+        c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -500, y)
+        c.set_editor_property("r", value)
+        mel.connect_material_property(c, "", prop)
+    mel.recompile_material(mat)
+    eal.set_metadata_tag(mat, "WaterVersion", str(WATER_VERSION))
+    eal.save_loaded_asset(mat, only_if_is_dirty=False)
+    log("M_Region_Water creado")
+    return mat
+
+
 def plant(path, weight, smin, smax):
     p = unreal.FieldPlant()
     p.set_editor_property("mesh", eal.load_asset(f"{STF}/{path}"))
@@ -211,6 +263,15 @@ def ensure_shared_assets():
     else:
         log("DA_FieldDressing ya existe: se usa como está")
 
+    # Agua (D-051): lagunas y ríos con el material propio (ver WATER_NORMAL).
+    water = water_master()
+    for name, color in (("MI_Region_Lake", LAKE_COLOR), ("MI_Region_River", RIVER_COLOR)):
+        mi = eal.load_asset(f"{MAT_DIR}/{name}") or tools.create_asset(
+            name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        mel.set_material_instance_parent(mi, water)
+        mel.set_material_instance_vector_parameter_value(mi, "WaterColor", unreal.LinearColor(*color, 1.0))
+        eal.save_loaded_asset(mi, only_if_is_dirty=False)
+
     # Lodo de los caminos de tierra (pack WaterMaterials: barro con algo de pasto).
     if eal.does_asset_exist(MUD_PARENT):
         mi = eal.load_asset(f"{MAT_DIR}/MI_Region_Dirt") or tools.create_asset(
@@ -225,8 +286,10 @@ def ensure_shared_assets():
 # primer tipo cuyo peso acumulado supera el sorteo, bit 16 = dirección de los surcos).
 LOT_HLSL = """
 float LotCm = Lot;
-int ix = (int)floor(W.x / LotCm);
-int iy = (int)floor(W.y / LotCm);
+// W y Cam llegan RELATIVOS al origen de la región (OriginCm, múltiplo de los lotes y de los
+// surcos): así no se pierde precisión a 300 km del centro de la provincia (D-051).
+int ix = (int)floor(W.x / LotCm) + (int)OL.x;
+int iy = (int)floor(W.y / LotCm) + (int)OL.y;
 uint s = asuint(iy) * 747796405u + 2891336453u;
 uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
 uint hy = (w >> 22u) ^ w;
@@ -240,7 +303,7 @@ float gnd[8] = {Gr0.x, Gr0.y, Gr0.z, Gr0.w, Gr1.x, Gr1.y, Gr1.z, Gr1.w};
 int k = 7;
 for (int i = 7; i >= 0; --i) { if (roll < cum[i]) k = i; }
 bool alongX = ((h >> 16) & 1u) == 0u;
-float2 local = W.xy - float2(ix, iy) * LotCm;
+float2 local = W.xy - float2(ix - (int)OL.x, iy - (int)OL.y) * LotCm;
 float inLot = step(Head, local.x) * step(local.x, LotCm - Head) * step(Head, local.y) * step(local.y, LotCm - Head);
 float ground = gnd[k];
 float f = fur[k];
@@ -272,7 +335,10 @@ NORMAL_HLSL = LOT_HLSL + """
 float soilW = fieldAmt * inLot * ((ground < 0.5 || ground > 2.5) ? 1.0 : 0.0) * (1.0 - far);
 return normalize(lerp(NG, NS, soilW));
 """
-LOT_INPUTS = ["W", "Cam", "Mask", "Cum0", "Cum1", "Fur0", "Fur1", "Gr0", "Gr1", "Lot", "Head", "Radius"]
+LOT_INPUTS = ["W", "Cam", "Mask", "Cum0", "Cum1", "Fur0", "Fur1", "Gr0", "Gr1", "Lot", "Head", "Radius", "OL"]
+# Origen de cada región: múltiplo de 36,4 km = mínimo común múltiplo de los lotes (400 m) y de
+# los surcos (20, 35, 52, 70 cm). Así floor/frac relativos al origen dan lo mismo que en el mundo.
+ORIGIN_STEP_CM = 3640000.0
 
 
 def farmland_master(default_mask, rebuild=False):
@@ -283,8 +349,19 @@ def farmland_master(default_mask, rebuild=False):
     mat = new_material(path)
     F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
     F2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
-    world = mel.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -2400, 0)
-    cam = mel.create_material_expression(mat, unreal.MaterialExpressionCameraPositionWS, -2400, 150)
+    world_abs = mel.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -2700, 0)
+    cam_abs = mel.create_material_expression(mat, unreal.MaterialExpressionCameraPositionWS, -2700, 150)
+    origin_p = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -2700, 300)
+    origin_p.set_editor_property("parameter_name", "OriginCm")
+    origin_p.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    # Resta con precisión de mundo grande (LWC) antes de pasar a los nodos HLSL (que trabajan en float).
+    world = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -2400, 0)
+    mel.connect_material_expressions(world_abs, "", world, "A")
+    mel.connect_material_expressions(origin_p, "", world, "B")
+    cam = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -2400, 150)
+    mel.connect_material_expressions(cam_abs, "", cam, "A")
+    mel.connect_material_expressions(origin_p, "", cam, "B")
+    texcoord = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -2700, 450)
 
     def param_vec(name, default, y):
         n = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -1500, y)
@@ -299,8 +376,10 @@ def farmland_master(default_mask, rebuild=False):
         return n
 
     def sample(tex_path, scale_cm, y, normal=False):
-        uv = custom(mat, f"return W.xy / {scale_cm:.1f};", ["W"], F2, -2100, y)
-        mel.connect_material_expressions(world, "", uv, "W")
+        # Coordenadas de la MALLA (1 = 4 m, relativas a su celda de 2 km): precisas en toda la
+        # provincia. Escalas que dividen 2 km, para que no haya costura entre celdas.
+        uv = custom(mat, f"return UV * (400.0 / {scale_cm:.1f});", ["UV"], F2, -2100, y)
+        mel.connect_material_expressions(texcoord, "", uv, "UV")
         n = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -1800, y)
         tex = eal.load_asset(tex_path)
         n.set_editor_property("texture", tex)
@@ -321,19 +400,20 @@ def farmland_master(default_mask, rebuild=False):
     mask.set_editor_property("sampler_type", sampler_for(default_mask))
     mel.connect_material_expressions(muv, "", mask, "UVs")
 
-    cut = sample(f"{GRASS}/T_GrassMat3_basecolor", 300.0, 0)
+    cut = sample(f"{GRASS}/T_GrassMat3_basecolor", 400.0, 0)
     past = sample(f"{GRASS}/T_GrassMat2_basecolor", 400.0, 250)
     stub = sample(f"{GRASS}/T_GrassMat4_basecolor", 400.0, 500)
     soil = sample(f"{STF_GROUND}/T_ground_dirt_01_diffuse", 400.0, 750)
-    macro = sample(f"{GRASS}/T_GrassMat2_basecolor", 5300.0, 1000)
-    ngrass = sample(f"{GRASS}/T_GrassMat3_normal", 300.0, 1250, normal=True)
+    macro = sample(f"{GRASS}/T_GrassMat2_basecolor", 5000.0, 1000)
+    ngrass = sample(f"{GRASS}/T_GrassMat3_normal", 400.0, 1250, normal=True)
     nsoil = sample(f"{STF_GROUND}/T_ground_dirt_01_normal", 400.0, 1500, normal=True)
 
     params = {"Cum0": param_vec("KindCum0", (1, 1, 1, 1), 1800), "Cum1": param_vec("KindCum1", (1, 1, 1, 1), 1950),
               "Fur0": param_vec("KindFurrow0", (70, 70, 70, 70), 2100), "Fur1": param_vec("KindFurrow1", (70, 70, 70, 70), 2250),
               "Gr0": param_vec("KindGround0", (0, 0, 0, 0), 2400), "Gr1": param_vec("KindGround1", (0, 0, 0, 0), 2550),
               "Lot": param_scalar("LotSizeCm", 40000.0, 2700), "Head": param_scalar("HeadlandCm", 400.0, 2850),
-              "Radius": param_scalar("CropRadiusCm", 22000.0, 3000)}
+              "Radius": param_scalar("CropRadiusCm", 22000.0, 3000),
+              "OL": param_vec("OriginLots", (0, 0, 0, 0), 4500)}
     colors = {f"C{i}": param_vec(f"KindColor{i}", (0.08, 0.15, 0.04, 1), 3150 + i * 150) for i in range(8)}
 
     color = custom(mat, COLOR_HLSL, LOT_INPUTS + ["Cut", "Past", "Stub", "Soil", "Macro"] + list(colors), F3, -600, 0)
@@ -408,7 +488,15 @@ def prepare_region(region_id, geo_dir, rebuild_material=False):
                                                     unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(mi, master)
     mel.set_material_instance_texture_parameter_value(mi, "FieldMask", mask)
-    mel.set_material_instance_vector_parameter_value(mi, "MaskOrigin", unreal.LinearColor(meta["x0"], meta["y1"], 0, 0))
+    # Origen de la región (cm de Unreal), en la grilla de 36,4 km, cerca del centro de la máscara.
+    cx_cm = (meta["x0"] + meta["width_m"] / 2.0) * 100.0
+    cy_cm = -(meta["y1"] - meta["height_m"] / 2.0) * 100.0
+    ox, oy = round(cx_cm / ORIGIN_STEP_CM) * ORIGIN_STEP_CM, round(cy_cm / ORIGIN_STEP_CM) * ORIGIN_STEP_CM
+    lot_cm = spec.get_editor_property("lot_size_m") * 100.0
+    mel.set_material_instance_vector_parameter_value(mi, "OriginCm", unreal.LinearColor(ox, oy, 0, 0))
+    mel.set_material_instance_vector_parameter_value(mi, "OriginLots", unreal.LinearColor(round(ox / lot_cm), round(oy / lot_cm), 0, 0))
+    # Máscara relativa al origen: u = (Wx/100 - O.x) / ancho, v = (Wy/100 + O.y) / alto (W relativo).
+    mel.set_material_instance_vector_parameter_value(mi, "MaskOrigin", unreal.LinearColor(meta["x0"] - ox / 100.0, meta["y1"] + oy / 100.0, 0, 0))
     mel.set_material_instance_vector_parameter_value(mi, "MaskSize", unreal.LinearColor(meta["width_m"], meta["height_m"], 0, 0))
     # Tipos de lote del Data Asset -> parámetros (los mismos pesos que usan las plantas).
     kinds = list(spec.get_editor_property("kinds"))[:8]
@@ -436,22 +524,26 @@ def prepare_region(region_id, geo_dir, rebuild_material=False):
     return mi
 
 
-def place_region(world, region_id, geo_dir, actors_subsystem):
-    """Alambrados y generador del campo en el mapa abierto (carpeta Region/Field)."""
+def place_region(world, region_id, geo_dir, actors_subsystem, gen_folder="Region", partitioned=False):
+    """Alambrados y generador del campo en el mapa abierto (carpeta <gen_folder>/Field).
+    partitioned = mapa con World Partition (D-051): el generador queda siempre cargado; los
+    alambrados, por celdas."""
     folder = f"/Game/ArgenTruck/World/Regions/{region_id}/Field"
     zones = eal.load_asset(f"{folder}/DA_FieldZones")
     if zones is None:
         return 0
     for a in actors_subsystem.get_all_level_actors():
-        if str(a.get_folder_path()).startswith("Region/Field"):
+        if str(a.get_folder_path()).startswith(f"{gen_folder}/Field"):
             actors_subsystem.destroy_actor(a)
     panels = unreal.GeoImportLibrary.spawn_fence_instances(world, os.path.join(geo_dir, "fences.json"),
                                                            eal.load_asset(f"{MESH_DIR}/SM_FencePanel"),
                                                            eal.load_asset(f"{MESH_DIR}/SM_FencePost"),
-                                                           FENCE_PANEL_M, CELL_M, FENCE_CULL_M, "Region/Field/Fences")
+                                                           FENCE_PANEL_M, CELL_M, FENCE_CULL_M, f"{gen_folder}/Field/Fences")
     dressing = actors_subsystem.spawn_actor_from_class(unreal.FieldDressing, unreal.Vector(0, 0, 0))
-    dressing.set_actor_label("FieldDressing")
-    dressing.set_folder_path("Region/Field")
+    dressing.set_actor_label(f"FieldDressing_{region_id}")
+    dressing.set_folder_path(f"{gen_folder}/Field")
+    if partitioned:
+        dressing.set_editor_property("is_spatially_loaded", False)
     dressing.set_editor_property("spec", eal.load_asset(SPEC_PATH))
     dressing.set_editor_property("zones", zones)
     log(f"{region_id}: {panels} paños de alambrado y el generador del campo")

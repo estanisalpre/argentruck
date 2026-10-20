@@ -207,6 +207,26 @@ public:
 	static int32 SpawnFenceInstances(UObject* WorldContextObject, const FString& FencesJsonFile, UStaticMesh* PanelMesh,
 		UStaticMesh* PostMesh, float PanelLengthM, float CellSizeM, float CullDistanceM, const FString& FolderPath);
 
+	/**
+	 * Mallas de AGUA de water.json (build_water.py, D-051): lagunas y lagos (polígonos ya
+	 * triangulados, planos a su altura) y ríos, arroyos y canales (cintas de su ancho que siguen
+	 * el relieve), en celdas de CellSizeM. Dos materiales: lagos y ríos (pack WaterMaterials).
+	 * Ejemplo: RN 188 -> la laguna de Gómez y el río Salado en sus celdas de 2 km.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static TArray<UStaticMesh*> BuildWaterMeshes(const FString& WaterJsonFile, const FString& PackageFolder,
+		UMaterialInterface* LakeMaterial, UMaterialInterface* RiverMaterial, float CellSizeM, TArray<FVector>& OutLocations);
+
+	/**
+	 * Grilla de carga de World Partition del mapa abierto (D-051): tamaño de celda y radio de
+	 * carga de cada grilla, en metros. Python no puede (las propiedades son privadas): se
+	 * cambian por reflexión, sirve para la grilla común (Runtime Hash Set) y la vieja (Spatial Hash).
+	 * Ejemplo: (4000, 8000) -> celdas de 4 km que se cargan a menos de 8 km del jugador.
+	 * Devuelve cuántas grillas cambió (0 = no es un mapa con World Partition).
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo", meta=(WorldContext="WorldContextObject"))
+	static int32 ConfigureWorldPartitionStreaming(UObject* WorldContextObject, float CellSizeM, float LoadingRangeM);
+
 	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
 	static TArray<UStaticMesh*> BuildTerrainMeshes(const FString& TerrainJsonFile, const FString& PackageFolder,
 		UMaterialInterface* Material, float HorizonCellM, float HorizonSpacingM, float HorizonDropM, TArray<FVector>& OutLocations);

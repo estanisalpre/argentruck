@@ -19,7 +19,7 @@ enum class EFieldZone : uint8
 	Margin = 2,   // orilla del lote, junto al alambrado (sin sembrar)
 	Lot = 3,      // lote (cultivo, potrero o rastrojo)
 	Town = 4,     // pueblo
-	Outside = 5   // fuera del mapa
+	Outside = 5   // fuera del mapa o de las celdas de detalle de la región (horizonte, otra región)
 };
 
 UCLASS(BlueprintType)

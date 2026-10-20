@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "ImageUtils.h"
+#include "WorldPartition/WorldPartition.h"
 #include "World/FieldZoneMap.h"
 
 namespace
@@ -776,14 +777,30 @@ TArray<UStaticMesh*> UGeoImportLibrary::BuildTerrainMeshes(const FString& Terrai
 		BuildCell(FString::Printf(TEXT("SM_Terrain_%d_%d"), KX, KY), KX * DetailCell, KY * DetailCell, DetailCell, Spacing, 0.0);
 	}
 	const int32 DetailCount = Meshes.Num();
-	// Horizonte: todo el rectángulo, con celdas grandes y hundidas (abajo del detalle).
-	const double XEnd = X0 + (NX - 1) * Spacing, YEnd = Y0 + (NY - 1) * Spacing;
-	int32 HK = 0;
-	for (double Y = Y0; Y < YEnd; Y += HorizonCellM)
+	// Horizonte: celdas grandes y hundidas (abajo del detalle). En un marco común (provincia,
+	// D-051) vienen en la cabecera ("horizon_cells", grilla global): solo las de esta región.
+	// Si no, todo el rectángulo.
+	const TArray<TSharedPtr<FJsonValue>>* HorizonCells = nullptr;
+	if (Header->TryGetArrayField(TEXT("horizon_cells"), HorizonCells))
 	{
-		for (double X = X0; X < XEnd; X += HorizonCellM)
+		const double HCell = Header->GetNumberField(TEXT("horizon_cell_m"));
+		for (const TSharedPtr<FJsonValue>& Value : *HorizonCells)
 		{
-			BuildCell(FString::Printf(TEXT("SM_Horizon_%03d"), HK++), X, Y, HorizonCellM, HorizonSpacingM, HorizonDropM * 100.0);
+			const TArray<TSharedPtr<FJsonValue>>& Key = Value->AsArray();
+			const int32 KX = static_cast<int32>(Key[0]->AsNumber()), KY = static_cast<int32>(Key[1]->AsNumber());
+			BuildCell(FString::Printf(TEXT("SM_Horizon_%d_%d"), KX, KY), KX * HCell, KY * HCell, HCell, HorizonSpacingM, HorizonDropM * 100.0);
+		}
+	}
+	else
+	{
+		const double XEnd = X0 + (NX - 1) * Spacing, YEnd = Y0 + (NY - 1) * Spacing;
+		int32 HK = 0;
+		for (double Y = Y0; Y < YEnd; Y += HorizonCellM)
+		{
+			for (double X = X0; X < XEnd; X += HorizonCellM)
+			{
+				BuildCell(FString::Printf(TEXT("SM_Horizon_%03d"), HK++), X, Y, HorizonCellM, HorizonSpacingM, HorizonDropM * 100.0);
+			}
 		}
 	}
 	UE_LOG(LogTemp, Log, TEXT("Terreno: %d celdas de detalle (%.0f m, cada %.0f m) y %d de horizonte (%.0f m, cada %.0f m)"),
@@ -1038,14 +1055,17 @@ bool UGeoImportLibrary::ImportFieldZones(const FString& ZonesPngFile, const FStr
 	Target->PixelCm = PixelM * 100.0;
 	Target->Width = Gray.SizeX;
 	Target->Height = Gray.SizeY;
-	// Corridas de (zona, cantidad <= 255). El PNG trae zona x 60 (para verlo): se redondea.
+	// Corridas de (zona, cantidad <= 255). El PNG trae zona x "scale" (50; 60 en los primeros, que
+	// no tenían "afuera"): se redondea. Ejemplo: 150 / 50 -> 3 (lote).
+	double Scale = 60.0;
+	Zones->TryGetNumberField(TEXT("scale"), Scale);
 	Target->Runs.Reset();
 	const TArrayView64<uint8> Pixels = Gray.AsG8();
 	uint8 Current = 255;
 	int32 Count = 0;
 	for (int64 I = 0; I < Pixels.Num(); ++I)
 	{
-		const uint8 Zone = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(Pixels[I] / 60.f), 0, 4));
+		const uint8 Zone = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(Pixels[I] / Scale), 0, 5));
 		if (Zone == Current && Count < 255)
 		{
 			++Count;
@@ -1181,4 +1201,164 @@ int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const 
 	}
 	UE_LOG(LogTemp, Log, TEXT("Alambrados: %d paños en %d celdas"), Panels, ByCell.Num());
 	return Panels;
+}
+
+TArray<UStaticMesh*> UGeoImportLibrary::BuildWaterMeshes(const FString& WaterJsonFile, const FString& PackageFolder,
+	UMaterialInterface* LakeMaterial, UMaterialInterface* RiverMaterial, float CellSizeM, TArray<FVector>& OutLocations)
+{
+	TArray<UStaticMesh*> Meshes;
+	const TSharedPtr<FJsonObject> Root = LoadJson(WaterJsonFile);
+	if (!Root)
+	{
+		return Meshes;
+	}
+	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
+	TMap<FIntPoint, FCellMesh> Cells;
+	auto CellOf = [Cell](const FVector& P) { return FIntPoint(FMath::FloorToInt32(P.X / Cell), FMath::FloorToInt32(P.Y / Cell)); };
+	auto CenterOf = [Cell](const FIntPoint& K) { return FVector((K.X + 0.5) * Cell, (K.Y + 0.5) * Cell, 0.0); };
+	// Un triángulo (en cm del mundo) en la celda de su centro, mirando hacia arriba.
+	auto AddTri = [&](int32 Group, FVector A, FVector B, FVector C)
+	{
+		if (FVector::CrossProduct(B - A, C - A).Z > 0.0)
+		{
+			Swap(B, C);   // en Unreal (Y al sur) el orden de las caras se invierte
+		}
+		const FIntPoint K = CellOf((A + B + C) / 3.0);
+		FCellMesh& M = Cells.FindOrAdd(K);
+		const FVector Center = CenterOf(K);
+		for (const FVector& P : {A, B, C})
+		{
+			M.Indices[Group].Add(M.Vertices[Group].Num());
+			M.Vertices[Group].Add(FVector3f(P - Center));
+			M.Normals[Group].Add(FVector3f::UpVector);
+		}
+	};
+	int32 Lakes = 0, Rivers = 0;
+	// Lagunas y lagos: puntos [x, y] (m de la región) y triángulos; todo a la altura del agua.
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("lakes")))
+	{
+		const TSharedPtr<FJsonObject> Lake = Value->AsObject();
+		const double Z = Lake->GetNumberField(TEXT("z")) * 100.0;
+		TArray<FVector> Pts;
+		for (const TSharedPtr<FJsonValue>& P : Lake->GetArrayField(TEXT("pts")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>& XY = P->AsArray();
+			Pts.Add(FVector(XY[0]->AsNumber() * 100.0, -XY[1]->AsNumber() * 100.0, Z));
+		}
+		const TArray<TSharedPtr<FJsonValue>>& Tris = Lake->GetArrayField(TEXT("tris"));
+		for (int32 I = 0; I + 2 < Tris.Num(); I += 3)
+		{
+			AddTri(0, Pts[static_cast<int32>(Tris[I]->AsNumber())], Pts[static_cast<int32>(Tris[I + 1]->AsNumber())], Pts[static_cast<int32>(Tris[I + 2]->AsNumber())]);
+		}
+		++Lakes;
+	}
+	// Ríos y arroyos: cinta de su ancho a lo largo del eje, a la altura del agua de cada punto.
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("rivers")))
+	{
+		const TSharedPtr<FJsonObject> River = Value->AsObject();
+		const double Half = River->GetNumberField(TEXT("width_m")) * 50.0;
+		const TArray<TSharedPtr<FJsonValue>>& XY = River->GetArrayField(TEXT("xy"));
+		const TArray<TSharedPtr<FJsonValue>>& Zs = River->GetArrayField(TEXT("z"));
+		TArray<FVector> Axis;
+		for (int32 I = 0; I < XY.Num(); ++I)
+		{
+			const TArray<TSharedPtr<FJsonValue>>& Q = XY[I]->AsArray();
+			Axis.Add(FVector(Q[0]->AsNumber() * 100.0, -Q[1]->AsNumber() * 100.0, Zs[I]->AsNumber() * 100.0));
+		}
+		for (int32 I = 0; I + 1 < Axis.Num(); ++I)
+		{
+			const FVector D = (Axis[I + 1] - Axis[I]).GetSafeNormal2D();
+			const FVector N(-D.Y * Half, D.X * Half, 0.0);
+			AddTri(1, Axis[I] - N, Axis[I] + N, Axis[I + 1] + N);
+			AddTri(1, Axis[I] - N, Axis[I + 1] + N, Axis[I + 1] - N);
+		}
+		++Rivers;
+	}
+	const TCHAR* Slots[GroupCount] = {TEXT("Lake"), TEXT("River")};
+	UMaterialInterface* Materials[GroupCount] = {LakeMaterial, RiverMaterial};
+	for (TPair<FIntPoint, FCellMesh>& Pair : Cells)
+	{
+		Meshes.Add(WriteMesh(PackageFolder, FString::Printf(TEXT("SM_Water_%d_%d"), Pair.Key.X, Pair.Key.Y), Pair.Value, 2, Materials, Slots, 1000.f));
+		OutLocations.Add(CenterOf(Pair.Key));
+	}
+	UE_LOG(LogTemp, Log, TEXT("Agua: %d lagunas y lagos, %d ríos y arroyos, en %d mallas"), Lakes, Rivers, Meshes.Num());
+	return Meshes;
+}
+
+int32 UGeoImportLibrary::ConfigureWorldPartitionStreaming(UObject* WorldContextObject, float CellSizeM, float LoadingRangeM)
+{
+	UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	UWorldPartition* Partition = World ? World->GetWorldPartition() : nullptr;
+	if (!Partition)
+	{
+		return 0;
+	}
+	// El "RuntimeHash" del World Partition (propiedad privada: por reflexión).
+	const FObjectProperty* HashProp = FindFProperty<FObjectProperty>(UWorldPartition::StaticClass(), TEXT("RuntimeHash"));
+	UObject* Hash = HashProp ? HashProp->GetObjectPropertyValue_InContainer(Partition) : nullptr;
+	if (!Hash)
+	{
+		return 0;
+	}
+	Partition->Modify();
+	Hash->Modify();
+	const int64 CellCm = static_cast<int64>(CellSizeM * 100.0);
+	const int64 RangeCm = static_cast<int64>(LoadingRangeM * 100.0);
+	// Pone un número en una propiedad de cualquier tipo numérico. Ejemplo: "CellSize" (uint32) = 400000.
+	auto SetNumber = [](UStruct* Type, void* Container, const TCHAR* Name, int64 Value)
+	{
+		if (FNumericProperty* Prop = FindFProperty<FNumericProperty>(Type, Name))
+		{
+			void* Ptr = Prop->ContainerPtrToValuePtr<void>(Container);
+			if (Prop->IsFloatingPoint())
+			{
+				Prop->SetFloatingPointPropertyValue(Ptr, static_cast<double>(Value));
+			}
+			else
+			{
+				Prop->SetIntPropertyValue(Ptr, Value);
+			}
+			return true;
+		}
+		return false;
+	};
+	int32 Changed = 0;
+	// Runtime Hash Set (mapas nuevos de UE 5.8): RuntimePartitions[i].MainLayer (objeto).
+	if (FArrayProperty* Parts = FindFProperty<FArrayProperty>(Hash->GetClass(), TEXT("RuntimePartitions")))
+	{
+		FScriptArrayHelper Array(Parts, Parts->ContainerPtrToValuePtr<void>(Hash));
+		const FStructProperty* Inner = CastField<FStructProperty>(Parts->Inner);
+		for (int32 I = 0; Inner && I < Array.Num(); ++I)
+		{
+			if (const FObjectProperty* LayerProp = FindFProperty<FObjectProperty>(Inner->Struct, TEXT("MainLayer")))
+			{
+				if (UObject* Layer = LayerProp->GetObjectPropertyValue_InContainer(Array.GetRawPtr(I)))
+				{
+					Layer->Modify();
+					const bool bCell = SetNumber(Layer->GetClass(), Layer, TEXT("CellSize"), CellCm);
+					const bool bRange = SetNumber(Layer->GetClass(), Layer, TEXT("LoadingRange"), RangeCm);
+					Changed += (bCell || bRange) ? 1 : 0;
+					UE_LOG(LogTemp, Log, TEXT("World Partition: %s celda %s, radio %s"), *Layer->GetName(),
+						bCell ? TEXT("cambiada") : TEXT("-"), bRange ? TEXT("cambiado") : TEXT("-"));
+				}
+			}
+		}
+	}
+	// Spatial Hash (mapas viejos): Grids[i].CellSize / LoadingRange.
+	if (FArrayProperty* Grids = FindFProperty<FArrayProperty>(Hash->GetClass(), TEXT("Grids")))
+	{
+		FScriptArrayHelper Array(Grids, Grids->ContainerPtrToValuePtr<void>(Hash));
+		const FStructProperty* Inner = CastField<FStructProperty>(Grids->Inner);
+		for (int32 I = 0; Inner && I < Array.Num(); ++I)
+		{
+			const bool bCell = SetNumber(Inner->Struct, Array.GetRawPtr(I), TEXT("CellSize"), CellCm);
+			const bool bRange = SetNumber(Inner->Struct, Array.GetRawPtr(I), TEXT("LoadingRange"), RangeCm);
+			Changed += (bCell || bRange) ? 1 : 0;
+		}
+	}
+	World->GetWorldSettings()->MarkPackageDirty();
+	Hash->MarkPackageDirty();
+	UE_LOG(LogTemp, Log, TEXT("World Partition (%s): %d grillas con celdas de %.0f m y carga a %.0f m"),
+		*Hash->GetClass()->GetName(), Changed, CellSizeM, LoadingRangeM);
+	return Changed;
 }

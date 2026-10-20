@@ -1,6 +1,6 @@
 // GeoReference.h
-// Dice DÓNDE de la Argentina queda un mapa del juego: cada mapa de región (p. ej. L_Region_RN8)
-// tiene uno, con la proyección con la que se generó (Tools/GeoPipeline, D-040) y los mojones de
+// Dice DÓNDE de la Argentina queda un mapa del juego: cada mapa (de región, como L_Region_RN8, o
+// de provincia, como L_BuenosAires con todas sus rutas: D-051) tiene uno, con la proyección con la que se generó (Tools/GeoPipeline, D-040) y los mojones de
 // su ruta. Con eso convierte una posición del juego en longitud/latitud y en "km de ruta".
 // Ejemplo: el camión en (-4.912.000, -2.110.000, 30) cm -> lon -59,47, lat -34,25 -> "RN 8, km 112".
 // Un mapa sin GeoReference (como L_Proto_Depot, el de pruebas) no tiene ubicación real.
@@ -23,6 +23,10 @@ struct FGeoKmPost
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Geo")
 	FVector2D XY = FVector2D::ZeroVector;
+
+	/** Ruta del mojón (un mapa de provincia tiene varias). Vacío = la RouteRef del mapa. Ejemplo: "RN 188". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Geo")
+	FString Route;
 };
 
 UCLASS()
@@ -49,6 +53,13 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category="Geo")
 	bool FindNearestKmPost(const FVector& WorldLocation, int32& OutKm, float& OutMeters) const;
+
+	/**
+	 * Igual, con la ruta del mojón (en un mapa con varias rutas, D-051).
+	 * Ejemplo: cerca de Junín -> OutRoute "RN 188", OutKm 158, OutMeters 420.
+	 */
+	UFUNCTION(BlueprintPure, Category="Geo")
+	bool FindNearestRouteKm(const FVector& WorldLocation, FString& OutRoute, int32& OutKm, float& OutMeters) const;
 
 	/** Nombre de la región. Ejemplo: "RN 8 Pilar - Pergamino". */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Geo")

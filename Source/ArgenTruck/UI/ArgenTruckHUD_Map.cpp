@@ -175,7 +175,18 @@ void AArgenTruckHUD::DrawCountryMap()
 	{
 		DrawPolyline(Ring.Points, Fade(CoastLine), 1.5f);
 	}
-	const FString MyRoute = Geo ? Geo->RouteRef : FString();
+	// La ruta "de acá" (naranja): la del mojón más cercano al jugador (en la provincia hay varias).
+	FString MyRoute = Geo ? Geo->RouteRef : FString();
+	if (const APawn* Me = GetOwningPawn(); Geo && Me)
+	{
+		int32 NearKm = 0;
+		float NearMeters = 0.f;
+		FString NearRoute;
+		if (Geo->FindNearestRouteKm(Me->GetActorLocation(), NearRoute, NearKm, NearMeters))
+		{
+			MyRoute = NearRoute;
+		}
+	}
 	const float RouteWidth = FMath::Clamp(1.f + MapZoomShown * 0.12f, 1.f, 4.f);
 	for (const FMapRoute& Route : CountryMap->Routes)
 	{
@@ -256,9 +267,10 @@ void AArgenTruckHUD::DrawCountryMap()
 		TArray<FString> Parts;
 		int32 Km = 0;
 		float Meters = 0.f;
-		if (Geo->FindNearestKmPost(Pawn->GetActorLocation(), Km, Meters) && Meters < 1500.f)
+		FString Route;
+		if (Geo->FindNearestRouteKm(Pawn->GetActorLocation(), Route, Km, Meters) && Meters < 1500.f)
 		{
-			Parts.Add(FString::Printf(TEXT("%s, km %d"), *Geo->RouteRef, Km));
+			Parts.Add(FString::Printf(TEXT("%s, km %d"), *Route, Km));
 		}
 		const FString Province = CountryMap->FindProvince(PlayerLonLat);
 		if (!Province.IsEmpty())

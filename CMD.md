@@ -13,5 +13,9 @@ ArgenTruck.Clima Lluvia suave - Con "suave" al final, el tiempo cambia de a poco
 ArgenTruck.Rayo 1 - 1: cercano | 5: para escuchar como tarda el trueno
 ArgenTruck.GotasPantalla 0 - Apaga las gotas de lluvia en la pantalla (1 las vuelve a prender)
 
+# Rendimiento
+ArgenTruck.FPS 0 - Oculta el contador de cuadros por segundo de abajo a la derecha (1 lo vuelve a mostrar)
+  "58 FPS   17,2 ms   peor 31 ms": promedio del último medio segundo y el cuadro más lento (los tirones)
+
 # Teclado
 ArgenTruck.MostrarTeclas 1 - Muestra en pantalla el nombre de cada tecla que apretás (0 lo apaga). Sirve si ´ o + no hacen nada en tu teclado

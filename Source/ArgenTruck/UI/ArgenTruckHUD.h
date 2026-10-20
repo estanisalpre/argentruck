@@ -72,6 +72,24 @@ private:
 	/** El subsistema de trabajos (o nullptr). */
 	const class UJobSubsystem* Jobs() const;
 
+	/**
+	 * Cuadros por segundo, abajo a la derecha (para medir el rendimiento mientras se juega).
+	 * Se recalcula cada medio segundo con el reloj real (no el del juego).
+	 * Ejemplo: "58 FPS   17,2 ms   peor 31 ms" en verde; bajo 30 FPS en amarillo y bajo 20 en rojo.
+	 * Se apaga con ArgenTruck.FPS 0 en la consola.
+	 */
+	void DrawFps();
+
+	/** Medición de los cuadros: inicio de la ventana de medio segundo, cuadros contados, cuadro más lento. */
+	double FpsWindowStart = 0.0;
+	double FpsLastFrame = 0.0;
+	int32 FpsFrames = 0;
+	double FpsWorstFrame = 0.0;
+
+	/** Lo que se muestra (resultado de la última ventana). */
+	float FpsShown = 0.f;
+	float FpsWorstMsShown = 0.f;
+
 	/** Escribe un texto centrado horizontalmente a la altura Y (en píxeles). */
 	void DrawCenteredText(const FText& Text, float Y, const FLinearColor& Color);
 };

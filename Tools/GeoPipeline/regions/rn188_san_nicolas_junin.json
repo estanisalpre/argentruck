@@ -1,0 +1,65 @@
+{
+  "_comment": "Fase 7.0.1 (D-051): RN 188 de San Nicolás a Junín (pasa por Pergamino, que ya es de la RN 8: no se repite).",
+  "id": "RN188N",
+  "name": "RN 188 San Nicolás - Junín",
+  "osm_date": "261014",
+  "route": {
+    "ref": "RN188",
+    "osm_relation": 1770473,
+    "cod_ruta": "0188",
+    "km_from": 1,
+    "km_to": 150
+  },
+  "corridor_m": 2000,
+  "highways": [
+    "motorway",
+    "motorway_link",
+    "trunk",
+    "trunk_link",
+    "primary",
+    "primary_link",
+    "secondary",
+    "secondary_link",
+    "tertiary",
+    "tertiary_link",
+    "unclassified"
+  ],
+  "default_lanes": {
+    "motorway": 2,
+    "trunk": 2,
+    "primary": 2,
+    "secondary": 2,
+    "tertiary": 2,
+    "unclassified": 2,
+    "motorway_link": 1,
+    "trunk_link": 1,
+    "primary_link": 1,
+    "secondary_link": 1,
+    "tertiary_link": 1,
+    "residential": 2,
+    "living_street": 1
+  },
+  "default_surface": {
+    "unclassified": "unpaved"
+  },
+  "towns": {
+    "_comment": "Pueblos y ciudades a menos de max_distance_m del recorrido: se agregan sus calles dentro de un círculo de radius_m según el tipo (D-045).",
+    "max_distance_m": 8000,
+    "radius_m": {
+      "city": 5000,
+      "town": 3000,
+      "village": 1200
+    },
+    "streets": [
+      "residential",
+      "living_street"
+    ]
+  },
+  "game": {
+    "_comment": "Solo la start_region del marco pone el camión (frames/buenos_aires.json).",
+    "start": {
+      "town": "Junín"
+    }
+  },
+  "frame": "buenos_aires"
+}

@@ -1,0 +1,212 @@
+[
+ {
+  "name": "San Nicolás de los Arroyos",
+  "place": "city",
+  "population": 133602,
+  "lonlat": [
+   -60.2165909,
+   -33.3277089
+  ],
+  "xy": [
+   -20166.0,
+   407396.7
+  ],
+  "radius_m": 5000,
+  "distance_m": 4289
+ },
+ {
+  "name": "Rojas",
+  "place": "town",
+  "population": 19766,
+  "lonlat": [
+   -60.7336808,
+   -34.1977548
+  ],
+  "xy": [
+   -67624.2,
+   310670.4
+  ],
+  "radius_m": 3000,
+  "distance_m": 1485
+ },
+ {
+  "name": "General Rojo",
+  "place": "village",
+  "population": 2464,
+  "lonlat": [
+   -60.2870035,
+   -33.4729766
+  ],
+  "xy": [
+   -26677.4,
+   391268.9
+  ],
+  "radius_m": 1200,
+  "distance_m": 241
+ },
+ {
+  "name": "Conesa",
+  "place": "village",
+  "population": 2066,
+  "lonlat": [
+   -60.3558532,
+   -33.5957269
+  ],
+  "xy": [
+   -33030.4,
+   377634.2
+  ],
+  "radius_m": 1200,
+  "distance_m": 58
+ },
+ {
+  "name": "Acevedo",
+  "place": "village",
+  "population": 1499,
+  "lonlat": [
+   -60.4437116,
+   -33.754036
+  ],
+  "xy": [
+   -41110.1,
+   360043.5
+  ],
+  "radius_m": 1200,
+  "distance_m": 106
+ },
+ {
+  "name": "Campos Salles",
+  "place": "village",
+  "population": 1093,
+  "lonlat": [
+   -60.2382088,
+   -33.4031072
+  ],
+  "xy": [
+   -22159.6,
+   399029.7
+  ],
+  "radius_m": 1200,
+  "distance_m": 182
+ },
+ {
+  "name": "Villa Riccio",
+  "place": "village",
+  "population": 1075,
+  "lonlat": [
+   -60.2939773,
+   -33.3644597
+  ],
+  "xy": [
+   -27359.7,
+   403302.9
+  ],
+  "radius_m": 1200,
+  "distance_m": 6911
+ },
+ {
+  "name": "Rafael Obligado",
+  "place": "village",
+  "population": 901,
+  "lonlat": [
+   -60.7838835,
+   -34.3596838
+  ],
+  "xy": [
+   -72113.1,
+   292673.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 2532
+ },
+ {
+  "name": "Guerrico",
+  "place": "village",
+  "population": 774,
+  "lonlat": [
+   -60.401507,
+   -33.6729353
+  ],
+  "xy": [
+   -37234.8,
+   369055.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 175
+ },
+ {
+  "name": "Villa Canto",
+  "place": "village",
+  "population": 627,
+  "lonlat": [
+   -60.2954149,
+   -33.3695313
+  ],
+  "xy": [
+   -27491.9,
+   402740.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 6670
+ },
+ {
+  "name": "Villa Campi",
+  "place": "village",
+  "population": 613,
+  "lonlat": [
+   -60.2984619,
+   -33.3610905
+  ],
+  "xy": [
+   -27778.1,
+   403675.4
+  ],
+  "radius_m": 1200,
+  "distance_m": 7470
+ },
+ {
+  "name": "Erézcano",
+  "place": "village",
+  "population": 434,
+  "lonlat": [
+   -60.3175807,
+   -33.5236691
+  ],
+  "xy": [
+   -29502.4,
+   385638.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 71
+ },
+ {
+  "name": "Villa Esperanza",
+  "place": "village",
+  "population": 386,
+  "lonlat": [
+   -60.2605569,
+   -33.4214663
+  ],
+  "xy": [
+   -24233.5,
+   396988.5
+  ],
+  "radius_m": 1200,
+  "distance_m": 572
+ },
+ {
+  "name": "Juan A. de la Peña",
+  "place": "village",
+  "population": 350,
+  "lonlat": [
+   -60.4879171,
+   -33.8312528
+  ],
+  "xy": [
+   -45165.3,
+   351460.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 49
+ }
+]

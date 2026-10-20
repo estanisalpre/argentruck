@@ -1,0 +1,92 @@
+[
+ {
+  "name": "Vedia",
+  "place": "village",
+  "population": 8827,
+  "lonlat": [
+   -61.5420704,
+   -34.497864
+  ],
+  "xy": [
+   -141633.5,
+   276543.4
+  ],
+  "radius_m": 1200,
+  "distance_m": 964
+ },
+ {
+  "name": "Juan Bautista Alberdi",
+  "place": "village",
+  "population": 3404,
+  "lonlat": [
+   -61.8103534,
+   -34.4408829
+  ],
+  "xy": [
+   -166390.2,
+   282457.0
+  ],
+  "radius_m": 1200,
+  "distance_m": 1872
+ },
+ {
+  "name": "Leandro N. Alem",
+  "place": "village",
+  "population": 2468,
+  "lonlat": [
+   -61.3912955,
+   -34.5194325
+  ],
+  "xy": [
+   -127751.4,
+   274351.3
+  ],
+  "radius_m": 1200,
+  "distance_m": 1508
+ },
+ {
+  "name": "Diego de Alvear",
+  "place": "village",
+  "population": 2051,
+  "lonlat": [
+   -62.1281853,
+   -34.3726554
+  ],
+  "xy": [
+   -195765.7,
+   289459.2
+  ],
+  "radius_m": 1200,
+  "distance_m": 2768
+ },
+ {
+  "name": "Iriarte",
+  "place": "village",
+  "population": 811,
+  "lonlat": [
+   -61.929319,
+   -34.4163097
+  ],
+  "xy": [
+   -177377.7,
+   284981.6
+  ],
+  "radius_m": 1200,
+  "distance_m": 1803
+ },
+ {
+  "name": "Alberdi Viejo",
+  "place": "village",
+  "population": 318,
+  "lonlat": [
+   -61.8463201,
+   -34.4418945
+  ],
+  "xy": [
+   -169694.2,
+   282285.1
+  ],
+  "radius_m": 1200,
+  "distance_m": 1114
+ }
+]

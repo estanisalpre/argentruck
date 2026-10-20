@@ -1,12 +1,13 @@
 """Prueba (D-044): cargar una partida con el camión BAJO TIERRA (grabada antes de que el mapa tuviera
 relieve) tiene que dejarlo sobre la superficie, sin caer. Usa la partida que haya en
-Saved/SaveGames/Partida_L_Region_RN8.sav (respaldarla antes).
+Saved/SaveGames/Partida_L_BuenosAires.sav: RESPALDARLA ANTES en Saved/SaveBackup/ y devolverla
+después (la prueba la pisa al salir; es la partida del usuario).
 Ejecutar con: Tools/Scripts/editor_python.sh Tools/EditorPython/check_underground_load.py --gui-tick
 Salida: UNDERGROUND ... y UNDERGROUND_RESULT OK / FALLA.
 """
 import unreal
 
-MAP_PATH = "/Game/ArgenTruck/Maps/Regions/L_Region_RN8"
+MAP_PATH = "/Game/ArgenTruck/Maps/Provinces/L_BuenosAires"   # el mapa de la provincia (D-051)
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 st = {"started": False, "t": 0.0, "handle": None}
 

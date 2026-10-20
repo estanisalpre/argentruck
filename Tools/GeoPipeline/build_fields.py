@@ -23,6 +23,7 @@ import argparse
 import json
 import math
 import os
+import re
 import time
 
 import numpy as np
@@ -39,8 +40,9 @@ WEED_START_M = 12.0       # pasto cortado hasta acá desde el borde de la calzad
 FIELD_MARGIN_M = 3.0      # orilla sin cultivo del lado de adentro del alambrado
 URBAN_BUFFER_M = 50.0     # el pueblo empieza a esto de la última manzana
 MIN_FENCE_M = 24.0        # alambrados más cortos que esto no se ponen (restos entre cruces)
-GATE_MARGIN_M = 0.5
-URBAN_FADE_M = 20.0       # en la máscara del suelo, el campo empieza a esto de la orilla del pueblo       # el alambrado de un camino se corta apenas dentro de la zona de camino del otro
+GATE_MARGIN_M = 0.5       # el alambrado de un camino se corta apenas dentro de la zona de camino del otro
+URBAN_FADE_M = 20.0       # en la máscara del suelo, el campo empieza a esto de la orilla del pueblo
+ZONE_SCALE = 50           # en fieldzones.png cada zona va multiplicada (para verla): 0, 50, ..., 250
 
 
 def log(msg):
@@ -103,6 +105,28 @@ def make_groups(edges, profiles):
     return out
 
 
+def rasterize_polys(polys, wx0, wy1, px, nx, ny):
+    """Píxeles (centro) dentro de alguno de los polígonos."""
+    from matplotlib.path import Path
+    mask = np.zeros((ny, nx), dtype=bool)
+    wx1, wy0 = wx0 + nx * px, wy1 - ny * px
+    for poly in polys:
+        minx, miny, maxx, maxy = poly.bounds
+        if maxx < wx0 or minx > wx1 or maxy < wy0 or miny > wy1:
+            continue
+        a0, a1 = max(0, int((minx - wx0) / px)), min(nx, int((maxx - wx0) / px) + 1)
+        b0, b1 = max(0, int((wy1 - maxy) / px)), min(ny, int((wy1 - miny) / px) + 1)
+        if a1 <= a0 or b1 <= b0:
+            continue
+        cc, rr = np.meshgrid(np.arange(a0, a1), np.arange(b0, b1))
+        pts = np.column_stack([wx0 + (cc.ravel() + 0.5) * px, wy1 - (rr.ravel() + 0.5) * px])
+        inside = Path(np.asarray(poly.exterior.coords)).contains_points(pts).reshape(cc.shape)
+        for hole in poly.interiors:
+            inside &= ~Path(np.asarray(hole.coords)).contains_points(pts).reshape(cc.shape)
+        mask[b0:b1, a0:a1] |= inside
+    return mask
+
+
 def fields_window(groups, urban_polys, x0, y1, px, r0, r1, c0, c1, margin):
     """Distancias (m) en un bloque de filas r0..r1 y columnas c0..c1, calculadas con `margin`
     píxeles de más alrededor (así un camino justo afuera del bloque igual cuenta).
@@ -129,25 +153,13 @@ def fields_window(groups, urban_polys, x0, y1, px, r0, r1, c0, c1, margin):
         start = min(WEED_START_M, max(2.0, (reach - hw) * 0.4))
         ws = np.where(closer, np.float32(start), ws)
         del d, de, closer
-    urban_mask = np.zeros((ny, nx), dtype=bool)
-    from matplotlib.path import Path
-    for poly in urban_polys:
-        minx, miny, maxx, maxy = poly.bounds
-        if maxx < wx0 or minx > wx1 or maxy < wy0 or miny > wy1:
-            continue
-        a0, a1 = max(0, int((minx - wx0) / px)), min(nx, int((maxx - wx0) / px) + 1)
-        b0, b1 = max(0, int((wy1 - maxy) / px)), min(ny, int((wy1 - miny) / px) + 1)
-        if a1 <= a0 or b1 <= b0:
-            continue
-        cc, rr = np.meshgrid(np.arange(a0, a1), np.arange(b0, b1))
-        pts = np.column_stack([wx0 + (cc.ravel() + 0.5) * px, wy1 - (rr.ravel() + 0.5) * px])
-        urban_mask[b0:b1, a0:a1] |= Path(np.asarray(poly.exterior.coords)).contains_points(pts).reshape(cc.shape)
+    urban_mask = rasterize_polys(urban_polys, wx0, wy1, px, nx, ny)
     urban_d = distance_m(urban_mask, px)
     crop = (slice(margin, margin + r1 - r0), slice(margin, margin + c1 - c0))
     return edge_d[crop], np.maximum(row_d[crop], 0.0), urban_d[crop], ws[crop]
 
 
-def fence_lines(edges, profiles, urban):
+def fence_lines(edges, profiles, urban, water=None):
     """Alambrados: el eje de cada camino corrido a fence_offset_m a cada lado, menos la zona de
     camino de los demás (cruces y entradas) y menos los pueblos."""
     fenced, cuts = {}, []
@@ -161,7 +173,7 @@ def fence_lines(edges, profiles, urban):
         cuts.append(line.buffer(fence - GATE_MARGIN_M))
         if not e.get("bridge"):
             fenced.setdefault(fence, []).append(line)
-    blocked = unary_union(cuts + ([urban] if urban is not None else []))
+    blocked = unary_union(cuts + ([urban] if urban is not None else []) + ([water.buffer(3.0)] if water is not None else []))
     pieces = []
     for fence, lines in fenced.items():
         merged = linemerge(lines)
@@ -189,6 +201,8 @@ def main():
     out_dir = os.path.join(ROOT, "SourceArt", "Geo", cfg["id"])
     load = lambda name: json.load(open(os.path.join(out_dir, name), encoding="utf-8"))
     roads, terrain, towns = load("roads.json"), load("terrain.json"), load("towns_geom.json")
+    detail_m = terrain["detail_cell_m"]
+    own_keys = np.array([c[1] * 1000003 + c[0] for c in terrain["detail_cells"]], dtype=np.int64)   # celdas (x, y) -> clave
     profiles = load_profiles()
     edges = roads["edges"]
 
@@ -197,8 +211,18 @@ def main():
     urban = unary_union([b.buffer(URBAN_BUFFER_M) for b in blocks if b.is_valid]) if blocks else None
     log(f"pueblos: {len(blocks)} manzanas")
 
+    # Agua (build_water.py, D-051): ni plantas ni alambrado dentro de lagunas y ríos.
+    water, water_polys = None, []
+    if os.path.isfile(os.path.join(out_dir, "water.json")):
+        wj = load("water.json")
+        lakes = [Polygon(l["pts"]).buffer(0) for l in wj["lakes"]]
+        rivers = [LineString(r["xy"]).buffer(r["width_m"] / 2.0 + 2.0) for r in wj["rivers"] if len(r["xy"]) > 1]
+        water = unary_union(lakes + rivers)
+        water_polys = list(water.geoms) if hasattr(water, "geoms") else [water]
+        log(f"agua: {len(lakes)} lagunas y {len(rivers)} cursos (sin plantas ni alambrado)")
+
     # Alambrados.
-    fences = fence_lines(edges, profiles, urban)
+    fences = fence_lines(edges, profiles, urban, water)
     km = sum(LineString(f).length for f in fences) / 1000.0
     with open(os.path.join(out_dir, "fences.json"), "w", encoding="utf-8") as f:
         json.dump({"format": "polilíneas [x, y] en metros locales (x este, y norte)", "lines": fences}, f)
@@ -234,15 +258,25 @@ def main():
                     zone[inside & (edge_d >= ws)] = 1
                     zone[inside & (edge_d < ws)] = 0
                     zone[urban_d <= 0.0] = 4
-                    counts += np.bincount(zone.ravel(), minlength=5)[:5]
-                    out[r0:r1, c0:c1] = zone * 60
+                    if water_polys:
+                        zone[rasterize_polys(water_polys, x0 + c0 * px, y1 - r0 * px, px, c1 - c0, r1 - r0)] = 0   # agua: nada
+                    # Afuera de las celdas de detalle de ESTA región (horizonte, u otra región del
+                    # mismo marco: D-051): sin plantas.
+                    rows_y = y1 - (np.arange(r0, r1) + 0.5) * px
+                    cols_x = x0 + (np.arange(c0, c1) + 0.5) * px
+                    cy = np.floor(rows_y / detail_m).astype(np.int64)
+                    cx = np.floor(cols_x / detail_m).astype(np.int64)
+                    own = np.isin(cy[:, None] * 1000003 + cx[None, :], own_keys)
+                    zone[~own] = 5
+                    counts += np.bincount(zone.ravel(), minlength=6)[:5]
+                    out[r0:r1, c0:c1] = zone * ZONE_SCALE
                 del edge_d, row_d, urban_d, ws
         if name == "mask":
             Image.fromarray(out, "L").save(os.path.join(out_dir, "fieldmask.png"))
             meta["mask"] = {"file": "fieldmask.png", "px_m": px, "nx": nx, "ny": ny}
         else:
             Image.fromarray(out, "L").save(os.path.join(out_dir, "fieldzones.png"))
-            meta["zones"] = {"file": "fieldzones.png", "px_m": px, "nx": nx, "ny": ny, "codes": "valor / 60: 0 banquina, 1 yuyos, 2 orilla, 3 lote, 4 pueblo"}
+            meta["zones"] = {"file": "fieldzones.png", "px_m": px, "nx": nx, "ny": ny, "codes": f"valor / {ZONE_SCALE}: 0 banquina, 1 yuyos, 2 orilla, 3 lote, 4 pueblo, 5 afuera (horizonte u otra región)", "scale": ZONE_SCALE}
             log("zonas (% del área): " + ", ".join(f"{k}: {v / counts.sum() * 100:.1f}" for k, v in enumerate(counts)))
         del out
     with open(os.path.join(out_dir, "fieldmask.json"), "w", encoding="utf-8") as f:
@@ -251,7 +285,7 @@ def main():
     # Informe: la sección del campo se reemplaza (no se repite al volver a correr).
     report = os.path.join(out_dir, "report.md")
     text = open(report, encoding="utf-8").read() if os.path.isfile(report) else ""
-    text = text.split("\n## Campo (build_fields.py)")[0].rstrip("\n") + "\n"
+    text = re.sub(r"\n## Campo \(build_fields\.py\).*?(?=\n## |\Z)", "", text, flags=re.S).rstrip("\n") + "\n"
     text += (f"\n## Campo (build_fields.py)\n\n- Alambrados: {len(fences)} tramos, {km:.1f} km.\n"
              f"- Zonas cada {ZONE_PX_M:.0f} m (fieldzones.png) y máscara del suelo cada {MASK_PX_M:.0f} m (fieldmask.png).\n")
     with open(report, "w", encoding="utf-8") as f:

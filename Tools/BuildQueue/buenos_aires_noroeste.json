@@ -1,0 +1,14 @@
+{
+  "_comment": "Arma DE CERO el mapa de la provincia con el noroeste (7.0.1: siete regiones) desde los datos versionados en SourceArt/Geo (D-053). Para una PC recién clonada o para rehacer todo. Primero la región de arranque (RN 188, Junín): crea L_BuenosAires y pone el camión. Unos 45-60 min.",
+  "name": "buenos_aires_noroeste",
+  "test": true,
+  "regions": [
+    {"region": "rn188_junin_lincoln", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn8_pilar_pergamino", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn188_san_nicolas_junin", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn7_lujan_junin", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn7_junin_limite", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn188_lincoln_limite", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]},
+    {"region": "rn8_pergamino_limite", "pipeline": [], "stages": ["terrain", "roads", "towns", "water", "field", "globals"]}
+  ]
+}

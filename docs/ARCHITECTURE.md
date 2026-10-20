@@ -43,7 +43,7 @@ Characters/                Personaje a pie (conductor)
 Interaction/               IInteractable (interfaz), UInteractionComponent (rayo desde los ojos)
 Vehicles/      (Fase 1-2)  ATruckVehicle (pawn del camión); Fase 2: Engine/, Transmission/, Brakes/; Trailer/ (Fase 3)
 Gameplay/      (Fase 4+)   Jobs/, Cargo/, Economy/, Needs/, Weather/, Traffic/, Documentation/
-UI/                        AArgenTruckHUD (HUD provisional en Canvas); a futuro, clases base de widgets
+UI/                        AArgenTruckHUD (HUD provisional en Canvas, con contador de FPS: `ArgenTruck.FPS`); a futuro, clases base de widgets
 ```
 
 Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Third Person:
@@ -67,6 +67,9 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `ADayNightCycle` (`World/`) | Reloj y calendario del juego (fecha desde 1/1/2026, hora, escala, estación) y sol real (NOAA), luna, exposición y niebla (D-031, D-032) | — |
 | `AWeatherSystem` / `UWeatherSpec` / `FClimateMonth` (`World/`) | Clima: estado del tiempo sorteado por mes (datos SMN), temperatura, nubes, luz y gris; telón de lluvia, relámpagos y viento con ráfagas (D-033, D-034) | Efectos en el camión (piso mojado, viento lateral). |
 | `UWeatherSoundComponent` (`World/`) | Lluvia y truenos sintetizados (provisorio) (D-034) | Grabaciones reales. |
+| `AKmPost` (`World/`) | Mojón cada 1 km exacto: placa con la ruta y el km, de los dos lados (D-047) | Carteles de distancia. |
+| `AFieldDressing` / `UFieldDressingSpec` / `UFieldZoneMap` / `FieldLots.h` (`World/`) | Campo vivo alrededor del jugador: cultivos en hileras por lote, yuyos y grupos de plantas, según las zonas de la región y el mismo sorteo de lotes que el material del suelo (D-050) | Cultivos según la estación, animales. |
+| `UGeoImportLibrary` (módulo ArgenTruckEditor) | Lo que Python no puede: mallas de rutas, terreno, pueblos y agua, casas y alambrados instanciados, zonas del campo, grilla de World Partition (D-040 a D-053) | Más tipos de obra (túneles, puentes grandes). |
 | `AHotelDesk` (`Gameplay/Needs/`) | Recepción del hotel: cobra y hace dormir (D-030); la cucheta (H) la maneja el PlayerController | — |
 | `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida (versión 7): plata, camión y gasoil, jugador y necesidades, trabajo con su carta de porte, reloj y clima (D-027, D-036) | — |
 | `UVehicleLightsComponent` / `UVehicleLightsSpec` (`Vehicles/Lights/`) | Luces y limpiaparabrisas de cualquier vehículo desde su Data Asset (D-035) | — |
@@ -135,11 +138,43 @@ Es un mapa clásico (sin World Partition): es chico y se edita más rápido así
 | Comportamiento en mundo *(previsto)* | Functional Tests en `Maps/Tests/` | Entrar/salir del camión, estabilidad del remolque. |
 | Validación manual | Play In Editor en `L_Proto_Depot` | Criterios de aceptación de cada etapa (ver ROADMAP.md). |
 
-## Pipeline geográfico (Fase 7)
+## Pipeline geográfico y mapa de la provincia (Fase 7)
 
-`Tools/GeoPipeline/` (Python en WSL con `uv`, fuera de Unreal) convierte datos abiertos en un
-formato propio por región (`SourceArt/Geo/<región>/`): grafo de rutas, mojones, informe. Cada
-región tiene su proyección local (D-040). Un importador de editor (etapas 2-3) lo convierte en
-el mapa `Maps/Regions/L_Region_<región>`. Formato en `Tools/GeoPipeline/README.md`.
-Mapas reales: `setup_region.py` arma `Maps/Regions/L_Region_<región>` con
-`UGeoImportLibrary::BuildRoadMeshes` (rutas como mallas por celdas de 2 km) y un `AGeoReference`.
+**Datos → formato propio** (`Tools/GeoPipeline/`, Python en WSL con `uv`, fuera de Unreal). Por
+región (un corredor de ruta, `regions/<región>.json`) escribe en `SourceArt/Geo/<id>/`, en este
+orden:
+1. `build_roads.py`: grafo de rutas de OSM, mojones y validación contra Vialidad.
+2. `build_terrain.py`: relieve de Copernicus, terraplenes y puentes.
+3. `build_towns.py`: manzanas, edificios y casas.
+4. `build_water.py`: lagunas y ríos; hunde el suelo bajo las lagunas.
+5. `build_fields.py`: alambrados y zonas del campo.
+
+Formato en `Tools/GeoPipeline/README.md`.
+
+**Marco común** (`frames/buenos_aires.json`, D-051): todas las regiones de la provincia comparten
+una proyección y un origen, así conviven en un solo mapa. Cada celda de terreno, cada camino de
+OSM y cada pueblo lo arma UNA región (`SourceArt/Geo/_BuenosAires/cells.json`, `owners.json`): una
+región nueva se corre DESPUÉS de las que ya están.
+
+**Un solo mapa con World Partition**: `Maps/Provinces/L_BuenosAires`.
+- Celdas de carga de 4 km, cargadas a menos de 8 km del jugador; el horizonte siempre cargado.
+- Cada región en su carpeta `Regions/<id>` (terreno, rutas, pueblos, agua, campo, mojones).
+- Globales y siempre cargados: cielo, reloj y clima, `AGeoReference` (con los mojones de todas
+  las rutas), el camión, el jugador y los `AFieldDressing` (campo vivo, generado alrededor del
+  jugador).
+
+**Armado en Unreal por etapas** (D-053):
+- `setup_region.py` con `STAGE` = `terrain` | `roads` | `towns` | `water` | `field` | `globals`.
+  Cada etapa corre en su sesión del editor y arma sus mallas en una carpeta nueva con fecha
+  (`World/Regions/<id>/Roads_<fecha>`). Las viejas se borran después de guardar el mapa: si algo
+  se cae, la región queda como estaba.
+- Lo que Python no puede hacer lo hace `UGeoImportLibrary` (módulo ArgenTruckEditor): mallas de
+  rutas, terreno, pueblos y agua, alambrados, zonas del campo y la grilla de World Partition.
+
+**Armador desatendido**: `Tools/Scripts/build_queue.ps1` (desde WSL, `build_queue.sh`). Corre del
+lado de Windows con una cola de `Tools/BuildQueue/` (pipeline y etapas por región), retoma,
+reintenta, prueba el mapa al final (`capture_province.py`) y deja un informe en `Saved/BuildQueue/`.
+
+**Qué va a git**: los datos (`SourceArt/Geo`), los scripts, los materiales, los modelos y los
+Data Assets. Lo generado (`World/Regions`, `Maps/Provinces` y sus actores) NO va: se rearma con
+`Tools/BuildQueue/buenos_aires_noroeste.json`.

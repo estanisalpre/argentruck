@@ -1,5 +1,6 @@
 """Prueba con capturas del CAMPO (D-050) en la RN 188, con Play real.
-Correr con (después borrar Saved/SaveGames/Partida_L_Region_RN188.sav, que la prueba deja):
+Correr con (antes respaldar Saved/SaveGames/Partida_L_BuenosAires.sav en Saved/SaveBackup/ y
+devolverla después: la prueba la pisa al salir):
   Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick
 
   1. banquina   -> a pie en la banquina de la RN 188 (km 160), mirando el campo: pasto cortado,
@@ -18,7 +19,7 @@ import os
 
 import unreal
 
-MAP_PATH = "/Game/ArgenTruck/Maps/Regions/L_Region_RN188"
+MAP_PATH = "/Game/ArgenTruck/Maps/Provinces/L_BuenosAires"   # mapa de la provincia; el km 160 es de la RN 188
 GEO_DIR = os.path.join(unreal.Paths.project_dir(), "SourceArt", "Geo", "RN188")
 KM = 160
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -119,7 +120,12 @@ def step(delta):
     st["frames"] += 1
     f = st["frames"]
     pc = unreal.GameplayStatics.get_player_controller(w, 0)
-    dressing = (find(w, "FieldDressing") or [None])[0]
+    # En el mapa de la provincia hay un generador del campo por región (D-051): se suman todos.
+    dressings = find(w, "FieldDressing")
+    dressing = dressings[0] if dressings else None
+    plants = sum(d.get_instance_count() for d in dressings)
+    pending = sum(d.get_pending_tiles() for d in dressings)
+    stats = "; ".join(f"{d.get_actor_label().replace('FieldDressing_', '')}: {d.get_layer_stats()}" for d in dressings if d.get_instance_count() > 0) or "sin plantas"
     # Banquina derecha del km 160 (Unreal: X = x*100, Y = -y*100) y el "afuera" (hacia el campo).
     h = math.radians(POST["heading_deg"])
     fwd = (math.cos(h), -math.sin(h))            # sentido de la ruta en Unreal
@@ -133,8 +139,8 @@ def step(delta):
             clock = find(w, "DayNightCycle")[0]
             clock.set_time(clock.get_day(), 11.0)
             place(w, pc, px + out[0] * 200.0, py + out[1] * 200.0, out_yaw)
-        if f > 60 and dressing and dressing.get_pending_tiles() == 0:
-            check("generador", dressing.get_instance_count() > 1000, f"{dressing.get_instance_count()} plantas alrededor, 0 baldosas pendientes")
+        if f > 60 and dressings and pending == 0:
+            check("generador", plants > 1000, f"{plants} plantas alrededor, 0 baldosas pendientes ({stats})")
             st["ready"], st["frames"] = True, 0
         elif f > 2000:
             check("generador", False, "no terminó de armar las baldosas" if dressing else "no hay FieldDressing en el mapa")
@@ -173,8 +179,7 @@ def step(delta):
         settle = 200   # las baldosas nuevas alrededor de la cámara
     if f == settle:
         unreal.SystemLibrary.execute_console_command(w, "shot showui")
-        unreal.log(f"FIELDCAP foto {name}: {dressing.get_layer_stats() if dressing else '-'}, "
-                   f"{dressing.get_pending_tiles() if dressing else 0} baldosas pendientes")
+        unreal.log(f"FIELDCAP foto {name}: {stats}, {pending} baldosas pendientes")
     elif f >= settle + 15:
         if name == "arriba":
             pc.toggle_free_camera()

@@ -1,0 +1,23 @@
+{
+  "_comment": "Marco común de la provincia de Buenos Aires (D-051): todas las regiones que lo usan ('frame' en su JSON) comparten la proyección y el origen, así conviven en un solo mapa (L_BuenosAires). Transversal de Mercator centrada en el medio de la provincia: el error de escala en los bordes (~300 km del meridiano central) es ~+0,11 %. (0, 0) = lat -37, lon -60 (cerca de Olavarría/Tandil).",
+  "id": "BuenosAires",
+  "map": "L_BuenosAires",
+  "name": "Provincia de Buenos Aires",
+  "projection": {
+    "proj": "tmerc",
+    "lat_0": -37.0,
+    "lon_0": -60.0,
+    "k": 1.0,
+    "ellps": "WGS84",
+    "origin_lat": -37.0,
+    "origin_lon": -60.0,
+    "origin_easting_m": 0.0,
+    "origin_northing_m": 0.0
+  },
+  "horizon_cell_m": 10000.0,
+  "detail_cell_m": 2000.0,
+  "start_region": "RN188",
+  "_comment_start": "start_region: la región que pone el camión y el jugador al empezar (la de Junín).",
+  "skip_unpaved_roads": true,
+  "_comment_unpaved": "skip_unpaved_roads: los caminos de tierra rurales NO se arman (MVP, pedido del usuario 2026-10-19: ahorra mallas, alambrados y memoria). Las calles de los pueblos quedan aunque sean de tierra. Un camino de tierra puntual (p. ej. el de una empresa) se agrega a mano."
+}

@@ -283,8 +283,124 @@ Piloto: RN 8 Pilar → Pergamino (~150 km), franja de terreno de ~2 km por lado 
    - maíz, girasol, soja, trigo y colza en hileras, yuyos en la zona de camino y grupos de plantas,
      generados alrededor del jugador mientras se maneja;
    - lodo en los caminos de tierra.
-6. **Gameplay** sobre el mapa real (depósitos, acopio, estación, contratos entre ciudades).
-7. **Informe** para escalar al país.
+6. **Gameplay** sobre el mapa real: pasa a la **Fase 8** (después de la provincia).
+7. **Informe** para escalar al país: sale de la 7.0.0 (números medidos) y se completa al terminar
+   la provincia.
+
+### Fase 7.0 — Provincia de Buenos Aires completa (plan aprobado, D-051)
+
+Estado (2026-10-19):
+- **7.0.0 hecha**, revisada por script, pendiente de probar: marco común, `L_BuenosAires` con
+  World Partition, celdas, caminos y pueblos con dueño, agua de OSM, precisión lejos del origen.
+- **7.0.1 Noroeste**: siete regiones en el mismo mapa (RN 8 y RN 8 norte, RN 188 en tres tramos,
+  RN 7 y RN 7 oeste) más el agua corregida: opaca, quieta y con el suelo hundido (D-052).
+  Revisada por script (5/5). La RN 8 y la RN 7 Luján - Junín, que se habían caído por memoria, se
+  rehicieron con el armador por etapas (D-053, cola `701_arreglo`: 20 min, sin caídas).
+- **MVP aligerado (D-054, 2026-10-19)**: sin caminos de tierra rurales y agua apoyada en el suelo;
+  probado por el usuario en el editor. Contador de FPS en el HUD (`ArgenTruck.FPS`).
+- **Sigue: rendimiento** antes de sumar zonas: ~54 cuadros/s con 7 regiones (80-87 con una);
+  juntar los generadores del campo, perfilar, y prueba de cocinado (tamaño instalado, memoria,
+  cuadros/s). Recién después la 7.0.2.
+Detalle en D-051, "Implementación".
+
+Objetivo: toda la provincia (~307.000 km²) manejable a escala 1:1, con lo que ya funciona en la
+RN 8 y la RN 188:
+- rutas reales con su demarcación, puentes y distribuidores, y mojones;
+- relieve real (sierras de Tandilia y Ventania);
+- pueblos y ciudades conectados;
+- campo con alambrados, cultivos, yuyos y grupos de plantas.
+
+Lo nuevo de esta fase: **agua** (ríos, arroyos, lagos, lagunas, el Río de la Plata y el mar, con el
+pack de agua) y los puentes sobre ella. Se hace por zonas: **una subfase por zona, validada en el
+editor antes de pasar a la siguiente** (regla 1).
+
+Tamaño (medido en la RN 8: 2.400 km² con detalle = 136 MB en Unreal): la provincia es más de 100
+veces eso. NO entra en un mapa "todo cargado" como los de hoy (el editor ya usa 4,4 GB con la RN 188
+sola). Por eso la 7.0.0 cambia la base antes de sumar zonas.
+
+**7.0.0 — Base para la provincia** (técnica; sin zonas nuevas, se prueba con la RN 8 + la RN 188):
+- **Un solo mapa con World Partition**, `L_BuenosAires`: carga por celdas alrededor del jugador
+  y vistas lejanas simplificadas (HLOD). Lo generado ya va en celdas de 2 km, así que encaja.
+  Reemplaza a `L_Region_RN8` y `L_Region_RN188` cuando esté probado.
+- **Proyección única** para la provincia (se mide el error en los bordes; objetivo < 0,2 %) y
+  prueba de física lejos del origen: el camión a 400-500 km del centro del mapa.
+- **Pipeline por bloques** de unos 50 x 50 km, con margen: extracto de OSM recortado al límite
+  provincial; cada paso (rutas, relieve, pueblos, campo, agua) corre por bloque, porque WSL tiene
+  5 GB. Una zona nueva = sus bloques, sin rehacer los demás.
+- **Armado en Unreal por bloques**, en sesiones de editor separadas (memoria de 16 GB), sobre
+  el mismo mapa.
+- **Agua** (`build_water.py`, nuevo):
+  - de OSM: `natural=water` (lagos, lagunas), `waterway` (ríos, arroyos, canales, con un ancho
+    según el tipo), `natural=coastline` (mar y Río de la Plata);
+  - el suelo se hunde debajo del agua;
+  - mallas de agua con los materiales del pack WaterMaterials (lago, río con corriente, mar);
+  - los puentes que ya salen de OSM quedan sobre agua de verdad.
+- **Relieve donde se ve**: un nivel intermedio de terreno (cada 100 m) en las sierras, para que
+  se vean desde la ruta a 10-20 km.
+- **Qué caminos rurales entran**: decisión con números. Se mide un bloque de prueba con todos y
+  con menos (sin `track`), y se elige.
+- **Presupuestos medidos** en un bloque de prueba (100 x 100 km): disco por km², memoria del
+  editor y del juego, cuadros por segundo manejando, tiempo de generación. Con eso se
+  extrapola a la provincia y se decide la resolución de las celdas.
+- Antes, recomendado: archivo de paginación de Windows más grande (D-014). Hoy el editor se cae
+  al cargar mucho.
+
+**Zonas** (cada una: sus rutas nacionales y provinciales, ciudades y pueblos, campo, relieve y
+agua). Los números de ruta y los pueblos se confirman con OSM y los mojones al armar cada zona
+(regla 7: solo datos verificados):
+- **7.0.1 Noroeste agrícola**: une lo que ya hay. RN 8 (Pilar - Pergamino - límite con Santa Fe),
+  RN 188 (San Nicolás - Pergamino - Junín - Lincoln - General Villegas), RN 7 (Luján - San
+  Andrés de Giles - Chacabuco - Junín - límite). Ciudades: Pergamino, Junín, Chacabuco, Salto,
+  Rojas, Arrecifes, Lincoln, San Antonio de Areco. Agua: río Arrecifes, lagunas de Junín.
+- **7.0.2 Corredor del Paraná**: RN 9 / Panamericana (Campana, Zárate, Baradero, San Pedro,
+  Ramallo, San Nicolás) y RN 12 con el complejo Zárate - Brazo Largo. Agua: río Paraná y el
+  Delta. Puertos cerealeros (base para los trabajos de la Fase 8).
+- **7.0.3 Oeste**: RN 5 (Luján - Mercedes - Chivilcoy - Bragado - 9 de Julio - Pehuajó - Trenque
+  Lauquen - límite con La Pampa) y sus rutas provinciales transversales.
+- **7.0.4 Centro y cuenca del Salado**: RN 205 (Cañuelas - Lobos - Saladillo - 25 de Mayo -
+  Bolívar) y RN 3 (Cañuelas - Las Flores - Azul). Agua: río Salado y lagunas (Lobos, Monte).
+- **7.0.5 Costa atlántica**: RN 2 (La Plata - Chascomús - Dolores - Mar del Plata), RP 11 y los
+  balnearios; Mar del Plata como ciudad grande. Agua: el mar, la bahía de Samborombón, la laguna
+  de Chascomús y Mar Chiquita.
+- **7.0.6 Sudeste serrano**: RN 226 (Mar del Plata - Balcarce - Tandil - Olavarría), RN 3 (Azul -
+  Benito Juárez - Tres Arroyos), Necochea y el puerto de Quequén. Relieve: sierras de Tandilia.
+- **7.0.7 Sudoeste**: Bahía Blanca (puerto), RN 3 (Tres Arroyos - Bahía Blanca - Carmen de
+  Patagones), RN 33 (Trenque Lauquen - Pigüé - Bahía Blanca), RN 22 y RN 35. Relieve: Sierra de
+  la Ventana. Agua: lagunas encadenadas del oeste (Guaminí, Epecuén), río Colorado y río Negro.
+- **7.0.8 Gran Buenos Aires y La Plata**: la zona más pesada (millones de edificios): autopistas
+  de acceso, Camino del Buen Ayre, Buenos Aires - La Plata, Riccheri, Ezeiza - Cañuelas, puertos
+  de Dock Sud y La Plata, Mercado Central. Ciudades con más simplificación (barrios generados
+  desde manzanas, sin todos los edificios de OSM). La Ciudad de Buenos Aires no es provincia:
+  se decide en esta subfase si entra (por el puerto) o queda como borde.
+- **7.0.9 Cierre**: rutas provinciales y caminos que falten entre zonas; toda la provincia
+  conectada (como el "100 % conectado" de hoy), mapa M con lo construido, informe final (km, disco,
+  tiempos) para seguir con otras provincias.
+
+Validación de cada zona (como hasta ahora):
+- informe del pipeline: largo vs. mojones (< 1 %) y conectividad;
+- capturas por script;
+- prueba de manejo y cuadros por segundo;
+- `verify_project.py`;
+- prueba del usuario en el editor;
+- docs (D-0xx, ROADMAP, CLAUDE.md).
+
+## Fase 8 — Vida en la ruta: gameplay sobre el mapa real (después de la Fase 7.0)
+
+Se arma sobre la provincia ya construida; cada etapa se valida antes de la siguiente.
+1. **Escala de tiempo** (pendiente desde la 7.4): 1:1 o reloj acelerado, decidido manejando
+   distancias reales (p. ej. Junín - Bahía Blanca, unos 500 km).
+2. **Estaciones de servicio** en sus lugares reales (OSM `amenity=fuel`), con el surtidor y el
+   minimercado que ya existen. **Sin marcas reales** (regla 7): nombres y colores propios.
+3. **Paradores, hoteles y lugares para dormir** (OSM `tourism=hotel/motel`, paradores de ruta)
+   con el hotel y la cucheta que ya existen.
+4. **Empresas y lugares de carga**: acopios y silos (OSM `man_made=silo`, zonas industriales),
+   puertos cerealeros (San Nicolás, Zárate, Quequén, Bahía Blanca), mercados y fábricas. Nombres
+   ficticios.
+5. **Trabajos entre ciudades reales**: el tablero, la carta de porte y el cobro que ya existen,
+   con distancias, plazos y pagos según la ruta real; GPS / ruta sugerida en el mapa M.
+6. **Ruta argentina**: peajes y balanzas donde existen (solo con fuentes argentinas
+   verificadas), controles (ficticios, sin estigmatizar: regla 8) y carteles de distancia.
+7. **Después** (fases propias): tráfico, otras provincias, gastos y economía completa.
 
 Pendientes de la Fase 7: confirmar las licencias de datos.gob.ar e IGN; pantalla de créditos
 con las atribuciones (OSM, Copernicus).
