@@ -161,7 +161,7 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             ADayNightCycle (reloj y calendario: fecha, hora, sol real, luna, exposición),
                             AWeatherSystem + UWeatherSpec (DA_Weather) + FClimateMonth (DT_Climate_*, SMN),
                             UWeatherSoundComponent (lluvia y truenos sintetizados)
-  UI/                       AArgenTruckHUD (HUD provisional en Canvas; la tabla con la carta de
+  UI/                       AArgenTruckHUD (HUD provisional en Canvas, con contador de FPS; la tabla con la carta de
                             porte en ArgenTruckHUD_Clipboard.cpp)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input, interfaces de BP),
@@ -291,7 +291,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Hora 19:30`, `ArgenTruck.Escala 300` (reloj; 10 = normal), `ArgenTruck.Fecha 15/07`,
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
-  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.MostrarTeclas 1`
+  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD), `ArgenTruck.MostrarTeclas 1`
   (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
 - **Escala de luz no física** (sol de 10 lux): luces de vehículos con intensidad real se
   compensan con la luz del día (D-035). Si se pasa el mundo a escala física, revisar faros,
@@ -400,7 +400,9 @@ Provincia de Buenos Aires (D-051 a D-053, ROADMAP "Fase 7.0"): 7.0.0 hecha (L_Bu
 World Partition, marco común, agua opaca de OSM, suelo hundido bajo las lagunas). 7.0.1 Noroeste
 completa: siete regiones (RN 8 y RN 8 norte, RN 188 en tres tramos, RN 7 y RN 7 oeste); la RN 8 y
 la RN 7 se rehicieron con el armador por etapas (cola `701_arreglo`, 2026-10-19: todo bien, prueba
-de la provincia 5/5, `verify_project` OK). Revisado por script, pendiente de probar. Pendientes:
-cocinado de prueba (tamaño instalado y rendimiento), decidir si lo generado sale de git, y la 7.0.2.
+de la provincia 5/5, `verify_project` OK). MVP aligerado (D-054): sin caminos de tierra rurales,
+agua apoyada en el suelo; probado por el usuario (2026-10-19). Contador de FPS en el HUD (abajo a
+la derecha; `ArgenTruck.FPS 0` lo apaga). Sigue: **rendimiento** (~54 cuadros/s con 7 regiones;
+juntar los `AFieldDressing`, perfilar) y prueba de cocinado; después la 7.0.2.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real).
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

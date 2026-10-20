@@ -207,6 +207,60 @@ void AArgenTruckHUD::DrawHUD()
 
 	// Mapa de la Argentina (M): encima de todo.
 	DrawCountryMap();
+
+	// Cuadros por segundo, abajo a la derecha (también sobre el mapa y la tabla).
+	DrawFps();
+}
+
+namespace
+{
+	/** ArgenTruck.FPS 0/1: muestra u oculta el contador de cuadros por segundo del HUD. */
+	TAutoConsoleVariable<int32> CVarShowFps(TEXT("ArgenTruck.FPS"), 1,
+		TEXT("Muestra los cuadros por segundo abajo a la derecha (1 = sí, 0 = no)"));
+}
+
+void AArgenTruckHUD::DrawFps()
+{
+	// Se mide igual aunque esté oculto, así al prenderlo ya muestra un número real.
+	// Ejemplo: 29 cuadros en 0,5 s -> 58 FPS; si uno tardó 31 ms -> "peor 31 ms" (un tirón).
+	const double Now = FPlatformTime::Seconds();
+	if (FpsLastFrame > 0.0)
+	{
+		FpsWorstFrame = FMath::Max(FpsWorstFrame, Now - FpsLastFrame);
+		++FpsFrames;
+	}
+	else
+	{
+		FpsWindowStart = Now;
+	}
+	FpsLastFrame = Now;
+	if (Now - FpsWindowStart >= 0.5 && FpsFrames > 0)
+	{
+		FpsShown = static_cast<float>(FpsFrames / (Now - FpsWindowStart));
+		FpsWorstMsShown = static_cast<float>(FpsWorstFrame * 1000.0);
+		FpsWindowStart = Now;
+		FpsFrames = 0;
+		FpsWorstFrame = 0.0;
+	}
+
+	if (CVarShowFps.GetValueOnGameThread() == 0 || FpsShown <= 0.f)
+	{
+		return;
+	}
+	// Color según lo jugable: 45 o más verde, 30 a 45 blanco, 20 a 30 amarillo, menos de 20 rojo.
+	const FLinearColor Color = FpsShown >= 45.f ? FLinearColor(0.4f, 1.f, 0.5f)
+		: FpsShown >= 30.f ? FLinearColor::White
+		: FpsShown >= 20.f ? FLinearColor(1.f, 0.85f, 0.2f) : FLinearColor(1.f, 0.3f, 0.25f);
+	FNumberFormattingOptions OneDecimal;
+	OneDecimal.SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1);
+	const FString Line = FText::Format(NSLOCTEXT("ArgenTruckHUD", "Fps", "{0} FPS   {1} ms   peor {2} ms"),
+		FText::AsNumber(FMath::RoundToInt(FpsShown)), FText::AsNumber(1000.f / FpsShown, &OneDecimal),
+		FText::AsNumber(FMath::RoundToInt(FpsWorstMsShown))).ToString();
+	UFont* Font = GEngine->GetSmallFont();
+	float Width = 0.f, Height = 0.f;
+	GetTextSize(Line, Width, Height, Font);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.35f), Canvas->ClipX - Width - 38.f, Canvas->ClipY - Height - 34.f, Width + 16.f, Height + 8.f);
+	DrawText(Line, Color, Canvas->ClipX - Width - 30.f, Canvas->ClipY - Height - 30.f, Font);
 }
 
 void AArgenTruckHUD::DrawCenteredText(const FText& Text, float Y, const FLinearColor& Color)

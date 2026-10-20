@@ -1776,14 +1776,14 @@ editor, comprimido con Oodle, empaquetado).
 - `check_underground_load.py` no se volvió a probar (necesita una partida bajo tierra).
 
 ## D-054 · MVP de Buenos Aires: sin caminos de tierra y agua apoyada en el suelo
-**Fecha:** 2026-10-19 · **Estado:** en curso (cola `buenos_aires_mvp`)
+**Fecha:** 2026-10-19 · **Estado:** hecha y probada por el usuario en el editor (2026-10-19)
 
 **Rumbo del usuario**: lanzar primero solo la provincia de Buenos Aires completa (MVP) y sumar
 las otras provincias de a una después. Preocupa el rendimiento del Gran Buenos Aires. Antes de
 avanzar, aligerar.
 
 **Sin caminos de tierra rurales** (`skip_unpaved_roads` en `frames/buenos_aires.json`, filtro en
-`build_roads.py` apenas se leen de OSM):
+`build_roads.py` DESPUÉS de encontrar el recorrido de la ruta):
 - se quedan las rutas asfaltadas, nacionales y provinciales, y las autopistas, con su
   demarcación, y las calles de los pueblos aunque sean de tierra (sin ellas no hay manzanas);
 - un camino de tierra que haga falta (p. ej. el de una empresa) se agrega a mano;
@@ -1792,14 +1792,35 @@ avanzar, aligerar.
 Superficies "de tierra": `UNPAVED` en `build_roads.py`. Un `unclassified` sin superficie en OSM
 vale `unpaved` (por `default_surface`), así que también sale.
 
+Por qué después y no al leer OSM: filtrando al leer, la RN 188 se cortaba en Lincoln (un tramo de
+su recorrido figura en OSM como de tierra) y quedaba de 40 km en vez de 77. Ahora el filtro deja
+siempre los tramos del recorrido principal (`main_path`) y las calles de los pueblos.
+
 **Agua apoyada en el suelo** (el usuario la veía "flotando" cerca del camión). La causa: el suelo
 se hundía 3 m también 40 m AFUERA de la orilla, así que esa franja quedaba más baja que el agua y
 el borde quedaba en el aire. Ahora:
-- el suelo se hunde solo ADENTRO de la laguna (a más de 10 m de la orilla);
-- la laguna va a la altura de su orilla más baja (percentil 2) menos 5 cm;
+- el suelo se hunde 3 m en TODOS los puntos de la grilla de adentro de la laguna (con un margen
+  de 10 m hacia adentro, las lagunas angostas quedaban sin hundir y el pasto tapaba el agua);
+- la laguna va a la altura de su orilla más baja (percentil 2 del relieve SIN hundir,
+  `terrain_dry.u16`) menos 5 cm;
+- la malla del agua se dibuja 20 m más grande que la laguna (`LAKE_SPILL_M`): el borde queda
+  debajo de la orilla y no se ve el canto ni por debajo;
 - los ríos van 5 cm sobre el suelo (antes 25 cm);
 - solo ríos y canales: arroyos, desagües y zanjas (de 2 a 4 m) casi no se ven y eran la mayoría
   de los tramos.
 
 **Rearmado**: la cola `Tools/BuildQueue/buenos_aires_mvp.json` hace las 7 regiones (pipeline
-completo y las 6 etapas) en el orden de siempre.
+completo y las 6 etapas) en el orden de siempre. Para retocar solo una parte: `mvp_rutas.json`
+(rutas) y `mvp_agua.json` (pipeline de agua y campo; etapas terrain, water y field).
+
+**Resultado** (2026-10-19): las rutas quedan enteras (RN 188 77,2 km, RN 8 167,2, RN 188 norte
+146,3, RN 7 200,7, RN 7 oeste 122,6, RN 188 oeste 167,3, RN 8 norte 62,9). `mvp_agua` tardó 156
+min (con un editor colgado al cerrarse: el armador ahora lo corta a los 30 s del "Log file
+closed" e ignora editores "zombis", ver CLAUDE.md). El usuario lo probó y lo ve bien.
+
+**Contador de FPS en el HUD** (para la etapa de rendimiento que sigue): abajo a la derecha,
+"58 FPS   17,2 ms   peor 31 ms", medido cada medio segundo con el reloj real; "peor" es el
+cuadro más lento de ese medio segundo (muestra los tirones, p. ej. al cargar celdas). Color:
+verde 45 o más, blanco 30-45, amarillo 20-30, rojo menos de 20. `ArgenTruck.FPS 0` lo apaga.
+Hoy con las 7 regiones: ~54 cuadros/s (con una sola región daba 80-87); sospechoso: los 7
+`AFieldDressing` generando a la vez.

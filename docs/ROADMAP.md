@@ -289,13 +289,18 @@ Piloto: RN 8 Pilar → Pergamino (~150 km), franja de terreno de ~2 km por lado 
 
 ### Fase 7.0 — Provincia de Buenos Aires completa (plan aprobado, D-051)
 
-Estado (2026-10-16):
+Estado (2026-10-19):
 - **7.0.0 hecha**, revisada por script, pendiente de probar: marco común, `L_BuenosAires` con
   World Partition, celdas, caminos y pueblos con dueño, agua de OSM, precisión lejos del origen.
 - **7.0.1 Noroeste**: siete regiones en el mismo mapa (RN 8 y RN 8 norte, RN 188 en tres tramos,
   RN 7 y RN 7 oeste) más el agua corregida: opaca, quieta y con el suelo hundido (D-052).
   Revisada por script (5/5). La RN 8 y la RN 7 Luján - Junín, que se habían caído por memoria, se
   rehicieron con el armador por etapas (D-053, cola `701_arreglo`: 20 min, sin caídas).
+- **MVP aligerado (D-054, 2026-10-19)**: sin caminos de tierra rurales y agua apoyada en el suelo;
+  probado por el usuario en el editor. Contador de FPS en el HUD (`ArgenTruck.FPS`).
+- **Sigue: rendimiento** antes de sumar zonas: ~54 cuadros/s con 7 regiones (80-87 con una);
+  juntar los generadores del campo, perfilar, y prueba de cocinado (tamaño instalado, memoria,
+  cuadros/s). Recién después la 7.0.2.
 Detalle en D-051, "Implementación".
 
 Objetivo: toda la provincia (~307.000 km²) manejable a escala 1:1, con lo que ya funciona en la

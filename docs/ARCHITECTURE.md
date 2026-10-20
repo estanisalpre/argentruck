@@ -43,7 +43,7 @@ Characters/                Personaje a pie (conductor)
 Interaction/               IInteractable (interfaz), UInteractionComponent (rayo desde los ojos)
 Vehicles/      (Fase 1-2)  ATruckVehicle (pawn del camión); Fase 2: Engine/, Transmission/, Brakes/; Trailer/ (Fase 3)
 Gameplay/      (Fase 4+)   Jobs/, Cargo/, Economy/, Needs/, Weather/, Traffic/, Documentation/
-UI/                        AArgenTruckHUD (HUD provisional en Canvas); a futuro, clases base de widgets
+UI/                        AArgenTruckHUD (HUD provisional en Canvas, con contador de FPS: `ArgenTruck.FPS`); a futuro, clases base de widgets
 ```
 
 Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Third Person:
