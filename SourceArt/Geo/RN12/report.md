@@ -60,3 +60,8 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 
 - Alambrados: 6 tramos, 2.0 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).
+
+## Estaciones de servicio (build_fuel.py)
+
+- En OpenStreetMap: 0 en la región (~2455 en la provincia).
+- Puestas: 0 ().

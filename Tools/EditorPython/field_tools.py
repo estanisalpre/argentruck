@@ -1,8 +1,9 @@
 """field_tools.py — el CAMPO de las regiones (D-050). No se ejecuta solo: lo usan setup_region.py
 (al armar una región) y setup_field_dressing.py (para rehacer solo el campo de un mapa ya armado).
 
-  ensure_shared_assets()  modelos de Blender (SourceArt/Field: cultivos y alambrado) importados
-                          con Nanite, sus materiales (color de los vértices), el Data Asset
+  ensure_shared_assets()  modelos de Blender (SourceArt/Field: cultivos y alambrado) importados,
+                          sus materiales (color de los vértices), los niveles de detalle de los
+                          cultivos (D-060: planta liviana de cerca, TARJETA de 60 a 150 m), el Data Asset
                           DA_FieldDressing (qué se siembra; si ya existe NO se pisa: se puede
                           retocar a mano) y el lodo de los caminos de tierra (MI_Region_Dirt).
   prepare_region(...)     de una región: la máscara del suelo (fieldmask.png -> textura), las
@@ -43,6 +44,11 @@ WATER_VERSION = 1
 LAKE_COLOR = (0.018, 0.034, 0.030)
 RIVER_COLOR = (0.030, 0.028, 0.018)
 PROPS = ["SM_Crop_Maize", "SM_Crop_Sunflower", "SM_Crop_Soy", "SM_Crop_Wheat", "SM_Crop_Colza", "SM_FencePanel", "SM_FencePost"]
+CROPS = [p for p in PROPS if p.startswith("SM_Crop_")]
+# Cultivos (D-060): SIN Nanite y con niveles de detalle clásicos (planta liviana -> tarjeta), medido con
+# Tools/Scripts/bench_field.sh contra Nanite. CROP_LOD_DISTANCE_M = dónde pasan a tarjeta.
+CROP_NANITE = False
+CROP_LOD_DISTANCE_M = 60.0
 FENCE_PANEL_M = 12.0       # largo de SM_FencePanel (make_field_props.py)
 FENCE_CULL_M = 1200.0      # el alambrado se deja de dibujar a esta distancia
 CELL_M = 2000.0
@@ -136,8 +142,9 @@ def vertex_color_material(path, foliage):
     return mat
 
 
-def import_prop(name, foliage_mat, solid_mat):
-    """Importa SourceArt/Field/<name>.fbx (si no está), con Nanite, sin colisión y su material."""
+def import_prop(name, material, nanite=True):
+    """Importa SourceArt/Field/<name>.fbx (si no está o si el FBX es más nuevo), sin colisión, con
+    su material y Nanite (o no)."""
     path = f"{MESH_DIR}/{name}"
     fbx = os.path.join(ROOT, "SourceArt", "Field", name + ".fbx")
     asset_file = os.path.join(ROOT, "Content", "ArgenTruck", "World", "Field", "Meshes", name + ".uasset")
@@ -167,12 +174,11 @@ def import_prop(name, foliage_mat, solid_mat):
     mesh = eal.load_asset(path)
     if mesh is None:
         raise RuntimeError(f"no se importó {name}")
-    # Todas con el material común (las hojas ya traen sus dos caras desde Blender).
-    mesh.set_material(0, solid_mat)
-    nanite = mesh.get_editor_property("nanite_settings")
-    if not nanite.enabled:
-        nanite.enabled = True
-        mesh.set_editor_property("nanite_settings", nanite)
+    mesh.set_material(0, material)
+    settings = mesh.get_editor_property("nanite_settings")
+    if settings.enabled != nanite:
+        settings.enabled = nanite
+        mesh.set_editor_property("nanite_settings", settings)
     eal.save_loaded_asset(mesh, only_if_is_dirty=False)
     box = mesh.get_bounding_box()
     log(f"malla {name}: {(box.max - box.min).x:.0f} x {(box.max - box.min).y:.0f} x {(box.max - box.min).z:.0f} cm")
@@ -223,6 +229,82 @@ def water_master():
     return mat
 
 
+def card_material():
+    """M_Field_Card: la foto de la hilera (tarjeta de lejos, D-060): textura con transparencia
+    recortada (enmascarada), de dos caras, con el mismo matiz por planta que las de cerca."""
+    path = f"{FIELD_DIR}/Materials/M_Field_Card"
+    if eal.does_asset_exist(path) and eal.get_metadata_tag(eal.load_asset(path), "FieldVersion") == str(MATERIAL_VERSION):
+        return eal.load_asset(path)
+    mat = new_material(path)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    tex = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSampleParameter2D, -800, 0)
+    tex.set_editor_property("parameter_name", "Card")
+    rnd = mel.create_material_expression(mat, unreal.MaterialExpressionPerInstanceRandom, -800, 250)
+    tint = custom(mat, "return C.rgb * (0.85 + 0.3 * R);", ["C", "R"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 0)
+    mel.connect_material_expressions(tex, "RGB", tint, "C")
+    mel.connect_material_expressions(rnd, "", tint, "R")
+    mel.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(tex, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
+    rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -400, 200)
+    rough.set_editor_property("r", 0.85)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(mat)
+    eal.set_metadata_tag(mat, "FieldVersion", str(MATERIAL_VERSION))
+    eal.save_loaded_asset(mat, only_if_is_dirty=False)
+    return mat
+
+
+def import_card_texture(name):
+    """T_<cultivo>_Card (la foto de la hilera que saca make_field_props.py), si falta o cambió."""
+    tex_name = f"T_{name}_Card"
+    png = os.path.join(ROOT, "SourceArt", "Field", tex_name + ".png")
+    path = f"{FIELD_DIR}/Textures/{tex_name}"
+    asset_file = os.path.join(ROOT, "Content", "ArgenTruck", "World", "Field", "Textures", tex_name + ".uasset")
+    stale = os.path.isfile(asset_file) and os.path.getmtime(png) > os.path.getmtime(asset_file)
+    if not eal.does_asset_exist(path) or stale:
+        task = unreal.AssetImportTask()
+        task.set_editor_property("filename", png)
+        task.set_editor_property("destination_path", f"{FIELD_DIR}/Textures")
+        task.set_editor_property("destination_name", tex_name)
+        task.set_editor_property("automated", True)
+        task.set_editor_property("save", True)
+        task.set_editor_property("replace_existing", True)
+        tools.import_asset_tasks([task])
+    tex = eal.load_asset(path)
+    if tex is None:
+        raise RuntimeError(f"no se importó {png}")
+    return tex
+
+
+def import_crop(name, foliage_mat, card_master):
+    """Un cultivo con sus dos niveles de detalle (D-060): LOD0 = la planta liviana (hojas de una
+    cara, material de dos caras); LOD1 = la tarjeta (SM_<cultivo>_Card con su foto), desde
+    CROP_LOD_DISTANCE_M. Ejemplo: maíz a 60 m pasa de ~2000 triángulos a 6."""
+    mesh = import_prop(name, foliage_mat, CROP_NANITE)
+    mi_path = f"{FIELD_DIR}/Materials/MI_{name}_Card"
+    mi = eal.load_asset(mi_path) if eal.does_asset_exist(mi_path) else tools.create_asset(
+        f"MI_{name}_Card", f"{FIELD_DIR}/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, card_master)
+    mel.set_material_instance_texture_parameter_value(mi, "Card", import_card_texture(name))
+    eal.save_loaded_asset(mi, only_if_is_dirty=False)
+    card = import_prop(f"{name}_Card", mi, False)
+    sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    # LOD1 = la tarjeta (se rehace siempre: reimportar la planta borra sus niveles).
+    if sub.get_lod_count(mesh) > 1:
+        sub.remove_lods(mesh)
+    if sub.set_lod_from_static_mesh(mesh, 1, card, 0, False) < 0:
+        raise RuntimeError(f"{name}: no se pudo poner la tarjeta como LOD1")
+    # Tamaño en pantalla del cambio: radio de la malla / distancia (con 90° de campo visual).
+    radius_m = mesh.get_bounds().sphere_radius / 100.0
+    unreal.VehicleSetupLibrary.set_static_mesh_lod_screen_sizes(mesh, [1.0, radius_m / CROP_LOD_DISTANCE_M])
+    eal.save_loaded_asset(mesh, only_if_is_dirty=False)
+    log(f"cultivo {name}: {'Nanite' if CROP_NANITE else 'sin Nanite'}, tarjeta desde {CROP_LOD_DISTANCE_M:.0f} m "
+        f"(pantalla {radius_m / CROP_LOD_DISTANCE_M:.3f})")
+    return mesh
+
+
 def plant(path, weight, smin, smax):
     p = unreal.FieldPlant()
     p.set_editor_property("mesh", eal.load_asset(f"{STF}/{path}"))
@@ -236,7 +318,12 @@ def ensure_shared_assets():
     """Modelos, materiales, Data Asset del campo y lodo. Devuelve el Data Asset."""
     foliage = vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Foliage", True)
     solid = vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Solid", False)
-    meshes = {name: import_prop(name, foliage, solid) for name in PROPS}
+    # Alambrados: color común, con Nanite. Cultivos: hojas de una cara con material de dos caras,
+    # y la tarjeta como segundo nivel de detalle (D-060).
+    meshes = {name: import_prop(name, solid, True) for name in PROPS if name not in CROPS}
+    card_master = card_material()
+    for name in CROPS:
+        meshes[name] = import_crop(name, foliage, card_master)
 
     spec = eal.load_asset(SPEC_PATH)
     if spec is None:
@@ -539,11 +626,26 @@ def place_region(world, region_id, geo_dir, actors_subsystem, gen_folder="Region
                                                            eal.load_asset(f"{MESH_DIR}/SM_FencePanel"),
                                                            eal.load_asset(f"{MESH_DIR}/SM_FencePost"),
                                                            FENCE_PANEL_M, CELL_M, FENCE_CULL_M, f"{gen_folder}/Field/Fences")
+    if partitioned:
+        # Mapa de la provincia (D-060): UN solo generador para todas las regiones, siempre cargado;
+        # cada región le suma su mapa de zonas. (Antes había uno por región: 9 generadores.)
+        dressing = next((a for a in actors_subsystem.get_all_level_actors()
+                         if a.get_class().get_name() == "FieldDressing" and a.get_actor_label() == "FieldDressing_Province"), None)
+        if dressing is None:
+            dressing = actors_subsystem.spawn_actor_from_class(unreal.FieldDressing, unreal.Vector(0, 0, 0))
+            dressing.set_actor_label("FieldDressing_Province")
+            dressing.set_folder_path("Province/Field")
+            dressing.set_editor_property("is_spatially_loaded", False)
+        dressing.set_editor_property("spec", eal.load_asset(SPEC_PATH))
+        maps = [m for m in dressing.get_editor_property("zone_maps") if m is not None and m != zones]
+        maps.append(zones)
+        dressing.set_editor_property("zone_maps", maps)
+        dressing.set_editor_property("zones", None)
+        log(f"{region_id}: {panels} paños de alambrado; generador de la provincia con {len(maps)} regiones")
+        return panels
     dressing = actors_subsystem.spawn_actor_from_class(unreal.FieldDressing, unreal.Vector(0, 0, 0))
     dressing.set_actor_label(f"FieldDressing_{region_id}")
     dressing.set_folder_path(f"{gen_folder}/Field")
-    if partitioned:
-        dressing.set_editor_property("is_spatially_loaded", False)
     dressing.set_editor_property("spec", eal.load_asset(SPEC_PATH))
     dressing.set_editor_property("zones", zones)
     log(f"{region_id}: {panels} paños de alambrado y el generador del campo")

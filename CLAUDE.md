@@ -86,8 +86,16 @@ Tools/GeoPipeline/run.sh build_terrain.py --region rn8_pilar_pergamino  # Reliev
 Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzanas y edificios (DESPUÉS de build_terrain)
 Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino   # Alambrados + zonas del campo (DESPUÉS de build_towns; D-050)
 Tools/GeoPipeline/run.sh build_water.py --region rn8_pilar_pergamino    # Lagunas, lagos y ríos de OSM (DESPUÉS de build_terrain; D-051)
+Tools/GeoPipeline/run.sh build_fuel.py --region rn7_lujan_junin         # Estaciones de servicio de OSM -> fuel.json (ANTES de build_fields; D-059)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/fuel_buenos_aires.json    # Pone las estaciones en L_BuenosAires (fuel + field de las 8 regiones)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/campo_y_manchas.json      # Generador único del campo + frenadas y manchas en las rutas (D-060)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/alambrados.json           # Rehace solo los alambrados (etapa field) de 7 regiones
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_perf.py --gui   # Cultivos livianos + tarjetas (LOD1) y niveles de calidad en DA_FieldDressing
+Tools/Scripts/bench_field.sh "etiqueta" ["comando" ...]   # Mide cuadros/s del campo (RN 188, quieto y a 90 km/h); respalda la partida
 Tools/Scripts/blender.sh Tools/Blender/make_field_props.py [--renders <carpeta>]   # Cultivos y alambrado -> SourceArt/Field/*.fbx
 Tools/Scripts/blender.sh Tools/Blender/make_gas_stations.py [--only CPF_V1] [--renders <carpeta>]   # 9 estaciones (CPF/Maxion/Bhell) -> SourceArt/GasStations/ (FBX + GasStations.blend; D-056)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_gas_stations.py --gui [--materials]   # Estaciones en Unreal: mallas, BP por marca, BP_GasStation_* y 3 de prueba en L_Proto_Depot (D-058)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_gas_stations.py --gui-tick   # Prueba (surtidores, caja, precio, colisión, puerta) + capturas
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_dressing.py --gui  # Rehace SOLO el campo (material + etapa field) de la RN 188 en L_BuenosAires
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick   # Capturas del campo en L_BuenosAires + plantas y cuadros/s (respaldar antes la partida)
 Tools/GeoPipeline/run.sh build_country_map.py     # Mapa de la Argentina -> SourceArt/Geo/Argentina/country.json
@@ -160,6 +168,7 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             AGateGuard (garita: asigna dársena), ADeliveryBay (dársena de descarga),
                             APayDesk (caja: cobra y cierra el trabajo)
   Gameplay/Economy/         UWalletSubsystem (plata del jugador), AFuelPump (surtidor con playero),
+                            AGasStation (estación de marca: pone surtidores, caja y precios en sus sockets, D-058),
                             AShopCounter + FShopItem (minimercado, DT_ShopItems)
   Gameplay/Needs/           UDriverNeedsComponent (en el personaje) + UDriverNeedsSpec (DA_DriverNeeds),
                             AHotelDesk (hotel); dormir en la cucheta (H) lo maneja el PlayerController
@@ -241,7 +250,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   100 % de triángulos (D-046).
 - **Pruebas de manejo: medir tiempo de juego, no cuadros** (60 a 240 cuadros/s según la máquina).
 - **Cámara libre** para recorrer un mapa probando: Alt izquierdo; teclado numérico 8/2/5/0/4/6;
-  9 trae el camión ahí (D-046).
+  9 trae el camión ahí (D-046). La rueda cambia la velocidad de 1 a 6000 km/h (x1,5 por paso).
 - **Mallas generadas grandes** (terreno, rutas): Nanite activado y fuera del trazado de rayos
   (`visible_in_ray_tracing = False`); si no, avisos de sombras virtuales y de memoria de RT (D-043).
 - **Regenerar un mapa cambia las alturas**: las partidas viejas pueden quedar bajo tierra; la carga
@@ -253,7 +262,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `Material` por una instancia (clases distintas): se cambia ranura por ranura en cada malla.
 - **Orden del pipeline**: `build_roads.py` → `build_terrain.py` (agrega alturas a roads.json; se
   niega a correr dos veces sobre el mismo) → `build_towns.py` → `build_water.py` (hunde el suelo bajo
-  las lagunas; usa terrain_dry.u16) → `build_fields.py` → `setup_region.py --gui` (~7 min).
+  las lagunas; usa terrain_dry.u16) → `build_fuel.py` (estaciones, D-059) → `build_fields.py` (saca
+  alambrados y plantas de los lotes) → etapas de Unreal (la última, `fuel`).
 - **La partida del usuario NO se borra**: antes de una prueba con Play, copiar
   `Saved/SaveGames/Partida_L_BuenosAires.sav` a `Saved/SaveBackup/` y restaurarla después (la
   prueba la pisa al salir). El usuario sigue donde dejó el camión (D-052).
@@ -304,7 +314,9 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Hora 19:30`, `ArgenTruck.Escala 300` (reloj; 10 = normal), `ArgenTruck.Fecha 15/07`,
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
-  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD), `ArgenTruck.MostrarTeclas 1`
+  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD),
+  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.Campo 0/1` (apaga las plantas, para medir),
+  `ArgenTruck.CampoHISM`, `ArgenTruck.CampoHilos`, `ArgenTruck.CampoPorCuadro` (pruebas del generador), `ArgenTruck.MostrarTeclas 1`
   (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
 - **Escala de luz no física** (sol de 10 lux): luces de vehículos con intensidad real se
   compensan con la luz del día (D-035). Si se pasa el mundo a escala física, revisar faros,
@@ -354,6 +366,15 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   (`ATrailerDolly`) en el MISMO origen y los une con el plato. Para mover un acoplado por código usar
   `TeleportWithDolly` / `PlaceCouplingPointAt` (mover solo la caja rompe el plato). El camión engancha
   la lanza (`GetCouplingPoint`/`GetCouplingMesh`), no la caja.
+- **FBX estáticos en Unreal 5.8 (Interchange, D-058)**: NO trae las colisiones `UCX_` y agrega sockets
+  con otros nombres. Colisión y sockets van en un `<malla>.mesh.json` que aplica el script de Unreal
+  (ver setup_gas_stations.py). Mallas con detalles chicos (logos, letras): SIN Nanite (los rompe).
+- **Medir rendimiento (D-060)**: `bench_field.sh`; la máquina varía ±8 cuadros/s entre corridas: comparar
+  solo dentro de la misma tanda (y repetir). Construcciones con la etiqueta "NoPlants": el campo no planta encima.
+- **Rayos al suelo después de cargar con World Partition (D-060)**: las mallas recién cargadas pueden seguir
+  compilándose y no tener colisión (salían 0 alambrados en varias regiones). En C++ de editor, antes de tirar
+  rayos: `FAssetCompilingManager::Get().FinishAllCompilation()` (ya lo hace `SpawnFenceInstances`).
+- **Decals (D-060)**: en Unreal 5.8, crear el material poniendo primero el modo translúcido y después el tipo decal.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
   `Material.diffuse_color` (ese es solo de la vista).
 - **Mallas estáticas Blender → Unreal (D-056)**: colisión simple = objetos `UCX_<malla>_NN`
@@ -430,6 +451,9 @@ Brazo Largo) armada con la cola `702_parana` (2026-10-20); revisada por script, 
 Camión del juego (D-057): un "1114 trompudo" sin marcas con caja cerealera y acoplado de 3 ejes con
 lanza articulada (BP_Truck1114 + BP_Acoplado), ya puesto en L_Proto_Depot y L_BuenosAires; probado
 por script, pendiente de probar jugando.
+Estaciones de servicio en Unreal (D-058): BP_GasStation_* (9) con surtidores y caja de cada marca; 3 de
+prueba en L_Proto_Depot. En L_BuenosAires (D-059): 84 en sus lugares reales de OSM (las de ruta; las de
+ciudad no entran), modelos variados; pendiente de probar jugando.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
 estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,
 con minimercado transitable y sockets para surtidores y caja; scripts revisados con planos, pendiente

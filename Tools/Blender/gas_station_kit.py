@@ -26,7 +26,9 @@ MATERIALS = {
     "metal": "M_GS_Metal",
     "glass": "M_GS_Glass",
     "emit": "M_GS_Emissive",
+    "asphalt": "M_GS_Asphalt",   # piso del playón: textura de asfalto (usa la UV, D-060)
 }
+UV_TILE_M = 4.0   # la textura de asfalto se repite cada 4 m (UV = posición en planta / 4 m)
 
 UP = Vector((0.0, 0.0, 1.0))
 
@@ -126,6 +128,7 @@ class Part:
         self.name = name
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.color.new("Col")
+        self.uv = self.bm.loops.layers.uv.new("UVMap")   # en planta (x, y) / UV_TILE_M: para el asfalto
         self.materials = []   # nombres de material en el orden de las ranuras
 
     def mat_index(self, key):
@@ -152,6 +155,7 @@ class Part:
         c = (*color, 1.0)
         for loop in f.loops:
             loop[self.col] = c
+            loop[self.uv].uv = (loop.vert.co.x / UV_TILE_M, loop.vert.co.y / UV_TILE_M)
         return f
 
     # -- Sólidos ------------------------------------------------------------------------------------
@@ -299,6 +303,17 @@ class Part:
             self.face(pts, color, mat, hint=hint)
         bpy.data.meshes.remove(mesh)
 
+    def blob(self, center, radius, color, mat="paint", squash=1.0, subdiv=1):
+        """Bola de pocas caras (copa de un arbolito, arbusto). squash = achatada (0,7 = más baja)."""
+        tmp = bmesh.new()
+        bmesh.ops.create_icosphere(tmp, subdivisions=subdiv, radius=radius)
+        cx, cy, cz = center
+        for f in tmp.faces:
+            pts = [(cx + v.co.x, cy + v.co.y, cz + v.co.z * squash) for v in f.verts]
+            mid = Vector((sum(p[0] for p in pts), sum(p[1] for p in pts), sum(p[2] for p in pts))) / len(pts)
+            self.face(pts, color, mat, hint=mid - Vector(center))
+        tmp.free()
+
     def triangles(self):
         return sum(len(f.verts) - 2 for f in self.bm.faces)
 
@@ -322,13 +337,15 @@ class Extras:
     """Colliders (cajas convexas -> UCX_) y sockets (puntos con nombre -> SOCKET_) de una malla."""
 
     def __init__(self):
-        self.colliders = []   # listas de 8 puntos
+        self.colliders = []   # listas de 8 puntos (UCX_ en el FBX)
+        self.boxes = []       # las mismas cajas como (centro, medidas, yaw, pitch): van al JSON
         self.sockets = []     # (nombre, (x, y, z), yaw en grados)
 
     def collide_box(self, c, s, yaw=0.0):
         """Caja de colisión con la misma convención que Part.box (c = base)."""
         cx, cy, z0 = c
         sx, sy, sz = s
+        self.boxes.append(((cx, cy, z0 + sz / 2), (sx, sy, sz), math.degrees(yaw), 0.0))
         pts = []
         for i in (-0.5, 0.5):
             for j in (-0.5, 0.5):
@@ -343,12 +360,34 @@ class Extras:
     def collide_segment(self, p0, p1, half_side, half_thick, side=(0.0, 1.0, 0.0)):
         """Caja a lo largo de un tramo p0 -> p1 (para las patas curvas: una caja por tramo)."""
         p0, p1, side = Vector(p0), Vector(p1), Vector(side).normalized()
+        d = p1 - p0
+        self.boxes.append((tuple((p0 + p1) / 2), (d.length, 2 * half_side, 2 * half_thick),
+                           math.degrees(math.atan2(d.y, d.x)), math.degrees(math.atan2(d.z, math.hypot(d.x, d.y)))))
         n = (p1 - p0).normalized().cross(side).normalized()
         self.colliders.append([tuple(p + side * a + n * b) for p in (p0, p1)
                                for a in (-half_side, half_side) for b in (-half_thick, half_thick)])
 
     def socket(self, name, loc, yaw_deg=0.0):
         self.sockets.append((name, tuple(loc), yaw_deg))
+
+
+def write_mesh_json(path, extras):
+    """Colisión (cajas) y sockets de una malla, ya en ejes de Unreal (cm; lo que en Blender está en
+    +Y queda en -Y y los giros se invierten). Lo lee setup_gas_stations.py: la importación de FBX de
+    Unreal 5.8 (Interchange) no trae confiables los UCX_ ni los SOCKET_.
+    Ejemplo: {"boxes": [{"center": [0, -3900, -20], "size": [11000, 7800, 40], "yaw": 0, "pitch": 0}], ...}"""
+    import json
+
+    def u(p):
+        return [round(p[0] * 100, 2), round(-p[1] * 100, 2), round(p[2] * 100, 2)]
+
+    data = {
+        "boxes": [{"center": u(c), "size": [round(v * 100, 2) for v in s], "yaw": round(-yaw, 3), "pitch": round(pitch, 3)}
+                  for c, s, yaw, pitch in extras.boxes],
+        "sockets": [{"name": n, "location": u(loc), "yaw": round(-yaw, 3)} for n, loc, yaw in extras.sockets],
+    }
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1)
 
 
 def make_colliders(base_name, extras, collection):
@@ -462,7 +501,10 @@ def export_fbx(path, mesh_obj, colliders=(), sockets=()):
         bpy.context.view_layer.objects.active = main
         bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH", "EMPTY"},
                                  apply_scale_options="FBX_SCALE_NONE", mesh_smooth_type="FACE",
-                                 colors_type="SRGB", bake_anim=False)
+                                 colors_type="SRGB", bake_anim=False,
+                                 # Ya en triángulos: Unreal 5.8 (Interchange) triangulaba mal las caras de
+                                 # muchos lados (logos redondos y pantallas salían como triángulos rotos).
+                                 use_triangles=True)
     finally:
         for t in temps:
             data = t.data

@@ -2,7 +2,9 @@
 // Lectura de los JSON del pipeline geográfico y armado de mallas de rutas.
 
 #include "Geo/GeoImportLibrary.h"
+#include "AssetCompilingManager.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "EngineUtils.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Geo/CountryMapData.h"
@@ -1099,7 +1101,26 @@ int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const 
 	}
 	const double Panel = FMath::Max(PanelLengthM, 1.f) * 100.0;
 	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
-	auto Ground = [World](const FVector2D& P, double& OutZ)
+	// El terreno y las rutas recién cargados (World Partition) pueden seguir compilándose en segundo
+	// plano: sin terminar, todavía no tienen colisión y los rayos no encuentran el suelo (salían
+	// 0 paños en varias regiones, al azar). Se espera a que terminen y se les arma la física.
+	// Ejemplo: RN 188 -> antes 0 paños, con esto los ~30.000 de siempre.
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	int32 Rebuilt = 0;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		TInlineComponentArray<UPrimitiveComponent*> Prims(*It);
+		for (UPrimitiveComponent* Prim : Prims)
+		{
+			if (Prim->IsRegistered() && Prim->IsCollisionEnabled() && !Prim->IsPhysicsStateCreated())
+			{
+				Prim->RecreatePhysicsState();
+				++Rebuilt;
+			}
+		}
+	}
+	int32 Missed = 0;
+	auto Ground = [World, &Missed](const FVector2D& P, double& OutZ)
 	{
 		FHitResult Hit;
 		if (World->LineTraceSingleByObjectType(Hit, FVector(P, 500000.0), FVector(P, -100000.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
@@ -1107,6 +1128,7 @@ int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const 
 			OutZ = Hit.ImpactPoint.Z;
 			return true;
 		}
+		++Missed;
 		return false;
 	};
 	TMap<FIntPoint, TPair<TArray<FTransform>, TArray<FTransform>>> ByCell;   // paños y postes
@@ -1199,7 +1221,7 @@ int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const 
 		Actor->SetActorLabel(FString::Printf(TEXT("Fences_%d_%d"), Pair.Key.X, Pair.Key.Y));
 		Actor->SetFolderPath(FName(*FolderPath));
 	}
-	UE_LOG(LogTemp, Log, TEXT("Alambrados: %d paños en %d celdas"), Panels, ByCell.Num());
+	UE_LOG(LogTemp, Log, TEXT("Alambrados: %d paños en %d celdas (%d postes sin suelo; física rehecha en %d piezas)"), Panels, ByCell.Num(), Missed, Rebuilt);
 	return Panels;
 }
 

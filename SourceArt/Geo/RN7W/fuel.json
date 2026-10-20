@@ -1,0 +1,258 @@
+{
+ "_comment": "Estaciones de servicio (build_fuel.py, D-059). x/y/z en metros del marco; unreal_yaw = giro del actor BP_GasStation_<variant>; lot = planta del lote.",
+ "source": "OpenStreetMap amenity=fuel (© colaboradores de OpenStreetMap, ODbL)",
+ "stations": [
+  {
+   "osm_id": "n2658350251",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "CPF_V2",
+   "x": -194772.06,
+   "y": 286454.29,
+   "z": 113.9,
+   "unreal_yaw": 10.99,
+   "road": "RN7",
+   "lot": [
+    [
+     -194722.98,
+     286444.76
+    ],
+    [
+     -194821.14,
+     286463.82
+    ],
+    [
+     -194807.42,
+     286534.5
+    ],
+    [
+     -194709.25,
+     286515.44
+    ]
+   ],
+   "ground_drop_m": 1.03,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n3314315709",
+   "name": "",
+   "osm_brand": "Bandera Blanca",
+   "variant": "MAXION_V1",
+   "x": -138616.56,
+   "y": 275057.42,
+   "z": 87.13,
+   "unreal_yaw": 12.25,
+   "road": "RN7",
+   "lot": [
+    [
+     -138562.81,
+     275045.76
+    ],
+    [
+     -138670.3,
+     275069.09
+    ],
+    [
+     -138654.61,
+     275141.4
+    ],
+    [
+     -138547.11,
+     275118.07
+    ]
+   ],
+   "ground_drop_m": 0.88,
+   "slide_m": -15.0
+  },
+  {
+   "osm_id": "n3314315710",
+   "name": "",
+   "osm_brand": "Bandera Blanca",
+   "variant": "MAXION_V2",
+   "x": -143050.51,
+   "y": 275740.67,
+   "z": 90.13,
+   "unreal_yaw": 7.04,
+   "road": "RN7",
+   "lot": [
+    [
+     -142995.92,
+     275733.93
+    ],
+    [
+     -143105.09,
+     275747.42
+    ],
+    [
+     -143097.0,
+     275812.92
+    ],
+    [
+     -142987.83,
+     275799.43
+    ]
+   ],
+   "ground_drop_m": 0.86,
+   "slide_m": 30.0
+  },
+  {
+   "osm_id": "n3314315716",
+   "name": "Dapsa",
+   "osm_brand": "Dapsa",
+   "variant": "BHELL_V3",
+   "x": -169175.87,
+   "y": 281016.8,
+   "z": 96.49,
+   "unreal_yaw": 13.52,
+   "road": "RN7",
+   "lot": [
+    [
+     -169107.81,
+     281000.43
+    ],
+    [
+     -169243.93,
+     281033.17
+    ],
+    [
+     -169225.22,
+     281110.95
+    ],
+    [
+     -169089.1,
+     281078.21
+    ]
+   ],
+   "ground_drop_m": 1.36,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n3314315718",
+   "name": "Shell",
+   "osm_brand": "Shell",
+   "variant": "CPF_V1",
+   "x": -139580.4,
+   "y": 275210.08,
+   "z": 87.81,
+   "unreal_yaw": -170.13,
+   "road": "RN7",
+   "lot": [
+    [
+     -139526.21,
+     275200.65
+    ],
+    [
+     -139634.59,
+     275219.5
+    ],
+    [
+     -139647.95,
+     275142.65
+    ],
+    [
+     -139539.58,
+     275123.81
+    ]
+   ],
+   "ground_drop_m": 0.89,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n3314315719",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "BHELL_V3",
+   "x": -179001.72,
+   "y": 283547.16,
+   "z": 102.04,
+   "unreal_yaw": -164.9,
+   "road": "RN7",
+   "lot": [
+    [
+     -178934.14,
+     283528.92
+    ],
+    [
+     -179069.31,
+     283565.4
+    ],
+    [
+     -179090.15,
+     283488.16
+    ],
+    [
+     -178954.99,
+     283451.68
+    ]
+   ],
+   "ground_drop_m": 0.84,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n3314321057",
+   "name": "",
+   "osm_brand": "Bandera Blanca",
+   "variant": "MAXION_V2",
+   "x": -128592.83,
+   "y": 273018.36,
+   "z": 87.03,
+   "unreal_yaw": -164.69,
+   "road": "RN7",
+   "lot": [
+    [
+     -128539.78,
+     273003.84
+    ],
+    [
+     -128645.88,
+     273032.89
+    ],
+    [
+     -128663.31,
+     272969.23
+    ],
+    [
+     -128557.21,
+     272940.18
+    ]
+   ],
+   "ground_drop_m": 0.86,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n5251243142",
+   "name": "",
+   "osm_brand": "Bandera Blanca",
+   "variant": "MAXION_V3",
+   "x": -142889.2,
+   "y": 275808.04,
+   "z": 89.65,
+   "unreal_yaw": 135.61,
+   "road": "059-04",
+   "lot": [
+    [
+     -142854.9,
+     275841.62
+    ],
+    [
+     -142923.49,
+     275774.47
+    ],
+    [
+     -142874.53,
+     275724.44
+    ],
+    [
+     -142805.93,
+     275791.6
+    ]
+   ],
+   "ground_drop_m": 0.64,
+   "slide_m": 0.0
+  }
+ ],
+ "skipped": {
+  "lejos de una ruta armada": 2,
+  "pisa otra calle o ruta": 4
+ }
+}

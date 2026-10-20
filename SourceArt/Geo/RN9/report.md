@@ -156,7 +156,15 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 - 369 lagunas, lagos y represas; 79 tramos de ríos, arroyos y canales (92 km).
 - Más grandes: Río Paraná de las Palmas (1408 ha), sin nombre (1233 ha), sin nombre (754 ha), sin nombre (200 ha), sin nombre (147 ha)
 
+## Estaciones de servicio (build_fuel.py)
+
+- En OpenStreetMap: 91 en la región (~2455 en la provincia).
+- Puestas: 22 (BHELL_V1 1, BHELL_V2 4, BHELL_V3 1, CPF_V1 1, CPF_V2 4, CPF_V3 4, MAXION_V1 3, MAXION_V2 2, MAXION_V3 2).
+- No entraron: 15 (lejos de una ruta armada).
+- No entraron: 2 (pisa manzanas, casas o agua).
+- No entraron: 52 (pisa otra calle o ruta).
+
 ## Campo (build_fields.py)
 
-- Alambrados: 1870 tramos, 814.5 km.
+- Alambrados: 1867 tramos, 812.6 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

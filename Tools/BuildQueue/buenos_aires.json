@@ -12,7 +12,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -24,7 +26,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -36,7 +40,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -48,7 +54,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -60,7 +68,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -72,7 +82,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -84,7 +96,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -96,7 +110,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     },
     {
@@ -108,7 +124,9 @@
         "towns",
         "water",
         "field",
-        "globals"
+        "globals",
+        "fuel",
+        "decals"
       ]
     }
   ]

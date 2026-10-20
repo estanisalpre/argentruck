@@ -215,13 +215,20 @@ def islands_layout(v, D):
 
 
 def build_lot(st, ctx, v):
-    """Playón de hormigón (con un faldón de 40 cm hacia abajo para tapar desniveles del terreno),
+    """Playón de hormigón (con un faldón de 2,5 m hacia abajo: la estación va a la altura de la ruta,
+    que suele ir sobre un terraplén, y el faldón tapa el desnivel hasta el campo; D-059),
     piso más oscuro bajo el techo, flechas de los carriles y columnas de alumbrado."""
     N = ctx.N
     W, Dp = v["lot"]
     c = v["canopy"]
-    st.main.prism(rect(W, Dp, 0.0, Dp / 2), -0.4, 0.0, N["concrete_dark"], top=N["concrete"])
+    st.main.prism(rect(W, Dp, 0.0, Dp / 2), -2.5, 0.0, N["concrete_dark"], top=N["concrete"])
     st.ex.collide_box((0.0, Dp / 2, -0.4), (W, Dp, 0.4))
+    # Piso de ASFALTO con granitos (textura, más clara que la ruta) sobre todo el lote (D-060).
+    st.main.decal(rect(W, Dp, 0.0, Dp / 2), 0.003, N["asphalt"], "asphalt")
+    # Entrada pavimentada: del frente del lote hasta la ruta (tapa el pasto y el costado del playón).
+    ap = ctx.D["apron_depth"]
+    st.main.prism(rect(W, ap, 0.0, -ap / 2), -2.5, -0.005, N["asphalt"], "asphalt")
+    st.ex.collide_box((0.0, -ap / 2, -0.405), (W, ap, 0.4))
     cw, cd = c["size"]
     st.main.decal(rect(cw + 2, cd + 2, c["center_x"], c["center_y"]), 0.008, N["concrete_dark"])
     # Flechas pintadas en cada carril (todos de oeste a este: se entra por un lado y se sale por el otro).
@@ -238,6 +245,51 @@ def build_lot(st, ctx, v):
         st.main.box((x, y - 0.6, 7.9), (0.5, 1.4, 0.2), N["metal_dark"])
         st.main.decal(rect(0.4, 1.2, x, y - 0.6), 7.895, N["led_white"], "emit", down=True)
         st.ex.collide_box((x, y, 0.0), (0.3, 0.3, 8.0))
+
+
+def tree(p, ctx, x, y, rng, size=1.0):
+    """Arbolito de vereda: tronco y copa de dos bolas (pocas caras). size 1 = ~3,5 m."""
+    N = ctx.N
+    h = 1.8 * size
+    p.cyl((x, y, 0.15), (x, y, 0.15 + h), 0.08 * size, 0.06 * size, 6, N["trunk"])
+    p.blob((x, y, 0.15 + h + 0.5 * size), 1.0 * size, N["leaf"], squash=0.85)
+    p.blob((x + rng.uniform(-0.4, 0.4) * size, y + rng.uniform(-0.4, 0.4) * size, 0.15 + h + 1.1 * size), 0.65 * size, N["leaf_light"], squash=0.85)
+
+
+def shrub(p, ctx, x, y, rng):
+    p.blob((x, y, 0.35), rng.uniform(0.4, 0.6), ctx.N["leaf_light"] if rng.random() < 0.5 else ctx.N["leaf"], squash=0.7)
+
+
+def planter(st, ctx, x0, y0, x1, y1, rng, trees_every=10.0):
+    """Cantero: cordón de 15 cm con pasto arriba, arbolitos cada `trees_every` m y arbustos entre medio
+    (como la foto de la estación con verde en el frente). Colisión baja (el cordón)."""
+    N = ctx.N
+    st.main.box_between(x0, y0, 0.0, x1, y1, 0.15, N["curb"], top=N["grass"])
+    st.ex.collide_between(x0, y0, -0.1, x1, y1, 0.15)
+    along_x = (x1 - x0) >= (y1 - y0)
+    length = (x1 - x0) if along_x else (y1 - y0)
+    n = max(1, int(length // trees_every))
+    for i in range(n):
+        t = (i + 0.5) / n
+        x = x0 + (x1 - x0) * t if along_x else (x0 + x1) / 2
+        y = (y0 + y1) / 2 if along_x else y0 + (y1 - y0) * t
+        tree(st.main, ctx, x, y, rng, rng.uniform(0.85, 1.15))
+        # Arbustos a los costados del árbol.
+        for k in (-1, 1):
+            off = trees_every * 0.3 * k
+            shrub(st.main, ctx, x + (off if along_x else 0.0), y + (0.0 if along_x else off), rng)
+
+
+def build_planters(st, ctx, v):
+    """Verde en el lote: dos canteros en las esquinas del frente (entre ellos, la entrada y la salida)
+    y franjas a lo largo de los costados (D-060)."""
+    W, Dp = v["lot"]
+    rng = st.rng
+    pw = max(8.0, W * 0.12)
+    planter(st, ctx, -W / 2 + 0.3, 0.4, -W / 2 + pw, 4.2, rng, 6.0)
+    planter(st, ctx, W / 2 - pw, 0.4, W / 2 - 0.3, 4.2, rng, 6.0)
+    planter(st, ctx, -W / 2 + 0.3, 7.0, -W / 2 + 2.3, Dp - 8.0, rng, 12.0)
+    planter(st, ctx, W / 2 - 1.8, 7.0, W / 2 - 0.3, Dp - 8.0, rng, 12.0)
 
 
 def column(st, ctx, x, y, top, style):
@@ -731,6 +783,9 @@ def build_totem(st, ctx, v):
             vv = top - 0.2 - k * step
             m.text(f.offset(u=-1.1, v=vv, w=0.04), label, 0.2, 0.01, N["paint_white"], max_width=1.2, align="LEFT")
             m.slab(f.offset(u=0.6, v=vv, w=0.04), rect(0.9, 0.36), 0.0, 0.01, pal["led"], "emit")
+            # Dónde el juego escribe el precio de esa fila (AGasStation): delante del LED, mirando
+            # hacia afuera de la cara. Ejemplo: PriceDigits_2_E = fila "DIÉSEL" de la cara este.
+            st.ex.socket(f"PriceDigits_{k}_{'E' if d > 0 else 'W'}", (tx + d * 0.41, ty + d * 0.6, vv), 0.0 if d > 0 else 180.0)
         mv = top - step * len(rows) - 0.6
         m.slab(f.offset(v=mv), rect(2.4, 0.6), 0.0, 0.03, N["panel_white"], "emit")
         m.text(f.offset(v=mv, w=0.03), "MERCADO", 0.3, 0.02, pal["trim"])
@@ -749,6 +804,7 @@ def build_station(data, v):
     else:
         build_canopy_rect(st, ctx, v)
     build_islands(st, ctx, v)
+    build_planters(st, ctx, v)
     shop = build_shop(st, ctx, v)
     build_parking(st, ctx, v, shop)
     build_totem(st, ctx, v)
@@ -826,6 +882,7 @@ def main():
             obj = part.to_object(part.name, col)
             ucx = kit.make_colliders(obj.name, ex, col)
             kit.export_fbx(os.path.join(OUT, obj.name + ".fbx"), obj, ucx)
+            kit.write_mesh_json(os.path.join(OUT, obj.name + ".mesh.json"), ex)
             made[kind] = obj
             print(f"GASPROP {obj.name}: {tris} triángulos, {len(ucx)} colisiones")
         props[bkey] = made
@@ -849,6 +906,7 @@ def main():
             o.rotation_euler = (0.0, 0.0, math.radians(yaw))
             col.objects.link(o)
         kit.export_fbx(os.path.join(OUT, main_obj.name + ".fbx"), main_obj, ucx, sockets)
+        kit.write_mesh_json(os.path.join(OUT, main_obj.name + ".mesh.json"), st.ex)
         kit.export_fbx(os.path.join(OUT, glass_obj.name + ".fbx"), glass_obj)
         info = {
             "id": v["id"], "brand": v["brand"], "lot_m": v["lot"],

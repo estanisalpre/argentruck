@@ -1,0 +1,56 @@
+{
+  "_comment": "D-060: rehace solo la etapa field (alambrados + generador único) en las regiones donde los alambrados salían en 0 (el suelo no tenía colisión todavía).",
+  "name": "alambrados",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    },
+    {
+      "region": "rn12_zarate_brazo_largo",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    }
+  ]
+}

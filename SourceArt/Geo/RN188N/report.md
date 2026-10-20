@@ -88,7 +88,16 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 - 90 lagunas, lagos y represas; 5 tramos de ríos, arroyos y canales (8 km).
 - Más grandes: sin nombre (2025 ha), Laguna Del Saco (576 ha), Laguna Esmeralda (125 ha), sin nombre (81 ha), Laguna Larga (75 ha)
 
+## Estaciones de servicio (build_fuel.py)
+
+- En OpenStreetMap: 30 en la región (~2455 en la provincia).
+- Puestas: 8 (BHELL_V2 2, CPF_V2 1, CPF_V3 1, MAXION_V1 1, MAXION_V2 2, MAXION_V3 1).
+- No entraron: 5 (lejos de una ruta armada).
+- No entraron: 1 (pegada a otra estación).
+- No entraron: 3 (pisa manzanas, casas o agua).
+- No entraron: 13 (pisa otra calle o ruta).
+
 ## Campo (build_fields.py)
 
-- Alambrados: 438 tramos, 338.6 km.
+- Alambrados: 436 tramos, 337.7 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

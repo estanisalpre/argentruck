@@ -1,0 +1,620 @@
+{
+  "id": "BHELL_V3",
+  "brand": "bhell",
+  "lot_m": [
+    140,
+    80
+  ],
+  "meshes": {
+    "structure": "SM_GS_BHELL_V3",
+    "glass": "SM_GS_BHELL_V3_Glass",
+    "island": "SM_GS_BHELL_Island",
+    "dispenser": "SM_GS_BHELL_Dispenser",
+    "counter": "SM_GS_BHELL_Counter"
+  },
+  "_ejes": "metros y grados en ejes de Blender (Y hacia adentro del lote). En Unreal, mejor leer los sockets de la malla.",
+  "sockets": [
+    {
+      "name": "Pump_01",
+      "location_m": [
+        -28.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_02",
+      "location_m": [
+        -13.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_03",
+      "location_m": [
+        1.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_04",
+      "location_m": [
+        16.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_05",
+      "location_m": [
+        -28.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_06",
+      "location_m": [
+        -13.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_07",
+      "location_m": [
+        1.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_08",
+      "location_m": [
+        16.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_09",
+      "location_m": [
+        -28.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_10",
+      "location_m": [
+        -13.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_11",
+      "location_m": [
+        1.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_12",
+      "location_m": [
+        16.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "ShopDoor",
+      "location_m": [
+        -12.6,
+        63.0,
+        0.12
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "ShopCounter",
+      "location_m": [
+        -10,
+        72.8,
+        0.12
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "ShopVendor",
+      "location_m": [
+        -10,
+        73.6,
+        0.12
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "CarStall_01",
+      "location_m": [
+        -25.6,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_02",
+      "location_m": [
+        -23.0,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_03",
+      "location_m": [
+        -20.4,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_04",
+      "location_m": [
+        -17.8,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_05",
+      "location_m": [
+        -7.4,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_06",
+      "location_m": [
+        -4.8,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_07",
+      "location_m": [
+        -2.2,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_08",
+      "location_m": [
+        0.4,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_09",
+      "location_m": [
+        3.0,
+        58.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "TruckStall_01",
+      "location_m": [
+        57.0,
+        12.1,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_02",
+      "location_m": [
+        57.0,
+        16.3,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_03",
+      "location_m": [
+        57.0,
+        20.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_04",
+      "location_m": [
+        57.0,
+        24.7,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_05",
+      "location_m": [
+        57.0,
+        28.9,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_06",
+      "location_m": [
+        57.0,
+        33.1,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_07",
+      "location_m": [
+        57.0,
+        37.3,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_08",
+      "location_m": [
+        57.0,
+        41.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_0_W",
+      "location_m": [
+        -64.41,
+        2.4,
+        8.6
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_1_W",
+      "location_m": [
+        -64.41,
+        2.4,
+        7.98
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_2_W",
+      "location_m": [
+        -64.41,
+        2.4,
+        7.36
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_3_W",
+      "location_m": [
+        -64.41,
+        2.4,
+        6.74
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_0_E",
+      "location_m": [
+        -63.59,
+        3.6,
+        8.6
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_1_E",
+      "location_m": [
+        -63.59,
+        3.6,
+        7.98
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_2_E",
+      "location_m": [
+        -63.59,
+        3.6,
+        7.36
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_3_E",
+      "location_m": [
+        -63.59,
+        3.6,
+        6.74
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceSign",
+      "location_m": [
+        -64,
+        3.0,
+        7.56
+      ],
+      "yaw_deg": 0.0
+    }
+  ],
+  "placements": [
+    {
+      "piece": "Island",
+      "location_m": [
+        -28.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -28.5,
+        13.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        -13.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -13.5,
+        13.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        1.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        1.5,
+        13.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        16.5,
+        13.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        16.5,
+        13.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        -28.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -28.5,
+        22.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        -13.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -13.5,
+        22.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        1.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        1.5,
+        22.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        16.5,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        16.5,
+        22.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        -28.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -28.5,
+        30.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        -13.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -13.5,
+        30.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        1.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        1.5,
+        30.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        16.5,
+        30.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        16.5,
+        30.5,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Counter",
+      "location_m": [
+        -10,
+        72.8,
+        0.12
+      ],
+      "yaw_deg": 180.0
+    }
+  ],
+  "triangles": {
+    "structure": 57538,
+    "glass": 168
+  },
+  "colliders": 54,
+  "warnings": []
+}

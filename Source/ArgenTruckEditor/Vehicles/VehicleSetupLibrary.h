@@ -10,6 +10,7 @@
 #include "VehicleSetupLibrary.generated.h"
 
 class UPhysicsAsset;
+class UStaticMesh;
 class USkeletalBodySetup;
 class UInputMappingContext;
 class UInputAction;
@@ -61,4 +62,20 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Setup")
 	static bool RemoveBlueprintInterface(UBlueprint* Blueprint, UClass* Interface);
+
+	/**
+	 * Borra TODOS los sockets de una malla estática y devuelve cuántos había (Python no puede leer
+	 * ni vaciar esa lista). Ejemplo: antes de poner los sockets de una estación de servicio desde su
+	 * JSON, se borran los que haya agregado la importación del FBX (D-058).
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Setup")
+	static int32 RemoveAllStaticMeshSockets(UStaticMesh* Mesh);
+
+	/**
+	 * Fija a qué tamaño en pantalla cambia de nivel de detalle una malla estática (LOD 0, 1, ...),
+	 * sin el cálculo automático. Python no puede. Ejemplo (D-060): maíz [1.0, 0.042] -> a ~60 m pasa
+	 * de la planta en 3D a la tarjeta.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Setup")
+	static bool SetStaticMeshLODScreenSizes(UStaticMesh* Mesh, const TArray<float>& ScreenSizes);
 };

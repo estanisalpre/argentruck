@@ -1,0 +1,350 @@
+{
+  "id": "MAXION_V2",
+  "brand": "maxion",
+  "lot_m": [
+    110,
+    66
+  ],
+  "meshes": {
+    "structure": "SM_GS_MAXION_V2",
+    "glass": "SM_GS_MAXION_V2_Glass",
+    "island": "SM_GS_MAXION_Island",
+    "dispenser": "SM_GS_MAXION_Dispenser",
+    "counter": "SM_GS_MAXION_Counter"
+  },
+  "_ejes": "metros y grados en ejes de Blender (Y hacia adentro del lote). En Unreal, mejor leer los sockets de la malla.",
+  "sockets": [
+    {
+      "name": "Pump_01",
+      "location_m": [
+        -8.0,
+        14.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_02",
+      "location_m": [
+        8.0,
+        14.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_03",
+      "location_m": [
+        -8.0,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "Pump_04",
+      "location_m": [
+        8.0,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "ShopDoor",
+      "location_m": [
+        -12.2,
+        51.0,
+        0.12
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "ShopCounter",
+      "location_m": [
+        -10,
+        58.8,
+        0.12
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "ShopVendor",
+      "location_m": [
+        -10,
+        59.6,
+        0.12
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "CarStall_01",
+      "location_m": [
+        -23.0,
+        46.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_02",
+      "location_m": [
+        -20.4,
+        46.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_03",
+      "location_m": [
+        -17.8,
+        46.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_04",
+      "location_m": [
+        -7.4,
+        46.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_05",
+      "location_m": [
+        -4.8,
+        46.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_06",
+      "location_m": [
+        -2.2,
+        46.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "CarStall_07",
+      "location_m": [
+        0.4,
+        46.0,
+        0.0
+      ],
+      "yaw_deg": 90.0
+    },
+    {
+      "name": "TruckStall_01",
+      "location_m": [
+        42.0,
+        12.1,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_02",
+      "location_m": [
+        42.0,
+        16.3,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_03",
+      "location_m": [
+        42.0,
+        20.5,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "TruckStall_04",
+      "location_m": [
+        42.0,
+        24.7,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_0_W",
+      "location_m": [
+        -50.41,
+        2.4,
+        5.6
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_1_W",
+      "location_m": [
+        -50.41,
+        2.4,
+        4.98
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_2_W",
+      "location_m": [
+        -50.41,
+        2.4,
+        4.36
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_3_W",
+      "location_m": [
+        -50.41,
+        2.4,
+        3.74
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "name": "PriceDigits_0_E",
+      "location_m": [
+        -49.59,
+        3.6,
+        5.6
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_1_E",
+      "location_m": [
+        -49.59,
+        3.6,
+        4.98
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_2_E",
+      "location_m": [
+        -49.59,
+        3.6,
+        4.36
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceDigits_3_E",
+      "location_m": [
+        -49.59,
+        3.6,
+        3.74
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "name": "PriceSign",
+      "location_m": [
+        -50,
+        3.0,
+        4.56
+      ],
+      "yaw_deg": 0.0
+    }
+  ],
+  "placements": [
+    {
+      "piece": "Island",
+      "location_m": [
+        -8.0,
+        14.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -8.0,
+        14.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        8.0,
+        14.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        8.0,
+        14.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        -8.0,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        -8.0,
+        22.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Island",
+      "location_m": [
+        8.0,
+        22.0,
+        0.0
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Dispenser",
+      "location_m": [
+        8.0,
+        22.0,
+        0.2
+      ],
+      "yaw_deg": 0.0
+    },
+    {
+      "piece": "Counter",
+      "location_m": [
+        -10,
+        58.8,
+        0.12
+      ],
+      "yaw_deg": 180.0
+    }
+  ],
+  "triangles": {
+    "structure": 45812,
+    "glass": 144
+  },
+  "colliders": 75,
+  "warnings": []
+}

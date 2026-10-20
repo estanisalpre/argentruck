@@ -21,7 +21,9 @@
     "shop_floor": 0.12,
     "shop_glass_top": 3.0,
     "shop_ceiling": 3.4,
-    "price_rows": ["SÚPER", "PREMIUM", "DIÉSEL", "DIÉSEL PREMIUM"]
+    "price_rows": ["SÚPER", "PREMIUM", "DIÉSEL", "DIÉSEL PREMIUM"],
+    "_apron": "entrada pavimentada entre la ruta y el frente del lote (m de fondo, hacia la ruta); D-060",
+    "apron_depth": 3.5
   },
 
   "neutral": {
@@ -46,6 +48,11 @@
     "rubber": "#1C1C1C",
     "pastry": "#C9924F",
     "ice_blue": "#1E6FD9",
+    "asphalt": "#FFFFFF",
+    "grass": "#5E8C3A",
+    "leaf": "#3F7A2E",
+    "leaf_light": "#6A9A3C",
+    "trunk": "#6B4A2E",
     "_product_colors": "paquetes de las góndolas, heladeras y el mostrador (se sortean; siempre igual por estación)",
     "product_colors": ["#D62828", "#F77F00", "#FCBF49", "#2A9D8F", "#264653", "#E9C46A", "#8E44AD",
                        "#1D70B8", "#3A7D44", "#F2F2F2", "#6D4C41", "#E76F51", "#00A6A6", "#B5179E"]

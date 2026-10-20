@@ -225,8 +225,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="1"))
 	float FreeCameraDefaultKmh = 400.f;
 
-	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="1"))
-	float FreeCameraMinKmh = 30.f;
+	/** Lo más lento: 1 km/h (~28 cm/s), para tomas muy lentas (p. ej. videos). Antes 30. */
+	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="0.1"))
+	float FreeCameraMinKmh = 1.f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Debug", meta=(ClampMin="1"))
 	float FreeCameraMaxKmh = 6000.f;

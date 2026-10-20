@@ -74,6 +74,7 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida (versión 7): plata, camión y gasoil, jugador y necesidades, trabajo con su carta de porte, reloj y clima (D-027, D-036) | — |
 | `UVehicleLightsComponent` / `UVehicleLightsSpec` (`Vehicles/Lights/`) | Luces y limpiaparabrisas de cualquier vehículo desde su Data Asset (D-035) | — |
 | `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024). Con `DollyClass` es un ACOPLADO: crea su tren delantero y lo une con el plato giratorio (D-057) | — |
+| `AGasStation` (`Gameplay/Economy/`) | Estación de servicio de marca: malla + surtidores, caja y precios en sus sockets (child actors), D-058 | Fase 8.2: ubicarlas en el mapa real. |
 | `ATrailerDolly` (`Vehicles/`) | Tren delantero del acoplado: eje, plato y lanza (vehículo de Chaos aparte; la lanza sube/baja hacia el perno del camión, D-057) | — |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
 | `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |

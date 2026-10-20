@@ -16,8 +16,12 @@ El ALAMBRADO (como la foto del usuario): SM_FencePanel = un paño de 12 m (eje X
 con el poste de madera en x = 0, 5 varillas y 5 hilos de púa; SM_FencePost = poste suelto
 (el último de cada tramo).
 
-Color en los VÉRTICES (un solo material en Unreal, sin texturas). Hojas y pétalos con las dos caras
-en la geometría (con el material "de dos caras" de Unreal salían grises). Todo en centímetros.
+Color en los VÉRTICES (un solo material en Unreal, sin texturas). Todo en centímetros.
+LIVIANOS (D-060, rendimiento): la mitad de las hojas y hojas de UNA cara (el material de Unreal es
+de dos caras, M_Field_Foliage, sin Nanite), y la base de cada planta más oscura (sombra barata).
+TARJETAS (D-060): de cada cultivo, además, SM_Crop_<X>_Card = una "foto" de la hilera en un plano
+(T_Crop_<X>_Card.png, la saca este mismo script) + dos planitos cruzados: el nivel de detalle de
+60 a 150 m (de lejos se ve igual y cuesta casi nada). Unreal la pone como LOD1 de la malla.
 Uso: Tools/Scripts/blender.sh Tools/Blender/make_field_props.py [--renders <carpeta>]
 Salida: SourceArt/Field/*.fbx y FIELDPROPS en la consola.
 """
@@ -33,6 +37,11 @@ from mathutils import Matrix, Vector
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "SourceArt", "Field")
 STRIP_M = 4.0
+DOUBLE_SIDED = False   # hojas de una sola cara (el material de Unreal es de dos caras)
+BASE_DARK = 0.55       # color en la base de la planta (x el original); llega a 1 a BASE_DARK_TOP_M de altura
+BASE_DARK_TOP_M = 0.8
+CARD_PX = 1024         # ancho de la foto de la tarjeta (4 m de hilera)
+DARK_BASE_ON = True    # solo cultivos (los alambrados no); lo cambia main()
 
 # Colores (lineales). Ejemplo: hoja de maíz = verde medio; panoja = paja amarilla.
 C = {
@@ -57,6 +66,12 @@ class Builder:
         """Una cara con su color. both = también la de atrás (hojas finas: se ven de los dos lados
         con un material común, sin "dos caras" en el material)."""
         f = self.bm.faces.new(verts)
+        both = both and DOUBLE_SIDED
+        # Base más oscura (sombra de la planta sobre sí misma, sin costo en el juego).
+        # Ejemplo: una hoja a 20 cm del suelo queda al 66 % de su color; a 80 cm o más, al 100 %.
+        zmid = sum(v.co.z for v in verts) / len(verts)
+        k = BASE_DARK + (1.0 - BASE_DARK) * min(1.0, max(0.0, zmid / BASE_DARK_TOP_M)) if DARK_BASE_ON else 1.0
+        color = tuple(ch * k for ch in color)
         c = (*color, 1.0)
         for loop in f.loops:
             loop[self.col] = c
@@ -163,7 +178,7 @@ def maize(rng):
         top = (x + lean[0], y + lean[1], h)
         b.tube((x, y, 0), top, 0.014, 0.008, 5, C["stalk"])
         # Hojas: 10, alternadas a los dos lados de la hilera (como crece el maíz), más largas al medio.
-        for k in range(10):
+        for k in range(0, 10, 2):   # liviano: 5 hojas (antes 10)
             t = (k + 1) / 11.0
             z = h * (0.12 + t * 0.72)
             base = (x + lean[0] * t, y + lean[1] * t, z)
@@ -191,7 +206,7 @@ def sunflower(rng):
         h = rng.uniform(1.6, 2.0)
         top = Vector((x, y, h))
         b.tube((x, y, 0), top, 0.022, 0.016, 6, C["stalk"])
-        for k in range(8):
+        for k in range(0, 8, 2):    # liviano: 4 hojas (antes 8)
             t = (k + 1) / 9.0
             yaw = k * 2.4 + rng.uniform(-0.3, 0.3)
             b.leaf((x, y, h * (0.15 + 0.7 * t)), yaw, 0.30 - 0.12 * t, 0.22 - 0.08 * t, 0.06, 0.14, C["sun_leaf"], segs=4)
@@ -218,7 +233,7 @@ def soy(rng):
         b.tube((x, y, 0), (x, y, h * 0.7), 0.006, 0.004, 3, C["soy_dark"], cap=False)
         for k in range(3):
             c = (x + rng.uniform(-0.08, 0.08), y + rng.uniform(-0.12, 0.12), h * (0.45 + 0.22 * k))
-            b.blob(c, 0.16, 26, 0.07, [C["soy"], C["soy_dark"], C["soy"]], rng)
+            b.blob(c, 0.16, 14, 0.08, [C["soy"], C["soy_dark"], C["soy"]], rng)   # liviano: 14 hojitas (antes 26)
     return b
 
 
@@ -230,7 +245,7 @@ def wheat(rng):
             tip = (x + rng.uniform(-0.06, 0.06), y + rng.uniform(-0.06, 0.06), h)
             b.tube((x, y, 0), tip, 0.004, 0.003, 3, C["wheat"], cap=False)
             b.tube(tip, (tip[0] + rng.uniform(-0.02, 0.02), tip[1], tip[2] + 0.09), 0.009, 0.004, 4, C["wheat_head"])
-        for k in range(2):
+        for k in range(1):          # liviano: 1 hoja por mata (antes 2)
             b.leaf((x, y, 0.15 + 0.15 * k), rng.uniform(0, 2 * math.pi), 0.22, 0.02, 0.10, 0.12, C["wheat"], segs=3)
     return b
 
@@ -241,7 +256,7 @@ def colza(rng):
         h = rng.uniform(1.1, 1.45)
         top = (x + rng.uniform(-0.05, 0.05), y + rng.uniform(-0.05, 0.05), h)
         b.tube((x, y, 0), top, 0.008, 0.004, 4, C["colza"], cap=False)
-        for k in range(4):
+        for k in range(2):          # liviano: 2 hojas (antes 4)
             b.leaf((x, y, 0.1 + 0.15 * k), rng.uniform(0, 2 * math.pi), 0.22, 0.09, 0.05, 0.10, C["colza"], segs=3)
         # Racimos de flores amarillas en las ramas de arriba.
         for k in range(4):
@@ -301,6 +316,72 @@ def export(obj, path):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 
+def make_card(name, obj):
+    """Tarjeta de lejos de un cultivo (D-060): saca la "foto" de costado de la hilera (sin fondo:
+    PNG con transparencia, colores planos de los vértices) y arma la malla: un plano de 4 m a lo
+    largo de la hilera con la foto, y dos planitos cruzados de 60 cm (para que de frente a las
+    hileras no desaparezca). Exporta SourceArt/Field/<name>_Card.fbx y T_<name>_Card.png.
+    Ejemplo: maíz -> plano de 4 x 2,6 m con 1024 x 666 px."""
+    import bmesh
+    scene = bpy.context.scene
+    zs = [v.co.z for v in obj.data.vertices]
+    height = max(zs) + 0.05
+    others = [o for o in scene.objects if o != obj]
+    for o in others:
+        o.hide_render = True
+    # Foto: cámara ortogonal mirando la hilera de costado (desde -Y), luz plana, sin fondo.
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "FLAT"
+    scene.display.shading.color_type = "VERTEX"
+    scene.display.shading.show_shadows = False
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.resolution_x = CARD_PX
+    scene.render.resolution_y = max(64, int(round(CARD_PX * height / STRIP_M)))
+    scene.render.resolution_percentage = 100
+    cam_data = bpy.data.cameras.new("CardCam")
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = STRIP_M
+    cam = bpy.data.objects.new("CardCam", cam_data)
+    scene.collection.objects.link(cam)
+    cam.location = (0.0, -10.0, height / 2)
+    cam.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+    scene.camera = cam
+    png = os.path.join(OUT, f"T_{name}_Card.png")
+    scene.render.filepath = png
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam, do_unlink=True)
+    for o in others:
+        o.hide_render = False
+
+    # Malla: plano a lo largo (UV = toda la foto) + dos cruzados en x = -1 y +1 (UV = una franja).
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+
+    def quad(corners, uvs):
+        f = bm.faces.new([bm.verts.new(c) for c in corners])
+        for loop, t in zip(f.loops, uvs):
+            loop[uv].uv = t
+
+    h = STRIP_M / 2
+    quad([(-h, 0, 0), (h, 0, 0), (h, 0, height), (-h, 0, height)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    for x in (-1.0, 1.0):
+        u0, u1 = (x - 0.3 + h) / STRIP_M, (x + 0.3 + h) / STRIP_M
+        quad([(x, -0.3, 0), (x, 0.3, 0), (x, 0.3, height), (x, -0.3, height)], [(u0, 0), (u1, 0), (u1, 1), (u0, 1)])
+    mesh = bpy.data.meshes.new(f"{name}_Card")
+    bm.to_mesh(mesh)
+    bm.free()
+    mat = bpy.data.materials.get("M_Card") or bpy.data.materials.new("M_Card")
+    mesh.materials.append(mat)
+    card = bpy.data.objects.new(f"{name}_Card", mesh)
+    scene.collection.objects.link(card)
+    export(card, os.path.join(OUT, f"{name}_Card.fbx"))
+    bpy.data.objects.remove(card, do_unlink=True)
+    print(f"FIELDPROPS {name}_Card: foto {scene.render.resolution_x} x {scene.render.resolution_y} px, alto {height:.2f} m")
+
+
 def render(folder, objs):
     """Render de control: todas las mallas en fila, con una persona de 1,75 m (cilindro naranja)."""
     os.makedirs(folder, exist_ok=True)
@@ -338,12 +419,16 @@ def main():
     objs = []
     for name, make in PROPS.items():
         rng = random.Random(name)   # siempre la misma planta
+        global DARK_BASE_ON
+        DARK_BASE_ON = name.startswith("SM_Crop_")
         obj = make(rng).to_object(name)
         tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
         xs = [v.co.x for v in obj.data.vertices]
         zs = [v.co.z for v in obj.data.vertices]
         print(f"FIELDPROPS {name}: {tris} triángulos, largo {max(xs) - min(xs):.2f} m, alto {max(zs):.2f} m")
         export(obj, os.path.join(OUT, name + ".fbx"))
+        if name.startswith("SM_Crop_"):
+            make_card(name, obj)
         objs.append(obj)
     if renders:
         render(renders, objs)

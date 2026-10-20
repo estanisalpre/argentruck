@@ -73,7 +73,14 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 - 99 lagunas, lagos y represas; 62 tramos de ríos, arroyos y canales (38 km).
 - Más grandes: Laguna de Gómez (1771 ha), sin nombre (439 ha), Laguna de Gómez (435 ha), Laguna El Carpincho (330 ha), Laguna de Gómez (268 ha)
 
+## Estaciones de servicio (build_fuel.py)
+
+- En OpenStreetMap: 24 en la región (~2455 en la provincia).
+- Puestas: 5 (CPF_V3 1, MAXION_V2 2, MAXION_V3 2).
+- No entraron: 1 (pisa manzanas, casas o agua).
+- No entraron: 18 (pisa otra calle o ruta).
+
 ## Campo (build_fields.py)
 
-- Alambrados: 486 tramos, 257.6 km.
+- Alambrados: 489 tramos, 257.0 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

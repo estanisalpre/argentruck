@@ -161,7 +161,10 @@ void AArgenTruckHUD::DrawHUD()
 	// "CÁMARA LIBRE  -  400 km/h  -  RN 8, km 112".
 	if (const AArgenTruckPlayerController* FreePC = Cast<AArgenTruckPlayerController>(PlayerOwner); FreePC && FreePC->IsFreeCamera())
 	{
-		FString Line = FString::Printf(TEXT("CÁMARA LIBRE  -  %.0f km/h"), FreePC->GetFreeCameraSpeedKmh());
+		// Debajo de 10 km/h con un decimal (la rueda baja hasta 1 km/h). Ejemplo: "2.6 km/h".
+		const float FreeKmh = FreePC->GetFreeCameraSpeedKmh();
+		FString Line = FreeKmh < 10.f ? FString::Printf(TEXT("CÁMARA LIBRE  -  %.1f km/h"), FreeKmh)
+		                              : FString::Printf(TEXT("CÁMARA LIBRE  -  %.0f km/h"), FreeKmh);
 		int32 Km = 0;
 		float Meters = 0.f;
 		FString Route;

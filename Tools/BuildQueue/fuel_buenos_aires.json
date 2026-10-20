@@ -1,0 +1,95 @@
+{
+  "_comment": "D-059: estaciones de servicio de OSM en las regiones de L_BuenosAires. Por región: build_fuel (dónde va cada una y qué modelo), build_fields (sin alambrado ni plantas dentro de los lotes), y en Unreal las etapas field (alambrados y campo de nuevo) y fuel (las estaciones). La RN 12 no tiene estaciones en OSM: no se toca.",
+  "name": "fuel_buenos_aires",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    },
+    {
+      "region": "rn9_escobar_san_nicolas",
+      "pipeline": [
+        "build_fuel",
+        "build_fields"
+      ],
+      "stages": [
+        "field",
+        "fuel"
+      ]
+    }
+  ]
+}

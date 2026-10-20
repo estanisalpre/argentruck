@@ -1990,3 +1990,130 @@ L_BuenosAires (mismo lugar); `setup_region.py` ya pone el 1114 con su acoplado a
 
 **Para regenerar**: `blender.sh make_truck_1114.py` y `make_acoplado.py`, después
 `Tools/Scripts/rebuild_1114.sh --reset`. Prueba sin jugar: `simulate_acoplado.py --gui-tick`.
+
+## D-058 · Estaciones de servicio en Unreal: actor AGasStation y surtidores/caja por marca
+**Fecha:** 2026-10-20 · **Estado:** armado y probado por script en L_Proto_Depot; pendiente de
+probar jugando y de ubicarlas en el mapa real
+
+**Qué**: las 9 estaciones de D-056 ya están en Unreal y funcionan con lo de la Fase 5 (cargar
+gasoil con el playero, comprar en la caja):
+- `AGasStation` (C++, `Gameplay/Economy/`): la malla de la estación + vidrios. En sus sockets crea
+  (en el editor y al jugar, como "child actors") un `BP_FuelPump_<Marca>` por cada `Pump_NN` y el
+  `BP_ShopCounter_<Marca>` en `ShopCounter`, girado para que el vendedor quede del lado del socket
+  `ShopVendor`. En el tótem escribe el precio del litro (el del surtidor de la marca) en la fila
+  DIÉSEL (`PriceDigits_<fila>_<cara>`); las otras filas muestran rayas (el juego vende solo gasoil).
+- `BP_FuelPump_<Marca>` / `BP_ShopCounter_<Marca>` (hijos de los de la Fase 5): isla, surtidor y
+  mostrador de la marca. `BP_GasStation_<ID>` (9): cada estación con su marca.
+- Materiales `M_GS_*` con el color en los vértices; `M_GS_Emissive` brilla ("Glow" = 3).
+- Prueba en `L_Proto_Depot` (carpeta GasStations): CPF_V1 (x = -500 m, al norte), MAXION_V1 (x = -500 m,
+  al sur) y BHELL_V3 (x = 700 m, al norte), sobre la ruta de pruebas.
+
+**Problemas encontrados y cómo se resolvieron**:
+- La importación de FBX de Unreal 5.8 (Interchange) NO trae las colisiones `UCX_` y agrega sockets
+  propios con otros nombres (aparecían surtidores repetidos y en lugares raros). Ahora Blender escribe
+  junto a cada FBX un `<malla>.mesh.json` con las cajas de colisión y los sockets ya en ejes de Unreal,
+  y `setup_gas_stations.py` los aplica: borra TODOS los sockets (`VehicleSetupLibrary.
+  RemoveAllStaticMeshSockets`, Python no puede) y pone los del JSON. Colisión simple también para los
+  rayos (las ruedas apoyan en el playón liso, sin la trampa del fallback de Nanite, D-046).
+- Con Nanite, logos, letras y pantallas se veían como triángulos rotos (la versión simplificada se come
+  los detalles chicos). Las estaciones van SIN Nanite (~50.000 triángulos cada una). El FBX sale además
+  en triángulos (`use_triangles`).
+- La primera sesión del editor después de cambiar las mallas, la colisión todavía no está lista (la
+  prueba falló una vez por eso; en la siguiente, todo OK).
+
+**Probado por script** (`capture_gas_stations.py`): en las 3 estaciones, surtidores justos (6, 6 y 12),
+una caja, precio "$ 1.500" en el cartel, el piso del playón y las paredes del minimercado con
+colisión, y la puerta abierta deja pasar. Capturas de día y de noche, tótem, surtidor e interior.
+
+**Pendiente**: probar jugando (cargar gasoil en un surtidor de marca, comprar en la caja, entrar al
+minimercado). Después, la Fase 8.2: ubicarlas en las estaciones reales de OSM (`amenity=fuel`) del mapa
+de la provincia.
+
+## D-059 · Estaciones de servicio en sus lugares reales (OpenStreetMap)
+**Fecha:** 2026-10-20 · **Estado:** armado (cola `fuel_buenos_aires`); pendiente de probar jugando
+
+**Pedido del usuario**: poner estaciones donde están en la realidad, al menos en Buenos Aires, con
+los 3 modelos del juego variados; la marca real no importa, solo la posición.
+
+**De dónde**: OpenStreetMap, `amenity=fuel` (nodos y áreas), de la misma foto de OSM que usa el
+resto del pipeline (`argentina-261014.osm.pbf`, ODbL). En la Argentina hay ~6.000; en la provincia,
+~2.450; en las 9 regiones armadas, 305.
+
+**Cómo** (`Tools/GeoPipeline/build_fuel.py`, un paso más del pipeline, después de build_water y antes
+de build_fields; salida `SourceArt/Geo/<id>/fuel.json` + sección en report.md):
+1. Cada estación la arma la región dueña de su celda de 2 km (como los pueblos, D-051).
+2. El tramo de ruta más cercano (autopista a terciaria) a menos de 150 m; el frente del lote va al
+   borde de la calzada (+2 m), del lado donde está la estación, alineado con la ruta (o la colectora).
+3. Los 9 modelos en un orden sorteado POR ESTACIÓN (siempre el mismo para la misma estación de OSM:
+   variadas y repetibles), cada uno corrido hasta ±60 m a lo largo de la ruta (muchas están en un
+   cruce). Queda el primero cuyo lote no pisa otra calle, manzanas, edificios, casas, agua ni otro
+   lote, y con el suelo por debajo del playón (que va a la altura de la ruta) y no más de 2,4 m.
+4. `build_fields.py` saca alambrados y plantas de adentro de los lotes (como el agua).
+5. Unreal: etapa nueva `fuel` de `setup_region.py` (BP_GasStation_<modelo>, carpeta Regions/<id>/Fuel,
+   carga por celdas). La cola para armar de cero (`buenos_aires.json`) ya la incluye.
+- El playón tiene ahora un faldón de 2,5 m (antes 40 cm): la ruta suele ir sobre un terraplén y el
+  campo queda más bajo.
+
+**Resultado**: 84 estaciones de 305 (RN 7 Luján-Junín 19, RN 9 22, RN 8 14, RN 188 17, RN 7 oeste 8,
+RN 8 norte 4); todos los modelos aparecen. Las que no entran son casi todas de las CIUDADES (esquinas
+de Junín, Pergamino, San Nicolás, Pilar...): un lote de ruta de 90 a 140 m siempre pisa calles. Para
+esas haría falta un modelo URBANO chico (una isla + minimercado en ~35 x 40 m) y sacar las casas
+generadas debajo (build_towns): queda propuesto, no hecho.
+
+## D-060 · Rendimiento del campo, calidad gráfica y estaciones más reales (entrada, asfalto, verde, manchas)
+**Fecha:** 2026-10-20 · **Estado:** hecho y medido por script; pendiente de probar jugando
+
+**Pedido del usuario**: (1) no puede haber cultivos ni plantas encima de una construcción; (2) la
+estación tiene que estar conectada a la ruta (entrada de pavimento); (3) verde decorativo como su foto;
+(4) piso de asfalto con granitos, más clarito; (5) manchas de aceite y frenadas, pocas; y el plan de
+rendimiento de las plantas (A a E): la gran caída de cuadros/s venía de los cultivos, no de las sombras.
+
+**Medir primero** (`Tools/Scripts/bench_field.sh`, Play real con una partida nueva; la del usuario se
+respalda y se devuelve): cámara a 3 m en la banquina de la RN 188 (km 160) quieta y a 90 km/h por 20 s.
+La máquina varía ±8 cuadros/s entre corridas: se compara SOLO dentro de la misma tanda.
+- Antes: 54 (quieto) / 48 (andando) con campo contra 71 / 72 sin campo: el campo costaba 25-35 %.
+- Después (calidad Alto): 83-87 / 82-87 contra 85-96 sin campo en la misma tanda: ~4-8 %.
+
+**Qué se hizo (plan del usuario)**:
+- A. Cultivos más livianos (`make_field_props.py`): la mitad de las hojas, de una cara (material de dos
+  caras `M_Field_Foliage`); y TARJETAS: una foto de costado de la hilera (Blender, PNG con
+  transparencia) en un plano de 4 m + dos planitos cruzados, como LOD1 desde ~60 m (`field_tools.
+  import_crop`; `VehicleSetupLibrary.SetStaticMeshLODScreenSizes`, Python no puede). Más lejos, nada:
+  el suelo del lote ya dibuja las hileras.
+- B. Sombras solo cerca: cada baldosa proyecta sombra si está a menos de ShadowRadiusM (se actualiza al
+  andar). La base de cada planta, más oscura desde el color de los vértices (sin costo).
+- C. Nanite contra LOD clásico: medido en la misma tanda, dan lo mismo (86-90 y 85-87). Se eligió LOD +
+  tarjetas: anda también en placas sin Nanite y se puede bajar por calidad (Bajo: 92-94).
+- D. Las posiciones de cultivos y yuyos se calculan en otros hilos (UE::Tasks, prioridad baja); en el
+  principal quedan los rayos al suelo (cada 10 m). Baldosas de 100 m. UN solo generador para toda la
+  provincia (`FieldDressing_Province`, con los mapas de zonas de las 9 regiones). Instancias simples (ISM)
+  en vez de jerárquicas (algo mejor medido; `ArgenTruck.CampoHISM 1` vuelve a las jerárquicas).
+- E. Calidad gráfica Bajo / Medio / Alto / Épico en `DA_FieldDressing.Qualities` (hasta dónde hay
+  cultivos y yuyos, cuántos yuyos, hasta dónde hay sombras). La elige la calidad de vegetación de Unreal;
+  `ArgenTruck.Calidad 0..3` cambia y guarda la calidad general (para el menú de Steam, más adelante).
+- Pendiente de revisar jugando: quedan tirones de ~45 ms en lugares fijos del recorrido de prueba; no los
+  causa ningún paso del generador (medido). El usuario los revisa jugando (puede ser la prueba).
+
+**Estaciones**:
+- Sin plantas encima: el generador no planta donde el rayo al suelo pega en un actor con la etiqueta
+  "NoPlants" (AGasStation la tiene; sirve para cualquier construcción futura).
+- Entrada pavimentada: franja de asfalto de 3,5 m (apron_depth) del frente del lote hacia la ruta.
+- Piso: `M_GS_Asphalt`, la textura de asfalto con granitos del pack (más clara, x1,6), con UV en planta
+  cada 4 m; bajo el techo de los surtidores sigue el hormigón.
+- Verde: canteros con pasto, arbolitos y arbustos en las dos esquinas del frente y a los costados.
+- Manchas y frenadas (`decal_tools.py`, materiales calculados sin texturas): en cada estación (AGasStation,
+  sorteadas por lugar) una o dos manchas por isla, una en ~1 de cada 3 cajones y una o dos frenadas en la
+  entrada; en las rutas (etapa nueva `decals` de setup_region) una frenada cada ~3 km de ruta principal,
+  manchas sueltas y en algunos cruces. Se dejan de dibujar de lejos.
+- Trampa: un material de decal en Unreal 5.8 se crea poniendo PRIMERO el modo (translúcido) y después el
+  tipo (decal); al revés, compila una vez opaco y avisa "Failed to compile".
+
+**Alambrados que faltaban** (encontrado al armar, 2026-10-20): en 6 de las 9 regiones la etapa `field` ponía
+0 paños de alambrado (también en armados anteriores: mvp_agua, fuel_buenos_aires), al azar. Causa: el
+terreno y las rutas recién cargados por World Partition seguían compilándose en segundo plano y todavía
+no tenían colisión, así que los rayos no encontraban el suelo. `SpawnFenceInstances` ahora espera a que
+termine toda compilación (`FAssetCompilingManager::FinishAllCompilation`), arma la física que falte y
+avisa cuántos postes quedaron sin suelo. Rehecho con la cola `alambrados`: las 9 regiones con alambrado
+(p. ej. RN 188: 21.426 paños, 0 postes sin suelo).
+- Medido otra vez CON alambrados (RN 188, Alto, misma tanda): 83-86 cuadros/s quieto y andando, contra
+  85 sin plantas; peor cuadro 16-34 ms (en esta tanda no aparecieron los de ~45 ms).

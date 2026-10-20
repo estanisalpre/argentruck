@@ -1,0 +1,165 @@
+{
+ "_comment": "Estaciones de servicio (build_fuel.py, D-059). x/y/z en metros del marco; unreal_yaw = giro del actor BP_GasStation_<variant>; lot = planta del lote.",
+ "source": "OpenStreetMap amenity=fuel (© colaboradores de OpenStreetMap, ODbL)",
+ "stations": [
+  {
+   "osm_id": "n3220667299",
+   "name": "Voy",
+   "osm_brand": "RefiPampa",
+   "variant": "CPF_V3",
+   "x": -87876.97,
+   "y": 264673.66,
+   "z": 74.58,
+   "unreal_yaw": -137.15,
+   "road": "RN7",
+   "lot": [
+    [
+     -87909.97,
+     264704.26
+    ],
+    [
+     -87843.98,
+     264643.06
+    ],
+    [
+     -87888.86,
+     264594.67
+    ],
+    [
+     -87954.85,
+     264655.87
+    ]
+   ],
+   "ground_drop_m": 1.6,
+   "slide_m": 15.0
+  },
+  {
+   "osm_id": "n3419683404",
+   "name": "GNC Lincoln",
+   "osm_brand": "Bandera Blanca",
+   "variant": "MAXION_V2",
+   "x": -137730.73,
+   "y": 237771.6,
+   "z": 84.81,
+   "unreal_yaw": 134.5,
+   "road": "RP69",
+   "lot": [
+    [
+     -137769.29,
+     237732.37
+    ],
+    [
+     -137692.18,
+     237810.82
+    ],
+    [
+     -137645.11,
+     237764.56
+    ],
+    [
+     -137722.22,
+     237686.11
+    ]
+   ],
+   "ground_drop_m": 0.52,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n3802854235",
+   "name": "",
+   "osm_brand": "Oil",
+   "variant": "MAXION_V2",
+   "x": -143606.36,
+   "y": 239305.04,
+   "z": 88.01,
+   "unreal_yaw": -171.37,
+   "road": "RN188",
+   "lot": [
+    [
+     -143551.99,
+     239296.78
+    ],
+    [
+     -143660.74,
+     239313.29
+    ],
+    [
+     -143670.64,
+     239248.04
+    ],
+    [
+     -143561.89,
+     239231.53
+    ]
+   ],
+   "ground_drop_m": 0.85,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n4033350375",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "MAXION_V3",
+   "x": -136694.13,
+   "y": 238601.92,
+   "z": 83.89,
+   "unreal_yaw": 164.39,
+   "road": "RN188",
+   "lot": [
+    [
+     -136647.9,
+     238614.84
+    ],
+    [
+     -136740.36,
+     238589.0
+    ],
+    [
+     -136721.53,
+     238521.59
+    ],
+    [
+     -136629.07,
+     238547.42
+    ]
+   ],
+   "ground_drop_m": 0.83,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "w797085579",
+   "name": "Puma closed",
+   "osm_brand": "Puma",
+   "variant": "MAXION_V3",
+   "x": -89869.23,
+   "y": 266411.02,
+   "z": 80.48,
+   "unreal_yaw": 15.29,
+   "road": "RN7",
+   "lot": [
+    [
+     -89822.93,
+     266398.36
+    ],
+    [
+     -89915.53,
+     266423.68
+    ],
+    [
+     -89897.07,
+     266491.2
+    ],
+    [
+     -89804.46,
+     266465.89
+    ]
+   ],
+   "ground_drop_m": 0.8,
+   "slide_m": 0.0
+  }
+ ],
+ "skipped": {
+  "pisa otra calle o ruta": 18,
+  "pisa manzanas, casas o agua": 1
+ }
+}

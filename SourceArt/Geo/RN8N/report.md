@@ -66,7 +66,14 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 - 8 lagunas, lagos y represas; 20 tramos de ríos, arroyos y canales (43 km).
 - Más grandes: Lago Municipal (41 ha), sin nombre (3 ha), sin nombre (3 ha), sin nombre (1 ha), sin nombre (1 ha)
 
+## Estaciones de servicio (build_fuel.py)
+
+- En OpenStreetMap: 12 en la región (~2455 en la provincia).
+- Puestas: 4 (BHELL_V3 1, CPF_V3 2, MAXION_V2 1).
+- No entraron: 1 (lejos de una ruta armada).
+- No entraron: 7 (pisa otra calle o ruta).
+
 ## Campo (build_fields.py)
 
-- Alambrados: 208 tramos, 178.1 km.
+- Alambrados: 211 tramos, 177.8 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).

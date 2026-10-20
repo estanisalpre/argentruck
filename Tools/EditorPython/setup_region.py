@@ -19,7 +19,9 @@
      o en una calle principal del centro de un pueblo; el jugador al lado.
 Qué región: la de REGION_CFG_NAME (por defecto la RN 8). Para otra, un script corto que la fije
 y ejecute este (ver setup_region_rn188.py).
-POR ETAPAS (D-053): STAGE = "terrain" | "roads" | "towns" | "water" | "field" | "globals" | "all"
+POR ETAPAS (D-053): STAGE = "terrain" | "roads" | "towns" | "water" | "field" | "globals" | "fuel" | "all"
+("fuel", D-059: las estaciones de servicio de fuel.json, de Tools/GeoPipeline/build_fuel.py)
+("decals", D-060: frenadas y manchas de aceite sobre las rutas, pocas; decal_tools.road_decals)
 (por defecto "all"). Cada etapa en su propia sesión del editor usa mucha menos memoria; la arma
 el armador desatendido (Tools/Scripts/build_queue.ps1 -> build_stage.py). Una etapa:
   1. carga solo los actores de su tipo en el rectángulo de la región (World Partition);
@@ -44,6 +46,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(unreal.Paths.project_dir(), "Tools", "EditorPython"))
 import field_tools  # noqa: E402  (el campo: D-050)
 from truck_place_tools import TRUCK_CLASSES, place_truck  # noqa: E402  (el 1114 con su acoplado: D-057)
+import decal_tools  # noqa: E402  (frenadas y manchas: D-060)
 
 REGION_CFG_NAME = globals().get("REGION_CFG_NAME", "rn8_pilar_pergamino")
 with open(os.path.join(unreal.Paths.project_dir(), "Tools", "GeoPipeline", "regions", f"{REGION_CFG_NAME}.json"), encoding="utf-8") as _f:
@@ -63,7 +66,7 @@ GLOBAL = "Province" if FRAME else "Region"                  # GeoReference y jug
 # ¿Esta región pone el camión y el jugador? Sin marco, siempre; con marco, la "start_region".
 OWNS_START = (not FRAME) or FRAME.get("start_region") == REGION
 STAGE = globals().get("STAGE", "all")
-STAGES = ("terrain", "roads", "towns", "water", "field", "globals")
+STAGES = ("terrain", "roads", "towns", "water", "field", "globals", "fuel", "decals")
 if STAGE != "all" and STAGE not in STAGES:
     raise SystemExit(f"STAGE desconocida: {STAGE}")
 
@@ -105,7 +108,8 @@ TOWNS_PKG = f"{REGION_PKG}/Towns_{STAMP}"
 # Qué actores son de cada etapa (por el comienzo del nombre) y en qué subcarpeta del mapa van.
 STAGE_ACTORS = {"terrain": (("SM_Terrain_", "SM_Horizon_"), "Terrain"), "roads": (("SM_Road_",), "Roads"),
                 "towns": (("SM_Town_", "Houses_"), "Towns"), "water": (("SM_Water_",), "Water"),
-                "field": (("Fences_", "FieldDressing_"), "Field"), "globals": (("Km_",), "KmPosts")}
+                "field": (("Fences_", "FieldDressing_"), "Field"), "globals": (("Km_",), "KmPosts"),
+                "fuel": (("GasStation_",), "Fuel"), "decals": (("Decal_",), "Decals")}
 STAGE_PKGS = {"terrain": "Terrain", "roads": "Roads", "towns": "Towns", "water": "Water"}
 # Lo que una etapa necesita cargado además de lo suyo. Ejemplo: los alambrados se apoyan en el
 # suelo con un rayo -> "field" carga el terreno de detalle y las rutas de la región.
@@ -615,6 +619,49 @@ def stage_start():
     unreal.log(f"REGION camión en {START}: ({q[0]:.0f}, {q[1]:.0f}) m, {start_edge['highway']} {start_edge['name']}, rumbo {yaw:.1f}°")
 
 
+def stage_fuel():
+    """Estaciones de servicio (D-059): una BP_GasStation_<modelo> en cada lugar de fuel.json, con el
+    frente al borde de la ruta y a su altura. Se cargan por celdas (World Partition) como el resto."""
+    path = os.path.join(GEO_DIR, "fuel.json")
+    if not os.path.isfile(path):
+        unreal.log("REGION estaciones: no hay fuel.json (correr build_fuel.py)")
+        return 0
+    with open(path, encoding="utf-8") as fh:
+        stations = json.load(fh)["stations"]
+    n = 0
+    for i, s in enumerate(stations):
+        cls = eal.load_blueprint_class(f"/Game/ArgenTruck/World/GasStations/Blueprints/BP_GasStation_{s['variant']}")
+        if cls is None:
+            fail(f"falta BP_GasStation_{s['variant']} (correr setup_gas_stations.py)")
+        loc = unreal.Vector(s["x"] * 100.0, -s["y"] * 100.0, s["z"] * 100.0 + 2.0)
+        spawn(cls, f"GasStation_{REGION}_{i:02d}_{s['variant']}", f"{GEN}/Fuel", loc, unreal.Rotator(0.0, 0.0, s["unreal_yaw"]))
+        n += 1
+    unreal.log(f"REGION estaciones de servicio: {n}")
+    return n
+
+
+def stage_decals():
+    """Frenadas y manchas de aceite sobre las rutas (D-060): pocas, sorteadas siempre igual por región
+    (decal_tools.road_decals). Cada una, un DecalActor que proyecta hacia abajo, cargado por celdas."""
+    mats = decal_tools.ensure_materials()
+
+    def half_width(e):
+        prof = PROFILES.get(e["highway"].replace("_link", ""), PROFILES["default"])
+        return (max(1, e["lanes"]) * prof["lane_width_m"] + prof["extra_width_m"]) / 2.0
+
+    items = decal_tools.road_decals(roads, REGION, half_width)
+    for i, (kind, x, y, z, yaw, length, width) in enumerate(items):
+        actor = spawn(unreal.DecalActor, f"Decal_{REGION}_{i:04d}_{kind}", f"{GEN}/Decals",
+                      unreal.Vector(x * 100.0, -y * 100.0, z * 100.0 + 20.0), unreal.Rotator(roll=0.0, pitch=-90.0, yaw=yaw))
+        decal = actor.get_editor_property("decal")
+        decal.set_decal_material(mats[kind])
+        decal.set_editor_property("decal_size", unreal.Vector(80.0, length / 2.0, width / 2.0))
+        decal.set_editor_property("fade_screen_size", 0.004)
+    n_skid = sum(1 for it in items if it[0] == "skid")
+    unreal.log(f"REGION frenadas y manchas: {n_skid} frenadas, {len(items) - n_skid} manchas")
+    return len(items)
+
+
 # --- Corrida: las etapas pedidas, guardar, y recién ahí borrar las mallas viejas ----------------
 region = load_json("region.json")
 roads = load_json("roads.json")
@@ -638,6 +685,10 @@ if want("field"):
     unreal.log(f"REGION campo: {result['paños de alambrado']} paños de alambrado")
 if want("globals"):
     stage_start()
+if want("fuel"):
+    result["estaciones de servicio"] = stage_fuel()
+if want("decals"):
+    result["frenadas y manchas"] = stage_decals()
 
 if not level_editor.save_current_level():
     fail("no se pudo guardar el mapa")

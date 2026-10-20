@@ -405,8 +405,13 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    minimercado que ya existen. **Sin marcas reales** (regla 7): nombres y colores propios.
    Adelantado (D-056, 2026-10-20): 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, armados
    por código en Blender (`make_gas_stations.py`), con minimercado transitable, caja, cajones y
-   sockets para surtidores. Scripts revisados con planos; **pendiente**: correr Blender, importar
-   a Unreal y probar.
+   sockets para surtidores. En Unreal (D-058): `AGasStation` arma surtidores, caja y precios en los
+   sockets; 3 de prueba en L_Proto_Depot, probadas por script. Ubicadas en sus lugares reales de OSM
+   (D-059): 84 en las regiones armadas, las de ruta; las de ciudad necesitan un modelo urbano chico
+   (propuesto). D-060: entrada pavimentada, piso de asfalto, canteros verdes, manchas y frenadas (también
+   en las rutas), sin plantas encima; el campo mucho más liviano (tarjetas de lejos, sombras solo cerca,
+   un generador, calidad Bajo a Épico) y los alambrados que faltaban en 6 regiones otra vez puestos.
+   **Pendiente**: probar jugando.
 3. **Paradores, hoteles y lugares para dormir** (OSM `tourism=hotel/motel`, paradores de ruta)
    con el hotel y la cucheta que ya existen.
 4. **Empresas y lugares de carga**: acopios y silos (OSM `man_made=silo`, zonas industriales),
