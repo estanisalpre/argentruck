@@ -47,6 +47,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if "__file__" in g
 import field_tools  # noqa: E402  (el campo: D-050)
 from truck_place_tools import TRUCK_CLASSES, place_truck  # noqa: E402  (el 1114 con su acoplado: D-057)
 import decal_tools  # noqa: E402  (frenadas y manchas: D-060)
+import night_sky_tools  # noqa: E402  (cielo estrellado: D-061)
 
 REGION_CFG_NAME = globals().get("REGION_CFG_NAME", "rn8_pilar_pergamino")
 with open(os.path.join(unreal.Paths.project_dir(), "Tools", "GeoPipeline", "regions", f"{REGION_CFG_NAME}.json"), encoding="utf-8") as _f:
@@ -465,6 +466,7 @@ def stage_sky():
     clock.set_editor_property("fog", fog)
     clock.set_editor_property("sun_intensity", sun.get_component_by_class(unreal.DirectionalLightComponent).get_editor_property("intensity"))
     clock.set_editor_property("day_fog_color", fog.get_component_by_class(unreal.ExponentialHeightFogComponent).get_editor_property("fog_inscattering_luminance"))
+    night_sky_tools.apply(clock)   # cielo estrellado (D-061)
     weather = spawn(unreal.WeatherSystem, "WeatherSystem", "Lighting", unreal.Vector(0, 0, 5200), always_loaded=True)
     weather.set_editor_property("spec", eal.load_asset("/Game/ArgenTruck/Data/Climate/DA_Weather"))
     weather.set_editor_property("climate", eal.load_asset("/Game/ArgenTruck/Data/Climate/DT_Climate_Pampa"))

@@ -203,6 +203,9 @@ física y el desgaste del camión más adelante. Datos: normales 1991-2020 del S
    truenos con la demora del sonido, golpeteo en la chapa en la cabina, ráfagas (D-034, con
    ajustes tras la primera prueba).
 5. (Futuro) Efectos en el camión: piso mojado, viento lateral, desgaste.
+6. **Noche más clara y cielo estrellado** (2026-10-20, pedido del usuario; D-061): luna 0,345 lux, nubes de noche apagadas,
+   exposición mínima EV100 0, estrellas que giran con la hora y se esconden con nubes y de día.
+   Revisado con capturas (`capture_night.py`), pendiente de probar jugando.
 
 ## Luces y limpiaparabrisas (adelantado de la Fase 2, en `fase-6/clima`)
 

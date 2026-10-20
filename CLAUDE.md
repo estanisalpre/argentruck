@@ -71,6 +71,8 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimp
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_day_night.py --gui   # Pone el reloj del día en el mapa (sol, niebla)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_day_night.py --gui-tick   # Capturas a 8 horas -> Saved/Screenshots/DayNight
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_night_sky.py --gui   # Cielo estrellado (M_NightSky) en L_Proto_Depot y L_BuenosAires, sin regenerar (D-061)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_night.py --gui-tick   # Capturas de la noche en L_BuenosAires (horizonte y cielo) -> Saved/Screenshots/Night
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_weather.py --gui     # DA_Weather + DT_Climate_Pampa + M_Rain, MPC_Weather, M_ScreenRainDrops + clima en el mapa
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_truck_mule_glass.py  # Vidrio del camión (con gotas de lluvia; después de setup_weather)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_weather.py --gui-tick   # Capturas de los 5 estados + chequeo de sol/temperatura
@@ -374,6 +376,9 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - **Rayos al suelo después de cargar con World Partition (D-060)**: las mallas recién cargadas pueden seguir
   compilándose y no tener colisión (salían 0 alambrados en varias regiones). En C++ de editor, antes de tirar
   rayos: `FAssetCompilingManager::Get().FinishAllCompilation()` (ya lo hace `SpawnFenceInstances`).
+- **Valores del reloj al material sin material dinámico**: `SetCustomPrimitiveData*` en el componente y en el
+  material parámetros con "Use Custom Primitive Data" (así lo hacen las estrellas, D-061). Un material
+  dinámico creado en `OnConstruction` puede quedar referenciado en el mapa al guardarlo (evitado, no probado).
 - **Decals (D-060)**: en Unreal 5.8, crear el material poniendo primero el modo translúcido y después el tipo decal.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
   `Material.diffuse_color` (ese es solo de la vista).
@@ -454,6 +459,8 @@ por script, pendiente de probar jugando.
 Estaciones de servicio en Unreal (D-058): BP_GasStation_* (9) con surtidores y caja de cada marca; 3 de
 prueba en L_Proto_Depot. En L_BuenosAires (D-059): 84 en sus lugares reales de OSM (las de ruta; las de
 ciudad no entran), modelos variados; pendiente de probar jugando.
+Noche más clara (luna 0,345 lux, nubes de noche apagadas, exposición mínima 0) y cielo estrellado que gira con la hora (D-061); revisado con
+capturas, pendiente de probar jugando.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
 estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,
 con minimercado transitable y sockets para surtidores y caja; scripts revisados con planos, pendiente

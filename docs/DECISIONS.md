@@ -2117,3 +2117,44 @@ avisa cuántos postes quedaron sin suelo. Rehecho con la cola `alambrados`: las 
 (p. ej. RN 188: 21.426 paños, 0 postes sin suelo).
 - Medido otra vez CON alambrados (RN 188, Alto, misma tanda): 83-86 cuadros/s quieto y andando, contra
   85 sin plantas; peor cuadro 16-34 ms (en esta tanda no aparecieron los de ~45 ms).
+
+## D-061 · Noche más clara y cielo estrellado
+**Fecha:** 2026-10-20 · **Estado:** vigente
+
+**Pedido del usuario:** la noche era demasiado oscura (a las 23:00 la pantalla quedaba casi negra) y
+quería ver muchas estrellas; "un poco más clara, tampoco tan clara".
+
+**Decisión:**
+- Noche más clara: luna 0,15 -> **0,3 lux** y exposición mínima (EV100) 1 -> **0** (la cámara puede aclarar
+  la noche el doble). De día no cambia nada (la exposición de día está muy por encima de esos límites;
+  revisado: 19:30 igual que antes). Los dos en el actor DayNightCycle (`MoonIntensity`, `MinExposureEV100`).
+- **Estrellas** (antes no había): componente `Stars` del `ADayNightCycle`, una esfera de 50 km de radio
+  (`/Engine/BasicShapes/Sphere` x 100.000) con `M_NightSky` (`World/Sky/`, lo crea `night_sky_tools.py`):
+  aditivo, sin luz, sin niebla. El material lleva la esfera a la cámara (World Position Offset = cámara -
+  objeto), así siempre queda "en el cielo"; caja de visibilidad x40 para que no se oculte en ningún lugar
+  de la provincia; se dibuja antes que otros translúcidos (lluvia, vidrios).
+- Estrellas calculadas, sin texturas: tres capas (muchas tenues, algunas medianas, pocas brillantes),
+  colores apenas azulados o cálidos, parpadeo leve, una Vía Láctea suave con más estrellas adentro, y se
+  apagan cerca del horizonte.
+- El reloj le pasa al material, por **Custom Primitive Data** (sin material dinámico, que podía quedar
+  guardado en el mapa): 0 = cuánto se ven, 1 = giro del cielo, 2..4 = eje del polo sur. Aparecen con el
+  sol a -4° y están todas a -14° (`StarsAppearSunDeg`, `StarsFullSunDeg`); las nubes del clima las tapan
+  (tapado y lluvia: nada; nublado: pocas). Brillo general: `StarBrightness` (actor) y `Gain` (material).
+- **Giro real**: una vuelta por día sideral (23 h 56 min) alrededor del polo sur celeste, que en Buenos
+  Aires está a 34,6° sobre el horizonte, al sur (mismos ejes que el sol).
+- Los mapas armados se actualizan sin regenerar: `setup_night_sky.py` (L_Proto_Depot y L_BuenosAires).
+  Al armar de cero lo hacen `setup_day_night.py` y la etapa `globals` de `setup_region.py`.
+
+**Revisado con capturas** (`capture_night.py`, en el editor, junto al camión en Junín, 19:30 / 20:30 /
+23:00 / 03:00): 19:30 igual que antes; 20:30 crepúsculo con las primeras estrellas; 23:00 cielo
+estrellado y la calle y las casas visibles (antes, casi negro). Primera versión descartada por las
+capturas: demasiadas estrellas, grandes y algunas cortadas en triángulos.
+- Límite conocido: las nubes volumétricas no tapan las estrellas una por una (el material no sabe dónde hay
+  nube); con cielo despejado y algunas nubes, se ven estrellas encima de ellas. Si molesta jugando: cielo
+  propio con "Is Sky" que pinte la atmósfera y las estrellas debajo de las nubes (más trabajo).
+- Pendiente: probarlo jugando (que las estrellas no titilen de más con el movimiento de la cámara).
+- **Ajuste tras la primera prueba del usuario** (2026-10-20, "las estrellas excelente"): de noche las nubes
+  se veían muy blancas -> `MoonCloudBrightness` 0,35 (la luna ilumina a las nubes al 35 %, con
+  `CloudScatteredLuminanceScale`): quedan grises apagadas y casi transparentes. Noche un 15 % más clara:
+  luna 0,3 -> 0,345 lux. Revisado con capturas (`v3_*`).
+

@@ -5,6 +5,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/World.h"
@@ -30,6 +31,23 @@ ADayNightCycle::ADayNightCycle()
 	Exposure = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Exposure"));
 	Exposure->SetupAttachment(Root);
 	Exposure->bUnbound = true;  // vale para todo el mapa
+
+	// Estrellas: esfera de 50 km de radio (la malla de 1 m x 100.000) que el material lleva a la
+	// cámara. Sin colisión ni sombras; caja de visibilidad enorme para que no se oculte nunca, y
+	// dibujada antes que otros translúcidos (lluvia, vidrios).
+	Stars = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Stars"));
+	Stars->SetupAttachment(Root);
+	Stars->SetMobility(EComponentMobility::Movable);
+	Stars->SetRelativeScale3D(FVector(100000.0));
+	Stars->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Stars->SetCanEverAffectNavigation(false);
+	Stars->SetCastShadow(false);
+	Stars->bVisibleInRayTracing = false;
+	Stars->bVisibleInRealTimeSkyCaptures = false;
+	Stars->bVisibleInReflectionCaptures = false;
+	Stars->BoundsScale = 40.f;            // 50 km x 40 = 2.000 km: se ve desde toda la provincia
+	Stars->bNeverDistanceCull = true;
+	Stars->TranslucencySortPriority = -1000;
 }
 
 ADayNightCycle* ADayNightCycle::Get(const UObject* WorldContextObject)
@@ -257,6 +275,13 @@ void ADayNightCycle::UpdateLighting()
 	Moon->SetWorldRotation((ToSun).Rotation());  // del lado opuesto al sol
 	Moon->SetIntensity(MoonIntensity * MoonFactor * FMath::Lerp(0.4f, 1.f, WeatherSunFactor));  // y la luna
 	Moon->SetLightColor(MoonColor);
+	// Las nubes reciben menos luz de luna que el suelo: si no, de noche se ven blancas (D-061).
+	const FLinearColor CloudScale(MoonCloudBrightness, MoonCloudBrightness, MoonCloudBrightness);
+	if (!Moon->CloudScatteredLuminanceScale.Equals(CloudScale))
+	{
+		Moon->CloudScatteredLuminanceScale = CloudScale;
+		Moon->MarkRenderStateDirty();
+	}
 
 	// 3. Niebla: de noche casi no brilla.
 	if (Fog)
@@ -273,6 +298,36 @@ void ADayNightCycle::UpdateLighting()
 	Exposure->Settings.AutoExposureMinBrightness = MinExposureEV100;
 	Exposure->Settings.bOverride_AutoExposureMaxBrightness = true;
 	Exposure->Settings.AutoExposureMaxBrightness = MaxExposureEV100;
+
+	// 5. Estrellas.
+	UpdateStars(Elevation);
+}
+
+void ADayNightCycle::UpdateStars(float SunElevationDeg)
+{
+	if (!Stars || !Stars->GetMaterial(0))
+	{
+		return;   // sin material (mapa viejo): no hay estrellas
+	}
+	// Los valores van al material por "Custom Primitive Data" del componente (sin material dinámico):
+	// 0 = cuánto se ven, 1 = giro del cielo (radianes), 2..4 = eje del polo sur.
+	// Cuánto se ven: 0 con el sol a StarsAppearSunDeg (-4°), 1 a StarsFullSunDeg (-14°); las nubes
+	// las tapan (tapado y lluvia: casi nada). Ejemplo: noche despejada = 1, nublada = ~0,35.
+	const float Night = FMath::Clamp((StarsAppearSunDeg - SunElevationDeg) / FMath::Max(StarsAppearSunDeg - StarsFullSunDeg, 0.1f), 0.f, 1.f);
+	const float Clear = FMath::Clamp((WeatherSunFactor - 0.15f) / 0.85f, 0.f, 1.f) * (1.f - WeatherGreyness);
+	const float Visibility = Night * Night * Clear * StarBrightness;
+	Stars->SetCustomPrimitiveDataFloat(0, Visibility);
+	Stars->SetVisibility(Visibility > 0.001f);
+
+	// Giro del cielo: una vuelta por día sideral (23 h 56 min) alrededor del polo sur, que en
+	// Buenos Aires está a 34,6° sobre el horizonte, al sur. Mismos ejes que el sol (X este, Y norte).
+	// Ejemplo: a las 23:00 las estrellas están 15° más al oeste que a las 22:00.
+	const float PoleElev = FMath::DegreesToRadians(FMath::Abs(Latitude));
+	const FVector SouthPole(0.0, -FMath::Cos(PoleElev), FMath::Sin(PoleElev));
+	const double SiderealHours = (Day - 1) * 24.0 + Hour;
+	const double Angle = FMath::Fmod(SiderealHours / 23.9345, 1.0) * 2.0 * PI;
+	Stars->SetCustomPrimitiveDataFloat(1, static_cast<float>(Angle));
+	Stars->SetCustomPrimitiveDataVector3(2, SouthPole);
 }
 
 // --- Comandos de consola (para probar, con el juego andando) ----------------------------------
