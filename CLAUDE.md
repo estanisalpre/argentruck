@@ -97,6 +97,7 @@ Tools/Scripts/blender.sh Tools/Blender/import_traffic_model.py PICKUP_01 [--rend
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_traffic_models.py --gui   # Modelos del tránsito a Unreal (Nanite, M_TV_*, colisión, DA_TV_<Id> en DA_Traffic)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_traffic_model.py --gui-tick   # Capturas de un modelo del tránsito andando (Saved/traffic_model_args.json = {"type": ...})
 Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_ring.py --gui-tick   # Aparecer/desaparecer: ruta, andando, pueblo, noche; nadie a la vista (T3)
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_junction.py --gui-tick   # Cruces: un cruce de Junín con autos por los 4 brazos, sin y con reglas (T5)
 Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_follow.py --gui-tick   # Seguir y frenar: detrás de un camión lento y del camión del jugador parado (T2)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_traffic_lanes.py --gui-tick   # Capturas de la red de carriles dibujada -> Saved/Screenshots/TrafficLanes
 Tools/GeoPipeline/run.sh build_fuel.py --region rn7_lujan_junin         # Estaciones de servicio de OSM -> fuel.json (ANTES de build_fields; D-059)
@@ -332,7 +333,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
   `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD),
-  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
+  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoCruces 0/1` (reglas de los cruces), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
   `ArgenTruck.TransitoPrueba 20`, `ArgenTruck.TransitoBorrar`, `ArgenTruck.TransitoInfo` (vehículos de prueba del tránsito), `ArgenTruck.Campo 0/1` (apaga las plantas, para medir),
   `ArgenTruck.CampoHISM`, `ArgenTruck.CampoHilos`, `ArgenTruck.CampoPorCuadro` (pruebas del generador), `ArgenTruck.MostrarTeclas 1`
   (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
@@ -489,7 +490,9 @@ velocidad del art. 51, frena antes de las curvas, elige en los cruces) validada 
 se detiene detrás del camión del jugador) validada por el usuario. T3 (aparece y desaparece solo alrededor del jugador, por vía,
 hora y ruta; nunca a la vista) probada por script (`simulate_traffic_ring.py` OK) y medida (~1 ms, 5-7 cuadros/s); pendiente
 de probar jugando. Primer modelo de verdad: camioneta PICKUP_01 (STL descargado por el usuario, sin marcas, gris; licencia
-PENDIENTE de confirmar), pendiente de probar jugando. Hallazgo: huecos sin calle entre regiones (RN 188 a 437 m de la RN 188 oeste, RN 7 a 2,8 km): ver D-062.
+PENDIENTE de confirmar), pendiente de probar jugando. T5 (cruces: ceder el paso por prioridad y por la derecha, no bloquear el cruce, 30 km/h en
+cruces de pueblo) probada por script (`simulate_traffic_junction.py`); trabas ocasionales: las revisa el usuario jugando.
+Hallazgo: huecos sin calle entre regiones (RN 188 a 437 m de la RN 188 oeste, RN 7 a 2,8 km): ver D-062.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
 estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,
 con minimercado transitable y sockets para surtidores y caja; scripts revisados con planos, pendiente

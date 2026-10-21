@@ -121,6 +121,74 @@ float UTrafficLaneGraph::GetConnectorLength(int32 Connector) const
 	return Length;
 }
 
+bool UTrafficLaneGraph::ConnectorsConflict(int32 A, int32 B) const
+{
+	if (A == B || !Connectors.IsValidIndex(A) || !Connectors.IsValidIndex(B))
+	{
+		return false;
+	}
+	const FTrafficConnector& CA = Connectors[A];
+	const FTrafficConnector& CB = Connectors[B];
+	if (CA.FromLane == CB.FromLane)
+	{
+		return false;   // en fila
+	}
+	if (CA.ToLane == CB.ToLane)
+	{
+		return true;    // se juntan en el mismo carril
+	}
+	const uint64 Key = (static_cast<uint64>(FMath::Min(A, B)) << 32) | static_cast<uint32>(FMath::Max(A, B));
+	if (const bool* Known = ConflictCache.Find(Key))
+	{
+		return *Known;
+	}
+	// ¿Las curvas (8 tramos cada una, vistas desde arriba) se cruzan o pasan a menos de un ancho de auto?
+	// (Dos giros a la izquierda de frente no se cruzan, pero pasan pegados: los autos se tocarían.)
+	constexpr double NearCm = 250.0;
+	constexpr int32 Steps = 8;
+	FVector2D PA[Steps + 1], PB[Steps + 1];
+	for (int32 I = 0; I <= Steps; ++I)
+	{
+		PA[I] = FVector2D(GetConnectorLocation(A, I / static_cast<float>(Steps)));
+		PB[I] = FVector2D(GetConnectorLocation(B, I / static_cast<float>(Steps)));
+	}
+	auto Cross = [](const FVector2D& U, const FVector2D& V) { return U.X * V.Y - U.Y * V.X; };
+	bool bHit = false;
+	for (int32 I = 0; I < Steps && !bHit; ++I)
+	{
+		for (int32 J = 0; J < Steps && !bHit; ++J)
+		{
+			const FVector2D R = PA[I + 1] - PA[I], S = PB[J + 1] - PB[J];
+			const double Den = Cross(R, S);
+			if (FMath::Abs(Den) > 1e-6)
+			{
+				const double T = Cross(PB[J] - PA[I], S) / Den;
+				const double U = Cross(PB[J] - PA[I], R) / Den;
+				bHit = T >= 0.0 && T <= 1.0 && U >= 0.0 && U <= 1.0;
+			}
+			if (!bHit)
+			{
+				auto Dist = [](const FVector2D& P, const FVector2D& A, const FVector2D& B)
+				{
+					return FMath::PointDistToSegment(FVector(P, 0.0), FVector(A, 0.0), FVector(B, 0.0));
+				};
+				bHit = FMath::Min(FMath::Min(Dist(PA[I], PB[J], PB[J + 1]), Dist(PA[I + 1], PB[J], PB[J + 1])),
+					FMath::Min(Dist(PB[J], PA[I], PA[I + 1]), Dist(PB[J + 1], PA[I], PA[I + 1]))) < NearCm;
+			}
+		}
+	}
+	ConflictCache.Add(Key, bHit);
+	return bHit;
+}
+
+float UTrafficLaneGraph::ConnectorHeadingDeg(int32 Connector) const
+{
+	FVector Dir;
+	GetConnectorLocation(Connector, 0.f, &Dir);
+	// En Unreal la Y crece al sur: el rumbo "del mapa" (antihorario desde el este) usa -Y.
+	return FMath::RadiansToDegrees(FMath::Atan2(-Dir.Y, Dir.X));
+}
+
 bool UTrafficLaneGraph::CanOvertakeAt(int32 Lane, float S) const
 {
 	if (!Lanes.IsValidIndex(Lane))

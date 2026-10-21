@@ -38,6 +38,17 @@ namespace
 	constexpr float SpawnClearCm = 6000.f;    // al aparecer: nada (vehículo, jugador) a menos de 60 m
 	constexpr float PopulationStepS = 0.25f;  // aparecer/desaparecer cada 0,25 s
 	constexpr int32 PoolMax = 120;            // actores guardados para reciclar, como mucho
+	constexpr float ApproachCm = 6000.f;      // a 60 m de un cruce empieza a decidir
+	constexpr float WatchCm = 20000.f;        // los que vienen a menos de 200 m cuentan para los demás
+	constexpr float YieldWindowS = 5.f;       // cede a quien tiene prioridad y llega en menos de 5 s
+	constexpr float DeadlockS = 4.f;          // esperando más que esto, ya no cede "al de la derecha"
+	constexpr float UrbanCrossKmh = 30.f;     // art. 51: encrucijada urbana sin semáforo
+	constexpr float YieldEntryKmh = 25.f;     // el que cede llega despacio, para mirar
+	constexpr float BigSpeed = 1e9f;
+
+	TAutoConsoleVariable<int32> CVarTrafficJunctions(
+		TEXT("ArgenTruck.TransitoCruces"), 1,
+		TEXT("Reglas de los cruces (ceder el paso, prioridad): 1 = sí (normal), 0 = no (para comparar en pruebas)."));
 
 	TAutoConsoleVariable<int32> CVarTrafficLog(
 		TEXT("ArgenTruck.TransitoLog"), 0,
@@ -335,8 +346,8 @@ bool UTrafficSubsystem::Advance(FTrafficAgent& A, const UTrafficLaneGraph& G, fl
 		A.CachedTarget = DesiredSpeed(A, G, bCurve, A.CachedBrake);
 		A.ThinkTimer = A.LeaderTick == 0 ? 0.2f : 0.4f;
 	}
-	const float Target = A.CachedTarget;
-	const float BrakeNeeded = A.CachedBrake;
+	const float Target = FMath::Min(A.CachedTarget, A.JunctionCap);   // el cruce que viene puede pedir menos
+	const float BrakeNeeded = FMath::Max(A.CachedBrake, A.JunctionBrake);
 	A.TargetSpeed = Target;
 	// Acelerar o frenar con el modelo IDM (Intelligent Driver Model):
 	//   aceleración = máx · [1 - (v / objetivo)^4 - (distancia deseada / distancia real)²]
@@ -456,6 +467,7 @@ void UTrafficSubsystem::FindLeader(FTrafficAgent& A, int32 Self, const UTrafficL
 	A.LeaderGap = -1.f;
 	A.LeaderSpeed = 0.f;
 	A.bLeaderIsPlayer = false;
+	A.LeaderId = INDEX_NONE;
 	const float HalfLength = A.Spec->SizeM.X * 50.f;
 	const float HalfWidth = A.Spec->SizeM.Y * 50.f + SideMarginCm;
 	// Hasta dónde mira: 5 s de marcha + 30 m (entre 40 y 200 m). Ejemplo: a 100 km/h, 170 m.
@@ -526,9 +538,335 @@ void UTrafficSubsystem::FindLeader(FTrafficAgent& A, int32 Self, const UTrafficL
 			A.LeaderGap = FMath::Max(Best, 0.f);
 			A.LeaderSpeed = FMath::Max(0.f, static_cast<float>(FVector2D::DotProduct(FVector2D(O.Velocity), PD)));
 			A.bLeaderIsPlayer = O.Agent == INDEX_NONE;
+			A.LeaderId = O.Agent;
 			break;
 		}
 	}
+}
+
+void UTrafficSubsystem::BuildJunctionUsers()
+{
+	JunctionUsers.Reset();
+	const ATrafficNetwork* Net = Network.Get();
+	if (!Net)
+	{
+		return;
+	}
+	for (const FTrafficAgent& A : Agents)
+	{
+		if (!Net->Graphs.IsValidIndex(A.Graph) || !Net->Graphs[A.Graph])
+		{
+			continue;
+		}
+		const UTrafficLaneGraph& G = *Net->Graphs[A.Graph];
+		int32 C = INDEX_NONE;
+		float Eta = 0.f;
+		bool bInside = false;
+		if (A.Connector != INDEX_NONE)
+		{
+			C = A.Connector;
+			bInside = true;
+		}
+		else if (A.Plan.Num())
+		{
+			C = A.Plan[0];
+			const float D = G.GetLaneLength(A.Lane) - A.S;
+			if (D > WatchCm)
+			{
+				continue;
+			}
+			Eta = D / FMath::Max(A.Speed, 100.f);
+			bInside = A.CommitConnector == C;
+		}
+		if (C == INDEX_NONE || G.Connectors[C].Junction == INDEX_NONE)
+		{
+			continue;
+		}
+		const FTrafficConnector& Conn = G.Connectors[C];
+		JunctionUsers.FindOrAdd(FIntPoint(A.Graph, Conn.Junction)).Add(
+			{A.Id, C, bInside ? 0.f : Eta, bInside, A.bYielding, Conn.Priority, Conn.Turn, G.ConnectorHeadingDeg(C)});
+	}
+}
+
+void UTrafficSubsystem::JunctionDecision(FTrafficAgent& A, int32 GraphIndex, const UTrafficLaneGraph& G, float DeltaTime)
+{
+	A.JunctionCap = BigSpeed;
+	A.JunctionBrake = 0.f;
+	A.bYielding = false;
+	if (CVarTrafficJunctions.GetValueOnGameThread() <= 0 || A.Connector != INDEX_NONE || A.Plan.IsEmpty())
+	{
+		A.JunctionWait = 0.f;
+		return;   // ya está cruzando (o no hay cruce adelante)
+	}
+	const int32 C = A.Plan[0];
+	if (A.CommitConnector != INDEX_NONE && A.CommitConnector != C)
+	{
+		A.CommitConnector = INDEX_NONE;   // ese cruce ya quedó atrás
+	}
+	const FTrafficConnector& Conn = G.Connectors[C];
+	if (Conn.Junction == INDEX_NONE)
+	{
+		return;
+	}
+	const FTrafficJunction& J = G.Junctions[Conn.Junction];
+	const float D = G.GetLaneLength(A.Lane) - A.S;   // del centro del vehículo a la entrada del cruce
+	if ((J.Kind != ETrafficJunctionKind::Cross && J.Kind != ETrafficJunctionKind::Roundabout) || D > ApproachCm)
+	{
+		return;
+	}
+	const float HalfLength = A.Spec->SizeM.X * 50.f;
+	const float Comfort = A.Spec->ComfortDecel * 100.f;
+
+	// 1. Velocidad para entrar: en un pueblo, 30 (cruce sin semáforo, art. 51); si cede el paso, 25.
+	// Ejemplo: viene a 60 por una avenida, a 40 m del cruce -> ya empieza a frenar para entrar a 30.
+	float Entry = BigSpeed;
+	const ETrafficRoadCategory Cat = G.Segments[G.Lanes[A.Lane].Segment].Category;
+	if (Cat == ETrafficRoadCategory::UrbanStreet || Cat == ETrafficRoadCategory::UrbanAvenue || Cat == ETrafficRoadCategory::RouteUrban)
+	{
+		Entry = UrbanCrossKmh / 3.6f * 100.f;
+	}
+	if (Conn.Priority != ETrafficPriority::Major)
+	{
+		Entry = FMath::Min(Entry, YieldEntryKmh / 3.6f * 100.f);
+	}
+	if (Entry < BigSpeed)
+	{
+		const float ToEntry = FMath::Max(D - HalfLength, 0.f);
+		A.JunctionCap = FMath::Sqrt(FMath::Square(Entry) + 2.f * Comfort * ToEntry);
+		if (A.Speed > Entry)
+		{
+			A.JunctionBrake = (FMath::Square(A.Speed) - FMath::Square(Entry)) / (2.f * FMath::Max(ToEntry, 100.f));
+		}
+	}
+	// ¿Hay alguien adelante antes de la línea (es el segundo de la fila) o a la salida, sin lugar para él?
+	// "No bloquear el cruce": entra solo si al otro lado le queda lugar para todo su largo.
+	// Ejemplo: auto de 4,3 m, curva de 12 m y el de adelante parado a 14 m -> no entra, espera en la línea.
+	const float ToLine = FMath::Max(D - HalfLength, 0.f);
+	const float Room = ToLine + G.GetConnectorLength(C) + A.Spec->SizeM.X * 100.f + 300.f;
+	const bool bQueued = A.LeaderGap >= 0.f && A.LeaderGap < ToLine;
+	const bool bNoExitRoom = A.LeaderGap >= 0.f && A.LeaderGap < Room && A.LeaderSpeed < 200.f;
+	if (A.CommitConnector == C)
+	{
+		// Ya decidió cruzar: no se frena en el medio... salvo que esté parado sin haber entrado (quedó
+		// detrás de alguien): ahí suelta el compromiso, si no los demás lo esperan para siempre.
+		if (A.Speed < 50.f && A.WaitTime > 3.f)
+		{
+			A.CommitConnector = INDEX_NONE;
+		}
+		else
+		{
+			return;
+		}
+	}
+
+	// 2. ¿Alguien que se pisa con su camino está adentro, o llega con prioridad?
+	auto Rank = [](ETrafficPriority P) { return P == ETrafficPriority::Major ? 2 : P == ETrafficPriority::Right ? 1 : 0; };
+	const float MyHeading = G.ConnectorHeadingDeg(C);
+	auto HasPriority = [&](const FJunctionUser& U)
+	{
+		if (Rank(U.Priority) != Rank(Conn.Priority))
+		{
+			return Rank(U.Priority) > Rank(Conn.Priority);   // la ruta sobre la calle
+		}
+		if (Conn.Priority == ETrafficPriority::Major)
+		{
+			return Conn.Turn == 2 && U.Turn != 2;   // el que dobla a la izquierda cede al que viene de frente
+		}
+		if (A.JunctionWait > DeadlockS)
+		{
+			return false;   // se esperan en ronda: pasa el que más esperó
+		}
+		// Entre iguales, el que viene por la derecha: su rumbo es el mío + 90° (va hacia mi izquierda).
+		const float Rel = FRotator::NormalizeAxis(U.HeadingDeg - MyHeading);
+		return Rel > 45.f && Rel < 135.f;
+	};
+	bool bYield = false;
+	if (const TArray<FJunctionUser>* Users = JunctionUsers.Find(FIntPoint(GraphIndex, Conn.Junction)))
+	{
+		for (const FJunctionUser& U : *Users)
+		{
+			if (U.AgentId == A.Id || !G.ConnectorsConflict(C, U.Connector))
+			{
+				continue;
+			}
+			if (U.bInside || (!U.bYielding && U.Eta < YieldWindowS && HasPriority(U)))
+			{
+				bYield = true;
+				A.BlockedBy = FString::Printf(TEXT("#%d %s conector %d (%.1f s)"), U.AgentId, U.bInside ? TEXT("adentro") : TEXT("con prioridad"),
+					U.Connector, U.Eta);
+				A.BlockedById = U.AgentId;
+				break;
+			}
+		}
+	}
+	// 3. El jugador (o cualquier cosa de verdad) en el cruce o llegando: el que no tiene paso lo espera.
+	if (!bYield && Conn.Priority != ETrafficPriority::Major)
+	{
+		for (const FObstacle& O : Obstacles)
+		{
+			if (O.Agent != INDEX_NONE)
+			{
+				continue;
+			}
+			const FVector ToJ = J.Location - O.Center;
+			const float Dist = ToJ.Size2D();
+			const float Closing = FVector2D::DotProduct(FVector2D(O.Velocity), FVector2D(ToJ).GetSafeNormal());
+			if (Dist < 1500.f + O.Radius || (Closing > 300.f && Dist / Closing < YieldWindowS && Dist < 15000.f))
+			{
+				bYield = true;
+				A.BlockedBy = TEXT("algo de verdad (jugador)");
+				break;
+			}
+		}
+	}
+	if (bYield)
+	{
+		// Cede: línea de pare en la punta de su carril (para el modelo de seguir, es "alguien parado ahí").
+		A.bYielding = true;
+		A.JunctionWait += DeltaTime;
+		const float StopGap = FMath::Max(D - HalfLength - 150.f, 0.f);
+		if (A.LeaderGap < 0.f || StopGap < A.LeaderGap)
+		{
+			A.LeaderGap = StopGap;
+			A.LeaderSpeed = 0.f;
+			A.bLeaderIsPlayer = false;
+		}
+		return;
+	}
+	A.JunctionWait = 0.f;
+	// 4. Libre: se compromete cuando ya no le daría para frenar cómodo (o está por entrar), si es el primero
+	//    de la fila y del otro lado hay lugar.
+	const float StopDistance = FMath::Square(A.Speed) / (2.f * Comfort);
+	if (bNoExitRoom && !bQueued)
+	{
+		// Sin lugar a la salida: espera en la línea (no es "ceder el paso": no frena a los demás).
+		const float StopGap = FMath::Max(ToLine - 150.f, 0.f);
+		if (StopGap < A.LeaderGap)
+		{
+			A.LeaderGap = StopGap;
+			A.LeaderSpeed = 0.f;
+			A.bLeaderIsPlayer = false;
+		}
+		return;
+	}
+	if (!bQueued && D - HalfLength <= StopDistance + 500.f)
+	{
+		A.CommitConnector = C;
+		// Anotarlo YA: si otro decide en este mismo cuadro, tiene que verlo adentro (si no, entran los dos).
+		JunctionUsers.FindOrAdd(FIntPoint(GraphIndex, Conn.Junction)).Add(
+			{A.Id, C, 0.f, true, false, Conn.Priority, Conn.Turn, MyHeading});
+	}
+}
+
+namespace
+{
+	/** Estado de un vehículo en una línea (para pruebas). Ejemplo: "#12 carril 840 s 56 0 km/h hueco 3.0 cede". */
+	FString DescribeAgent(const FTrafficAgent& A)
+	{
+		return FString::Printf(TEXT("#%d %s %d s %.0f %.0f km/h hueco %.1f%s%s%s"), A.Id,
+			A.Connector != INDEX_NONE ? TEXT("conector") : TEXT("carril"), A.Connector != INDEX_NONE ? A.Connector : A.Lane,
+			A.Connector != INDEX_NONE ? A.ConnS / 100.f : A.S / 100.f, A.Speed * 0.036f, A.LeaderGap / 100.f,
+			A.bYielding ? TEXT(" cede") : TEXT(""), A.CommitConnector != INDEX_NONE ? TEXT(" comprometido") : TEXT(""),
+			A.Plan.Num() ? *FString::Printf(TEXT(" sigue por %d"), A.Plan[0]) : TEXT(""));
+	}
+}
+
+FString UTrafficSubsystem::GetOverlapReport() const
+{
+	TArray<FString> Lines;
+	CountOverlaps(&Lines);
+	return FString::Join(Lines, TEXT("\n"));
+}
+
+int32 UTrafficSubsystem::CountOverlaps(TArray<FString>* OutLines) const
+{
+	// Dos cajas giradas (vistas desde arriba) se tocan si no hay un eje que las separe (los 4 ejes de las dos).
+	struct FBox2 { FVector2D C, X, Y; FVector2D H; float Z; const FTrafficAgent* A; };
+	TArray<FBox2> Boxes;
+	for (const FTrafficAgent& A : Agents)
+	{
+		if (const ATrafficVehicle* Actor = A.Actor.Get())
+		{
+			const FVector2D X = FVector2D(Actor->GetActorForwardVector()).GetSafeNormal();
+			Boxes.Add({FVector2D(Actor->GetActorLocation()), X, FVector2D(-X.Y, X.X),
+				FVector2D(A.Spec->SizeM.X, A.Spec->SizeM.Y) * 50.0 * 0.9, static_cast<float>(Actor->GetActorLocation().Z), &A});
+		}
+	}
+
+	auto Project = [](const FBox2& B, const FVector2D& Axis)
+	{
+		return FMath::Abs(FVector2D::DotProduct(B.X, Axis)) * B.H.X + FMath::Abs(FVector2D::DotProduct(B.Y, Axis)) * B.H.Y;
+	};
+	int32 Count = 0;
+	for (int32 I = 0; I < Boxes.Num(); ++I)
+	{
+		for (int32 K = I + 1; K < Boxes.Num(); ++K)
+		{
+			const FBox2& P = Boxes[I];
+			const FBox2& Q = Boxes[K];
+			if (FMath::Abs(P.Z - Q.Z) > 300.f || FVector2D::Distance(P.C, Q.C) > P.H.Size() + Q.H.Size())
+			{
+				continue;
+			}
+			bool bSeparated = false;
+			for (const FVector2D& Axis : {P.X, P.Y, Q.X, Q.Y})
+			{
+				if (FMath::Abs(FVector2D::DotProduct(Q.C - P.C, Axis)) > Project(P, Axis) + Project(Q, Axis))
+				{
+					bSeparated = true;
+					break;
+				}
+			}
+			if (!bSeparated)
+			{
+				++Count;
+				if (OutLines)
+				{
+					OutLines->Add(DescribeAgent(*P.A) + TEXT("  <->  ") + DescribeAgent(*Q.A));
+				}
+			}
+		}
+	}
+	return Count;
+}
+
+FString UTrafficSubsystem::GetStuckReport(float Seconds) const
+{
+	TArray<FString> Lines;
+	for (const FTrafficAgent& A : Agents)
+	{
+		if (A.Connector != INDEX_NONE && A.Speed < 50.f && A.WaitTime > 5.f)
+		{
+			Lines.Add(TEXT("(parado DENTRO del cruce) ") + DescribeAgent(A) + FString::Printf(TEXT(" espera %.0f s detrás de #%d a %.1f m%s"),
+				A.WaitTime, A.LeaderId, A.LeaderGap / 100.f, A.bLeaderIsPlayer ? TEXT(" (algo de verdad)") : TEXT("")));
+		}
+		if (A.CommitConnector != INDEX_NONE && A.Connector == INDEX_NONE && A.Speed < 50.f)
+		{
+			Lines.Add(TEXT("(comprometido y parado) ") + DescribeAgent(A) + FString::Printf(TEXT(" espera %.0f s, adelante a %.1f m%s"),
+				A.WaitTime, A.LeaderGap / 100.f, A.bLeaderIsPlayer ? TEXT(" (algo de verdad)") : TEXT("")));
+		}
+		if (A.WaitTime > Seconds || A.JunctionWait > Seconds)
+		{
+			Lines.Add(DescribeAgent(A) + FString::Printf(TEXT(" espera %.0f s (cruce %.0f s)%s cede a %s"), A.WaitTime, A.JunctionWait,
+				A.bLeaderIsPlayer ? TEXT(" detrás de algo de verdad") : TEXT(""), *A.BlockedBy));
+			if (const FTrafficAgent* B = Agents.FindByPredicate([&](const FTrafficAgent& X) { return X.Id == A.BlockedById; }))
+			{
+				Lines.Add(TEXT("     el que bloquea: ") + DescribeAgent(*B) + FString::Printf(TEXT(" objetivo %.0f km/h, espera %.0f s, adelante #%d")
+					, B->TargetSpeed * 0.036f, B->WaitTime, B->LeaderId));
+			}
+		}
+	}
+	return FString::Join(Lines, TEXT("\n"));
+}
+
+int32 UTrafficSubsystem::GetStuckCount(float Seconds) const
+{
+	int32 Count = 0;
+	for (const FTrafficAgent& A : Agents)
+	{
+		Count += (A.WaitTime > Seconds || A.JunctionWait > Seconds) ? 1 : 0;
+	}
+	return Count;
 }
 
 bool UTrafficSubsystem::AddAgent(int32 Graph, int32 Lane, float S, const UTrafficVehicleSpec* Spec)
@@ -552,6 +890,14 @@ bool UTrafficSubsystem::AddAgent(int32 Graph, int32 Lane, float S, const UTraffi
 	A.Speed = DesiredSpeed(A, G, bCurve, Brake);   // aparece ya andando
 	FVector Dir;
 	const FVector Location = G.GetLaneLocation(Lane, S, &Dir);
+	// ...pero a una velocidad con la que pueda frenar antes del que tenga adelante (si aparece detrás de uno
+	// parado, arranca despacio). Ejemplo: 10 m libres -> como mucho ~31 km/h.
+	FindLeader(A, A.Id, G, Location, Dir);
+	if (A.LeaderGap >= 0.f)
+	{
+		const float Free = FMath::Max(A.LeaderGap - A.Spec->MinGapM * 100.f, 0.f);
+		A.Speed = FMath::Min(A.Speed, FMath::Sqrt(2.f * A.Spec->ComfortDecel * 100.f * Free) + A.LeaderSpeed);
+	}
 	// Reciclar un actor guardado (oculto) o crear uno nuevo.
 	ATrafficVehicle* Actor = nullptr;
 	while (!Actor && Pool.Num())
@@ -683,7 +1029,9 @@ int32 UTrafficSubsystem::SpawnAhead(FVector Location, FVector Forward, int32 Cou
 		{
 			continue;
 		}
-		// Uno cada 40 m adelante, en el mismo carril (si el carril se termina, sigue por el más derecho).
+		// Uno cada 40 m adelante, en el mismo carril (si el carril se termina, sigue por el más derecho), y
+		// nunca encima de otro vehículo o del jugador.
+		BuildObstacles();
 		int32 Added = 0;
 		S += DistanceM * 100.f;
 		for (int32 K = 0; K < Count; ++K)
@@ -693,9 +1041,17 @@ int32 UTrafficSubsystem::SpawnAhead(FVector Location, FVector Forward, int32 Cou
 				S -= G->GetLaneLength(Lane);
 				Lane = G->Connectors[G->Lanes[Lane].Next[0]].ToLane;
 			}
-			if (S <= G->GetLaneLength(Lane) && AddAgent(GI, Lane, S, PickSpec(TypeFilter)))
+			const UTrafficVehicleSpec* Spec = PickSpec(TypeFilter);
+			const FVector P = G->GetLaneLocation(Lane, FMath::Min(S, G->GetLaneLength(Lane)));
+			bool bClear = Spec != nullptr;
+			for (const FObstacle& O : Obstacles)
+			{
+				bClear &= FVector::Dist2D(O.Center, P) > O.Radius + Spec->SizeM.X * 50.f + 300.f;
+			}
+			if (bClear && S <= G->GetLaneLength(Lane) && AddAgent(GI, Lane, S, Spec))
 			{
 				++Added;
+				BuildObstacles();
 			}
 			S += MinSpacingCm;
 		}
@@ -983,7 +1339,7 @@ FString UTrafficSubsystem::GetReport() const
 			*Seg.Ref.ToString(), *Seg.RoadClass.ToString(), SpeedLimit(A, G, Lane) * 0.036f, A.TargetSpeed * 0.036f,
 			A.Speed * 0.036f, A.Connector != INDEX_NONE ? TEXT(" (en un cruce)") : TEXT(""))
 			+ (A.LeaderGap >= 0.f ? FString::Printf(TEXT(" hueco %.1f m%s"), A.LeaderGap / 100.f, A.bLeaderIsPlayer ? TEXT(" (jugador)") : TEXT(""))
-				: FString()));
+				: FString()) + (A.bYielding ? TEXT(" cede") : TEXT("")));
 	}
 	return FString::Join(Lines, TEXT("\n"));
 }
@@ -1005,6 +1361,7 @@ void UTrafficSubsystem::Tick(float DeltaTime)
 	FVector Focus, FocusForward;
 	const bool bHasFocus = GetFocus(Focus, FocusForward);
 	BuildObstacles();
+	BuildJunctionUsers();
 	// Aparecer y desaparecer (T3), cada 0,25 s. Apagado: se van los que puso la aparición automática.
 	if (CVarTraffic.GetValueOnGameThread() > 0)
 	{
@@ -1046,6 +1403,7 @@ void UTrafficSubsystem::Tick(float DeltaTime)
 				: G.GetLaneLocation(A.Lane, A.S, &Dir);
 			FindLeader(A, A.Id, G, Here, Dir);
 		}
+		JunctionDecision(A, A.Graph, G, DeltaTime);
 		if (!Advance(A, G, DeltaTime))
 		{
 			RemoveAgent(I);
@@ -1061,6 +1419,10 @@ void UTrafficSubsystem::Tick(float DeltaTime)
 			if (A.LeaderGap >= 0.f)
 			{
 				Text += FString::Printf(TEXT("\n%.0f m%s"), A.LeaderGap / 100.f, A.bLeaderIsPlayer ? TEXT(" (vos)") : TEXT(""));
+			}
+			if (A.bYielding)
+			{
+				Text += TEXT("\ncede el paso");
 			}
 			if (A.WaitTime > 1.f)
 			{

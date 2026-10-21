@@ -15,6 +15,12 @@
 //   según el tipo de vía, la hora del reloj y la ruta: RN 7/8/9 más cargadas y con más camiones), entre 500 m
 //   y 1,8 km, nunca a la vista (adelante, no más cerca de 1,3 km); se van más allá de 2,3 km. Los actores se
 //   reciclan (no se crean ni se destruyen andando). ArgenTruck.Transito 0 lo apaga (para medir).
+// T5: CRUCES. Antes de un cruce cada uno mira quién está adentro o llegando por un camino que se pisa con el
+//   suyo: si alguien ya está cruzando, espera; si llega alguien con PRIORIDAD (la ruta sobre la calle; entre
+//   iguales, el que viene por la DERECHA, art. 41; el que dobla a la izquierda cede al que viene de frente), le
+//   cede el paso y frena en la punta de su carril. Cuando ya no le da para frenar cómodo, "se compromete" y cruza.
+//   El que cede llega despacio (25 km/h, para mirar); en cruces de pueblo sin semáforo, nadie a más de 30 (art. 51).
+//   El jugador también cuenta: el que no tiene paso lo espera. Si varios se esperan en ronda, pasa el que más esperó.
 // Comandos (jugando): ArgenTruck.TransitoAca [cantidad] [tipo] (adelante tuyo, en tu carril),
 //   ArgenTruck.TransitoPrueba [cantidad] (alrededor, hasta 500 m), ArgenTruck.TransitoBorrar,
 //   ArgenTruck.TransitoInfo (velocidades al log). Con ArgenTruck.TransitoDebug 1 cada uno muestra
@@ -51,12 +57,20 @@ struct FTrafficAgent
 	float LeaderGap = -1.f;            // cm hasta el de adelante (paragolpes a paragolpes); -1 = libre
 	float LeaderSpeed = 0.f;           // cm/s del de adelante, a lo largo del camino
 	bool bLeaderIsPlayer = false;      // el de adelante es el jugador (o algo de verdad, no del tránsito)
+	int32 LeaderId = INDEX_NONE;       // número del de adelante (si es del tránsito; para las pruebas)
 	float WaitTime = 0.f;              // s parado detrás de alguien (para la bocina, más adelante)
 	bool bAuto = false;                // lo puso la aparición automática (T3), no un comando de prueba
 	float ThinkTimer = 0.f;            // s hasta volver a mirar curvas y máximas que vienen (no cada cuadro)
 	float CachedTarget = 0.f;          // lo que quiere ir (de la última mirada)
 	float CachedBrake = 0.f;           // frenada que hacía falta (de la última mirada)
 	uint8 LeaderTick = 0;              // los lejanos buscan al de adelante cada 3 cuadros
+	int32 CommitConnector = INDEX_NONE; // conector del cruce que decidió cruzar (ya no frena por los demás)
+	bool bYielding = false;            // está cediendo el paso (para los demás y para el dibujo)
+	float JunctionWait = 0.f;          // s esperando en la punta de un cruce
+	FString BlockedBy;                 // a quién le cede el paso (para las pruebas)
+	int32 BlockedById = INDEX_NONE;
+	float JunctionCap = 1e9f;          // velocidad permitida ahora por el cruce que viene (cm/s)
+	float JunctionBrake = 0.f;         // frenada que hace falta para llegar al cruce a esa velocidad (cm/s²)
 	const UTrafficVehicleSpec* Spec = nullptr;
 	TWeakObjectPtr<ATrafficVehicle> Actor;
 };
@@ -108,6 +122,22 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category="Tránsito")
 	FString GetStats() const;
+
+	/** Pares de vehículos que se están pisando (sus cajas se tocan). Para pruebas: tiene que dar 0. */
+	UFUNCTION(BlueprintPure, Category="Tránsito")
+	int32 GetOverlapCount() const { return CountOverlaps(nullptr); }
+
+	/** Los pares que se pisan, con el estado de cada uno (para encontrar el porqué en una prueba). */
+	UFUNCTION(BlueprintPure, Category="Tránsito")
+	FString GetOverlapReport() const;
+
+	/** Los trabados, con su estado (para pruebas). */
+	UFUNCTION(BlueprintPure, Category="Tránsito")
+	FString GetStuckReport(float Seconds = 30.f) const;
+
+	/** Vehículos parados detrás de alguien (o en un cruce) hace más de Seconds. Para pruebas (trabas). */
+	UFUNCTION(BlueprintPure, Category="Tránsito")
+	int32 GetStuckCount(float Seconds = 30.f) const;
 
 	/** Saca todos los vehículos. */
 	UFUNCTION(BlueprintCallable, Category="Tránsito")
@@ -173,6 +203,28 @@ private:
 	/** Busca el primer obstáculo en el camino de un vehículo: distancia (paragolpes) y su velocidad. */
 	void FindLeader(FTrafficAgent& A, int32 Self, const UTrafficLaneGraph& G, const FVector& Location, const FVector& Direction) const;
 
+	/** Cuenta los pares que se pisan; con OutLines, además los describe. */
+	int32 CountOverlaps(TArray<FString>* OutLines) const;
+
+	/** Quien usa un cruce en este cuadro: está adentro (o comprometido) o llegando. */
+	struct FJunctionUser
+	{
+		int32 AgentId;
+		int32 Connector;
+		float Eta;              // s hasta llegar (0 = adentro)
+		bool bInside;
+		bool bYielding;
+		ETrafficPriority Priority;
+		uint8 Turn;
+		float HeadingDeg;
+	};
+
+	/** Arma, para cada cruce, quién está adentro o llegando (cada cuadro). */
+	void BuildJunctionUsers();
+
+	/** ¿Puede entrar al cruce que viene o cede el paso? Ajusta la velocidad de entrada y la línea de pare. */
+	void JunctionDecision(FTrafficAgent& A, int32 GraphIndex, const UTrafficLaneGraph& G, float DeltaTime);
+
 	/** Avanza un cuadro. false = salió del mapa (borde) o se quedó sin camino: se saca. */
 	bool Advance(FTrafficAgent& A, const UTrafficLaneGraph& G, float DeltaTime);
 
@@ -198,6 +250,7 @@ private:
 	void CacheLimits();
 	TArray<FTrafficAgent> Agents;
 	TArray<FObstacle> Obstacles;
+	TMap<FIntPoint, TArray<FJunctionUser>> JunctionUsers;   // (región, cruce) -> quién lo usa
 
 	/** Actores guardados para volver a usar (ocultos, sin colisión). */
 	UPROPERTY()

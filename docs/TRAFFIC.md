@@ -1,7 +1,7 @@
 # Tránsito con IA — plan (Fase 8)
 
 Estado: **aprobado** (2026-10-20, D-062). **T0 hecha** (red de carriles; revisada por el usuario). **T1 validada** por el usuario.
-**T2 validada** por el usuario. **T3 hecha** (probada por script y medida, pendiente de probar jugando). Primer modelo real: camioneta
+**T2 validada** por el usuario. **T3 validada**. **T5 hecha** (cruces: probada por script, pendiente de probar jugando). Primer modelo real: camioneta
 `PICKUP_01` desde un STL descargado por el usuario (sin marcas, gris), con `import_traffic_model.py` (ver §5b). A futuro habrá **semáforos** en los cruces de rutas: la red ya los contempla (ver T0).
 Rama prevista: `fase-8/transito`. Cada etapa se valida jugando antes de pasar a la siguiente (regla 1).
 
@@ -204,9 +204,9 @@ antes a FBX u OBJ) con `Tools/Blender/import_traffic_model.py` y sus datos en `T
 | **T0 Carriles** ✅ hecha (2026-10-20) | `build_lanes.py`, importación, etapa `traffic` del armador, dibujo de depuración; cruces con `control`, brazos y grupo para semáforos | Con `TransitoDebug 1`, los carriles caen sobre las rutas, con sentido, velocidad y conexiones correctas (revisado por script + el usuario mirando). |
 | **T1 Un auto** ✅ validada (2026-10-20) | Subsistema + `ATrafficVehicle` con una caja de color (sin modelo todavía) que sigue el carril a su velocidad | El auto va por su mano, baja en las curvas, respeta 110 / 60 en pueblos. |
 | **T2 Seguir y frenar** ✅ validada (2026-10-20) | IDM; el jugador (camión y acoplado) como obstáculo | Varios autos en fila sin chocarse; **se detienen detrás del camión parado** y arrancan cuando el camión arranca. |
-| **T3 Aparecer y desaparecer** ✅ por script (2026-10-20) | Densidad por ruta y hora, pool, lejos = instancias | Manejar 50 km: siempre hay tránsito, nadie aparece de golpe a la vista, cuadros/s medidos. |
+| **T3 Aparecer y desaparecer** ✅ validada (2026-10-20) | Densidad por ruta y hora, pool, lejos = instancias | Manejar 50 km: siempre hay tránsito, nadie aparece de golpe a la vista, cuadros/s medidos. |
 | **T4 Modelos, tanda 1** | Blender tanda 1 + importación + colores al azar + ruedas que giran | Se ven autos, camionetas y utilitarios de distintos colores. |
-| **T5 Cruces y pueblos** | Reservas, prioridad, giros, rotondas | En Junín: cruzan, ceden el paso, doblan; sin trabarse en 10 minutos de juego. |
+| **T5 Cruces y pueblos** ✅ por script (2026-10-21; trabas ocasionales: las revisa el usuario jugando) | Reservas, prioridad, giros, rotondas | En Junín: cruzan, ceden el paso, doblan; sin trabarse en 10 minutos de juego. |
 | **T6 Adelantar** | MOBIL + reglas del art. 42 en doble mano; cambio de carril en autovía | Pasan al camión cuando hay recta y nadie de frente; nunca en curva o puente. |
 | **T7 Modelos, tandas 2 a 4** | Sedán, rural, furgón, motos, camiones | Variedad completa en la ruta. |
 | **T8 Luces, clima y sonido** | Faros de noche, stops al frenar, giros, balizas; más lento con lluvia; motor y bocina | De noche se ven las luces venir; con lluvia van más despacio. |

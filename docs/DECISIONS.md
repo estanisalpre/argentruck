@@ -2288,3 +2288,30 @@ cruces de rutas): la red se arma pensando en eso.
   ruedas se ven claras por el desenfoque de movimiento a esa velocidad (sus colores son negro y gris oscuro).
 - En `DA_Traffic` con peso 6 en ruta y 5 en pueblos (aparece seguido, para probar); las cajas de prueba siguen.
 
+**T5 — cruces (2026-10-21; T3 y la camioneta validadas por el usuario):**
+- Conflicto entre dos conectores del mismo cruce (`UTrafficLaneGraph::ConnectorsConflict`, guardado al calcularlo): sí si
+  sus curvas se cruzan, si pasan a menos de 2,5 m (dos giros a la izquierda de frente no se cruzan pero los autos se
+  tocarían) o si terminan en el mismo carril; los que salen del mismo carril, no (van en fila).
+- Cada cuadro se arma quién usa cada cruce: adentro (en el conector o "comprometido") o llegando (a menos de 200 m,
+  con su tiempo de llegada). A 60 m del cruce cada vehículo decide:
+  - si alguien que se pisa con su camino está adentro, espera; si llega alguien con prioridad en menos de 5 s, le cede
+    el paso. Prioridad: brazo de la vía más importante (de `lanes.json`); entre iguales, el que viene por la DERECHA
+    (art. 41: su rumbo es el mío + 90°); entre dos con paso, el que dobla a la izquierda cede al que viene de frente.
+    Los que ya están cediendo no cuentan como "con prioridad" (si no, se esperan entre ellos).
+  - el jugador (y todo lo de verdad) en el cruce o llegando en menos de 5 s: el que no tiene paso lo espera.
+  - ceder = una línea de pare en la punta de su carril (para el modelo IDM es "alguien parado ahí").
+  - "no bloquear el cruce": entra solo si es el primero de la fila y del otro lado hay lugar para todo su largo.
+  - libre: se compromete cuando ya no le daría para frenar cómodo, y queda anotado en el acto (dos que deciden en el
+    mismo cuadro se ven); si queda parado sin entrar más de 3 s, suelta el compromiso.
+  - si varios se esperan "al de la derecha" en ronda, pasa el que más esperó (más de 4 s).
+- Velocidad: el que cede llega a 25 km/h (para mirar); en cruces de pueblo sin semáforo, nadie a más de 30 (art. 51).
+- Al aparecer (cualquier forma), cada vehículo mira si tiene a alguien adelante y arranca a una velocidad con la que
+  puede frenar (antes aparecía a la velocidad de la calle detrás de uno parado y lo chocaba: lo encontró la prueba).
+  `SpawnAhead` (TransitoAca) no pone a nadie encima de otro o del jugador.
+- Prueba (`simulate_traffic_junction.py`): un cruce de 4 brazos del centro de Junín con autos por los cuatro lados
+  cada 3 s, 60 s sin reglas (`ArgenTruck.TransitoCruces 0`) y 60 s con reglas: sin reglas, en el 3-5 % del tiempo hay
+  autos pisándose; con reglas, 0 % en todas las corridas, ~9 cediendo el paso a la vez, el cruce sigue pasando autos
+  (30-42 en 60 s). En 2 de cada ~6 corridas quedan 2 a 5 trabados más de 30 s (un auto "adentro" que no sale): el
+  usuario pidió no seguir persiguiéndolo ahora; lo revisa jugando. `simulate_traffic.py`, `_follow` y `_ring` siguen OK.
+- Para depurar: `GetOverlapReport`, `GetStuckReport` (quién cede a quién y el estado del que bloquea).
+

@@ -191,6 +191,16 @@ public:
 	/** Largo aproximado del conector (cm). */
 	float GetConnectorLength(int32 Connector) const;
 
+	/**
+	 * ¿Dos conectores del mismo cruce se pisan? Sí si sus curvas se cruzan o si terminan en el mismo carril
+	 * (se juntan). Los que salen del mismo carril, no (van en fila: eso lo resuelve seguir al de adelante).
+	 * Ejemplo: en un cruce en "+", el que sigue derecho por la ruta y el que cruza desde la calle -> sí.
+	 */
+	bool ConnectorsConflict(int32 A, int32 B) const;
+
+	/** Rumbo del conector al empezar (grados, 0 = este, 90 = norte, como el pipeline). */
+	float ConnectorHeadingDeg(int32 Connector) const;
+
 	/** ¿Se puede adelantar en este punto del carril? (curvas, puentes y cerca de cruces: no). */
 	bool CanOvertakeAt(int32 Lane, float S) const;
 
@@ -224,4 +234,5 @@ private:
 	TMap<FIntPoint, TArray<int32>> Grid;
 	TArray<TArray<int32>> SegmentLanes;
 	TArray<float> ConnectorLengths;   // calculados al cargar (medir la curva cada vez era caro)
+	mutable TMap<uint64, bool> ConflictCache;   // conflictos ya calculados (par de conectores)
 };

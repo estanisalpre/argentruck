@@ -427,7 +427,8 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
 7. **Tránsito con IA propia** (plan en [TRAFFIC.md](TRAFFIC.md), D-062, aprobado 2026-10-20; rama `fase-8/transito`).
    T0 (red de carriles) revisada por el usuario. T1 (un vehículo por su carril a la velocidad de la vía) validada por
    el usuario. T2 (seguir y frenar, también detrás del jugador) validada por
-   el usuario. T3 (aparecer y desaparecer solos) probada por script y medida, pendiente de probar jugando.
+   el usuario. T3 (aparecer y desaparecer solos) y el primer modelo (camioneta) validados. T5 (cruces: ceder el paso,
+   prioridad, no bloquear el cruce) probada por script, pendiente de probar jugando.
    **Pendiente aparte**: huecos sin calle entre regiones vecinas (RN 188 / RN 188 oeste 437 m, RN 7 / RN 7 oeste 2,8 km):
    revisar el pipeline (quién es dueño de esos tramos) y rearmar. Motos,
    autos, utilitarios, camionetas, furgones y camiones sobre carriles sacados de `roads.json`; etapas T0 a T10.

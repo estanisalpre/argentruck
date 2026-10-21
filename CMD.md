@@ -25,6 +25,7 @@ ArgenTruck.Calidad 0-3 - niveles de calidad
 ArgenTruck.TransitoDebug 1 - Dibuja los carriles del tránsito alrededor de la cámara (0 lo apaga). Verde ruta, celeste autovía, amarillo ruta en pueblo, naranja avenida, gris calle, ROJO = no se adelanta; en los cruces: verde tiene paso, rojo cede, violeta prioridad de la derecha
 ArgenTruck.TransitoDebugRadio 500 - Hasta dónde dibuja (m; por defecto 300)
 ArgenTruck.Transito 0 - Apaga el tránsito automático (1 lo vuelve a prender; normal = prendido)
+ArgenTruck.TransitoCruces 0 - Apaga las reglas de los cruces (ceder el paso), para comparar; 1 las vuelve a prender
 ArgenTruck.TransitoLog 1 - Escribe en el log cada 5 s cuántos vehículos hay, cuántos tendría que haber y cuánto tarda
 ArgenTruck.TransitoSombras 0 - Los vehículos que aparezcan después, sin sombra (para medir)
 ArgenTruck.TransitoAca 3 - Pone 3 vehículos de prueba adelante tuyo, en tu carril (uno cada 40 m). Con tipo: ArgenTruck.TransitoAca 2 Truck (o Car, Moto, PICKUP para la camioneta gris)
@@ -32,7 +33,7 @@ ArgenTruck.TransitoPrueba 20 - Pone 20 vehículos de prueba al azar alrededor tu
 ArgenTruck.TransitoBorrar - Saca todos los vehículos del tránsito
 ArgenTruck.TransitoInfo - Escribe en el log cada vehículo: tipo de vía, límite, objetivo y velocidad
   (con ArgenTruck.TransitoDebug 1, cada vehículo muestra arriba "velocidad / objetivo km/h"; en amarillo, la distancia
-   al de adelante, "(vos)" si sos vos, y "esperando N s" si está parado detrás de alguien)
+   al de adelante, "(vos)" si sos vos, "esperando N s" si está parado detrás de alguien y "cede el paso" en los cruces)
 
 # Teclado
 ArgenTruck.MostrarTeclas 1 - Muestra en pantalla el nombre de cada tecla que apretás (0 lo apaga). Sirve si ´ o + no hacen nada en tu teclado
