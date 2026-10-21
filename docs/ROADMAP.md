@@ -424,7 +424,15 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    con distancias, plazos y pagos según la ruta real; GPS / ruta sugerida en el mapa M.
 6. **Ruta argentina**: peajes y balanzas donde existen (solo con fuentes argentinas
    verificadas), controles (ficticios, sin estigmatizar: regla 8) y carteles de distancia.
-7. **Después** (fases propias): tráfico, otras provincias, gastos y economía completa.
+7. **Tránsito con IA propia** (plan en [TRAFFIC.md](TRAFFIC.md), D-062, aprobado 2026-10-20; rama `fase-8/transito`).
+   T0 (red de carriles) revisada por el usuario. T1 (un vehículo por su carril a la velocidad de la vía) validada por
+   el usuario. T2 (seguir y frenar, también detrás del jugador) validada por
+   el usuario. T3 (aparecer y desaparecer solos) y el primer modelo (camioneta) validados. T5 (cruces: ceder el paso,
+   prioridad, no bloquear el cruce) probada por script, pendiente de probar jugando.
+   **Pendiente aparte**: huecos sin calle entre regiones vecinas (RN 188 / RN 188 oeste 437 m, RN 7 / RN 7 oeste 2,8 km):
+   revisar el pipeline (quién es dueño de esos tramos) y rearmar. Motos,
+   autos, utilitarios, camionetas, furgones y camiones sobre carriles sacados de `roads.json`; etapas T0 a T10.
+8. **Después** (fases propias): otras provincias, gastos y economía completa.
 
 Pendientes de la Fase 7: confirmar las licencias de datos.gob.ar e IGN; pantalla de créditos
 con las atribuciones (OSM, Copernicus).

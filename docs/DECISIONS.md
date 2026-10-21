@@ -2158,3 +2158,160 @@ capturas: demasiadas estrellas, grandes y algunas cortadas en triángulos.
   `CloudScatteredLuminanceScale`): quedan grises apagadas y casi transparentes. Noche un 15 % más clara:
   luna 0,3 -> 0,345 lux. Revisado con capturas (`v3_*`).
 
+## D-062 · Tránsito con IA propia sobre nuestro grafo de rutas
+**Fecha:** 2026-10-20 · **Estado:** vigente (aprobado por el usuario el 2026-10-20)
+
+**Decisión propuesta:** sistema de tránsito propio (no Mass Traffic de City Sample ni plugins de Fab):
+carriles sacados de `roads.json` por el pipeline (`build_lanes.py`), un subsistema que mueve los vehículos
+sin física (cinemáticos) solo alrededor del jugador, con IDM para seguir y frenar (incluido detrás del
+camión del jugador) y MOBIL + art. 42 de la Ley 24.449 para adelantar; velocidades del art. 51 en una Data
+Table; modelos ficticios hechos por código en Blender. Motivos, comparación de opciones, fuentes y etapas
+(T0 a T10) en [TRAFFIC.md](TRAFFIC.md).
+
+**Pedido del usuario al aprobar:** a futuro habrá **semáforos** (no como en la realidad, pero casi seguro en los
+cruces de rutas): la red se arma pensando en eso.
+
+**T0 — red de carriles (2026-10-20):**
+- `Tools/GeoPipeline/build_lanes.py` -> `lanes.json`: tramos (eje con altura de calzada, categoría del art. 51,
+  `maxspeed` de OSM, tramos sin adelantar: curvas < 450 m, puentes y 60 m de cada cruce), carriles (tramo +
+  sentido + desplazamiento; carril 0 = derecha), conectores (giro recto/derecha/izquierda/vuelta; la curva la
+  calcula el juego, Bézier entre las puntas: así el archivo pesa 7 MB y no 70) y cruces.
+- **Preparado para semáforos**: cada cruce tiene `control` (hoy `priority`; `signal` existe en el enum y en el
+  formato), sus **brazos de llegada** (rumbo, carriles, prioridad: tiene paso / cede / derecha del art. 41) y un
+  **grupo** = cruce físico (los 2 a 4 nodos de OSM de una autovía que cruza otra; el semáforo manejará el grupo).
+  `signal_candidate` = cruce a nivel de dos rutas con número distinto (RN 188: 5 grupos; RN 8: 50).
+- Prioridad: brazo de la calle más importante = tiene paso; los demás ceden; todos iguales = el de la derecha.
+  Rotondas: tiene paso el que ya está adentro.
+- Puntas sueltas: de calle importante (terciaria o más) = borde de la región (el tránsito entra y sale);
+  si no, calle sin salida (se permite la vuelta en U).
+- Red principal: de cualquier carril se llega a cualquier otro (contando el borde como "sale y vuelve a entrar");
+  el tránsito aparecerá solo ahí. RN 188: 90,9 % del largo (la ruta, 96 %); lo que queda afuera son calles de
+  OSM mal conectadas o de mano única sin salida.
+- Unreal: `UTrafficLaneGraph` (`Traffic/`, `Regions/<id>/Traffic/DA_TrafficLanes`, importado en C++ por
+  `UGeoImportLibrary::ImportTrafficLanes`), `ATrafficNetwork` (`TrafficNetwork_Province`, siempre cargado, con
+  las 9 redes), etapa `traffic` del armador, cola `transito.json` (9 regiones, 7,7 min, todo bien: ~22.000 km
+  de carril).
+- Dibujo de depuración `ArgenTruck.TransitoDebug 1` (+ `ArgenTruck.TransitoDebugRadio`): colores por tipo de
+  vía, rojo = no adelantar, conectores por prioridad, cartel en cada cruce ("SEMÁFORO (futuro)").
+- Revisado con capturas (`capture_traffic_lanes.py`): cruce RN 7 x 054-01 en Junín (autovía, 4 nodos, un
+  grupo), centro de Junín, la ruta en el campo: los carriles caen sobre las calzadas, uno por mano.
+- Pendiente para T3: unir las redes de regiones vecinas en los bordes (hoy cada región es una red aparte; la
+  RN 12, casi todo puentes entre bordes, queda en 10 % de red principal hasta entonces).
+
+**T1 — un vehículo por su carril (2026-10-20):**
+- `UTrafficSubsystem` (subsistema del mundo, solo jugando): agentes como datos simples (carril, distancia,
+  conector, velocidad, plan de los próximos 4 conectores) y un `ATrafficVehicle` por agente (en la T1, un cubo
+  del tamaño y color del tipo; choca, pero no simula física: lo pone el subsistema donde va).
+- Velocidad = máxima de `DT_SpeedLimits` (`SourceArt/Data/Traffic/DT_SpeedLimits.csv`, art. 51; fuentes y
+  supuestos en su README) para la categoría de la vía y el tipo de vehículo, o el cartel de OSM (a camiones y
+  micros no les sube la máxima), x el perfil del conductor (0,92 - 1,05, sorteado; supuesto de diseño), tope del
+  vehículo.
+- Curvas: mira 160 m adelante cada 10 m; radio = 30 m / ángulo girado en 30 m; velocidad de la curva =
+  raíz(aceleración de costado x radio) (auto 2,5 m/s², camión 1,5, moto 3,5); frena a tiempo con su frenada
+  normal (v² = v_curva² + 2·frenada·distancia). También baja antes de un tramo con menos máxima (entrar a un
+  pueblo). Aceleración: la parte "ruta libre" del modelo IDM.
+- En los cruces elige por dónde seguir: derecho 1, doblar 0,3, vuelta en U 0,02; x0,35 si baja a una calle menos
+  importante; x0,01 hacia carriles fuera de la red principal. En la T1 no frena en los cruces ni ve a nadie.
+- Fin del camino: en el borde de la región sale del mapa (se saca); en una calle sin salida frena y se saca.
+- Datos: `setup_traffic.py` (DT_SpeedLimits, DA_TV_TestCar/Truck/Moto, DA_Traffic -> TrafficNetwork).
+- Probado por script (`simulate_traffic.py`, Simulate en L_BuenosAires, 25 s): RN 188 rural auto 111, camión 80,
+  moto 104 km/h (cada uno con su perfil); Junín 38-42 en calles y 56-61 en avenidas; el auto puesto antes del
+  tramo con curvas bajó a 32 y volvió a 113; 16 de 16 siguen andando. TRAFFICSIM_RESULT OK.
+- Comandos: `ArgenTruck.TransitoAca [n] [tipo]`, `ArgenTruck.TransitoPrueba [n]`, `ArgenTruck.TransitoBorrar`,
+  `ArgenTruck.TransitoInfo`; con `ArgenTruck.TransitoDebug 1` cada uno muestra "velocidad / objetivo".
+
+**T2 — seguir y frenar (2026-10-20; T1 validada por el usuario):**
+- Modelo **IDM** (Intelligent Driver Model): aceleración = máx · [1 - (v/objetivo)⁴ - (distancia deseada / real)²],
+  distancia deseada = mínima quieto + v · tiempo de seguimiento + v·Δv / (2·raíz(máx·frenada normal)).
+  Por tipo (`DA_TV_*`, supuestos de diseño): auto 1,5 s y 3 m; camión 2 s y 4 m; moto 1,2 s y 2,5 m.
+- "El de adelante": cada cuadro se arma una lista de obstáculos (cajas giradas vistas desde arriba): los
+  vehículos del tránsito y **todos los Pawn** (camión del jugador, acoplado y su tren delantero, el chofer a pie,
+  semis estacionados), con el tamaño de sus partes. Cada vehículo recorre su camino planeado (carriles y
+  conectores) hasta 5 s de marcha + 30 m (40 a 200 m) buscando el primer punto donde su paragolpes delantero
+  tocaría un obstáculo (de a 2 m y después afinando a ~25 cm), con 30 cm de margen de costado. Lo que está a
+  más de 4 m de altura del camino (puentes) no cuenta. Otros del tránsito que cruzan o vienen de frente no
+  cuentan (los resuelven los cruces, T5); el jugador cuenta en cualquier posición.
+- Además de IDM, si una curva, una máxima menor o el fin del camino piden frenar en cierta distancia, se frena
+  lo necesario ((v² - V²)/2D): IDM solo frenaba muy suave cuando iba apenas pasado del objetivo, y un auto
+  entraba a una calle de 40 a 50 (lo encontró `simulate_traffic.py`).
+- Parado detrás de alguien cuenta el tiempo (`WaitTime`: para la bocina, T8, y para pasarlo, T6).
+- Probado por script (`simulate_traffic_follow.py`, Simulate en L_BuenosAires): un auto alcanza a un camión a 80
+  y lo sigue a 81 km/h a 45 m (nunca más cerca); con el 1114 del jugador y su acoplado parados en el carril de la
+  RN 188, un auto que venía a 110 se detiene a 2,8 m del acoplado y otro a 2,8 m del primero (captura
+  `fila_detras_del_camion.png`); cuando el camión se va, arrancan (80 y 65 km/h a los 12 s). `simulate_traffic.py`
+  sigue OK. TRAFFICSIM2_RESULT OK.
+
+**T3 — aparecer y desaparecer solos (2026-10-20; T2 validada por el usuario):**
+- Cantidad (supuestos de diseño en `setup_traffic.py` -> `DA_Traffic`, para ajustar jugando): vehículos por km de
+  carril a la hora pico según la vía (ruta 0,7, autovía 0,8, autopista 1, ruta en pueblo y avenida 1, calle 0,1:
+  un pueblo tiene cientos de km de calle), x la hora del reloj (24 valores: 0,08 a la madrugada, 1 de 8 a 19), x la
+  ruta (RN 8 y RN 9 x1,6, RN 7 x1,4, RN 12 x1,2, RN 188 x0,7: pedido del usuario, la RN 188 tranquila). Más
+  camiones en RN 8 (x1,8), RN 9 (x1,6), RN 7 (x1,5); en los pueblos otra mezcla (`WeightTown`: más motos, casi
+  sin semis). Tope: 70 vehículos.
+- Cada 0,25 s: los que quedaron a más de 2,3 km se van; si faltan, aparecen hasta 2, en un carril sorteado por su
+  peso (km de carril dentro de 1,8 km x vehículos por km), entre 500 m y 1,8 km, NUNCA a la vista (adelante de
+  la cámara, no más cerca de 1,3 km) ni a menos de 60 m de otro vehículo o del jugador. Si sobran (bajó la hora,
+  se pasó de un pueblo a la ruta), se va de a uno alguno que no se ve.
+- Los actores se reciclan (pila de hasta 120 ocultos y sin colisión): crear y destruir andando da tirones.
+- Rendimiento: el largo de las curvas de giro se calcula al cargar; la tabla de velocidades se copia a memoria;
+  cada vehículo mira curvas y máximas 5 veces por segundo (2,5 si está a más de 600 m del jugador) y los lejanos
+  buscan al de adelante cada 3 cuadros; sin avisos de superposición (moverlos cada cuadro los buscaba contra las
+  decenas de miles de plantas y alambrados). Con 70 vehículos en Junín, de 3,6 ms a 0,98 ms por cuadro.
+- Probado por script (`simulate_traffic_ring.py`, foco de prueba sin jugador, 10 de la mañana): ruta quieto 4 de
+  3,4 pedidos; andando 80 s a 90 km/h, 14 aparecieron (el más cerca a 540 m, ninguno a la vista); Junín 70 (tope)
+  de 91 pedidos, 0,98 ms; a las 3 de la mañana bajó de 70 a 12. TRAFFICSIM3_RESULT OK.
+- Medido jugando (`bench_field.sh`, RN 188 km 160, cerca de Junín: ~37 cerca y 55 en total), en la misma tanda: sin
+  tránsito 84 cuadros/s, con tránsito 77,5 quieto y 75 andando (~1 ms; el tránsito solo, 0,75 ms); sin las sombras
+  de los vehículos, casi igual (se dejan prendidas). Otra tanda: 73,5/66,7 contra 68,8/68,6.
+- Lejos (> 400 m) con instancias en vez de actores (lo previsto en el plan): no hizo falta por ahora; se revisa con
+  los modelos de Blender (T4), que pesan más que las cajas.
+- Hallazgo (no es del tránsito): entre regiones vecinas faltan tramos de calle en el mapa: la RN 188 de la región
+  Junín - Lincoln termina a 437 m de donde empieza la de Lincoln - límite, y la RN 7 a 2,8 km de la RN 7 oeste (las
+  mallas de ruta salen del mismo roads.json). Ahí el tránsito sale del mapa (en un borde de región). Pendiente:
+  revisar en el pipeline quién es dueño de esos tramos y rearmar.
+
+**Primer modelo de verdad: camioneta descargada (2026-10-20, pedido del usuario):**
+- El usuario bajó un STL (SketchUp) de una camioneta doble cabina conocida y pidió: sin logo, sin parrilla de la
+  marca, gris, al juego. Licencia del archivo: no vino; **pendiente de confirmar uso comercial** antes de publicar.
+- `Tools/Blender/import_traffic_model.py` (reutilizable; datos por modelo en `traffic_models.json`): el STL viene en
+  pulgadas, en 738 piezas sueltas. Borró: la parrilla entera con su emblema y letras (82 piezas), las letras de la
+  compuerta (12) y la marca al lado de la óptica (6), las de los guardabarros y esquinas (36), los logos del centro
+  de las 4 ruedas; los 4 barreros traían el nombre grabado: se cambiaron por barreros lisos. Parrilla nueva propia
+  (panel negro hundido y 4 barras). Revisado con renders de cerca (frente, compuerta): sin marcas a la vista.
+- Clases por reglas de cajas (vidrios, marcos, faros, ópticas, plásticos bajos); ruedas aparte (la izquierda, las
+  derechas espejadas en Unreal), giran según lo que avanza el vehículo (ángulo = distancia / radio).
+- STL sin normales suaves: se veía facetado; ahora suavizado por ángulo (35°) y FBX con normales.
+- Unreal: Nanite (257 mil triángulos), vidrios opacos y oscuros (Nanite no tiene transparencia), pintura por Custom
+  Primitive Data (gris oscuro, 0,11 lineal; cada vehículo podrá tener su color), colisión de una caja.
+  `UTrafficVehicleSpec` suma `bStretchMesh` (cajas de prueba sí, modelos no), `WheelMesh`, `WheelOffsets`, `WheelRadius`.
+- Capturas andando (`capture_traffic_model.py`): va por su carril a 111 km/h, gris, ópticas rojas, sin marcas. Las
+  ruedas se ven claras por el desenfoque de movimiento a esa velocidad (sus colores son negro y gris oscuro).
+- En `DA_Traffic` con peso 6 en ruta y 5 en pueblos (aparece seguido, para probar); las cajas de prueba siguen.
+
+**T5 — cruces (2026-10-21; T3 y la camioneta validadas por el usuario):**
+- Conflicto entre dos conectores del mismo cruce (`UTrafficLaneGraph::ConnectorsConflict`, guardado al calcularlo): sí si
+  sus curvas se cruzan, si pasan a menos de 2,5 m (dos giros a la izquierda de frente no se cruzan pero los autos se
+  tocarían) o si terminan en el mismo carril; los que salen del mismo carril, no (van en fila).
+- Cada cuadro se arma quién usa cada cruce: adentro (en el conector o "comprometido") o llegando (a menos de 200 m,
+  con su tiempo de llegada). A 60 m del cruce cada vehículo decide:
+  - si alguien que se pisa con su camino está adentro, espera; si llega alguien con prioridad en menos de 5 s, le cede
+    el paso. Prioridad: brazo de la vía más importante (de `lanes.json`); entre iguales, el que viene por la DERECHA
+    (art. 41: su rumbo es el mío + 90°); entre dos con paso, el que dobla a la izquierda cede al que viene de frente.
+    Los que ya están cediendo no cuentan como "con prioridad" (si no, se esperan entre ellos).
+  - el jugador (y todo lo de verdad) en el cruce o llegando en menos de 5 s: el que no tiene paso lo espera.
+  - ceder = una línea de pare en la punta de su carril (para el modelo IDM es "alguien parado ahí").
+  - "no bloquear el cruce": entra solo si es el primero de la fila y del otro lado hay lugar para todo su largo.
+  - libre: se compromete cuando ya no le daría para frenar cómodo, y queda anotado en el acto (dos que deciden en el
+    mismo cuadro se ven); si queda parado sin entrar más de 3 s, suelta el compromiso.
+  - si varios se esperan "al de la derecha" en ronda, pasa el que más esperó (más de 4 s).
+- Velocidad: el que cede llega a 25 km/h (para mirar); en cruces de pueblo sin semáforo, nadie a más de 30 (art. 51).
+- Al aparecer (cualquier forma), cada vehículo mira si tiene a alguien adelante y arranca a una velocidad con la que
+  puede frenar (antes aparecía a la velocidad de la calle detrás de uno parado y lo chocaba: lo encontró la prueba).
+  `SpawnAhead` (TransitoAca) no pone a nadie encima de otro o del jugador.
+- Prueba (`simulate_traffic_junction.py`): un cruce de 4 brazos del centro de Junín con autos por los cuatro lados
+  cada 3 s, 60 s sin reglas (`ArgenTruck.TransitoCruces 0`) y 60 s con reglas: sin reglas, en el 3-5 % del tiempo hay
+  autos pisándose; con reglas, 0 % en todas las corridas, ~9 cediendo el paso a la vez, el cruce sigue pasando autos
+  (30-42 en 60 s). En 2 de cada ~6 corridas quedan 2 a 5 trabados más de 30 s (un auto "adentro" que no sale): el
+  usuario pidió no seguir persiguiéndolo ahora; lo revisa jugando. `simulate_traffic.py`, `_follow` y `_ring` siguen OK.
+- Para depurar: `GetOverlapReport`, `GetStuckReport` (quién cede a quién y el estado del que bloquea).
+

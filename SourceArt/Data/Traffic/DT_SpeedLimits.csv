@@ -1,0 +1,7 @@
+---,MotoKmh,CarKmh,PickupKmh,VanKmh,TruckKmh,BusKmh
+Rural,110,110,110,110,80,90
+SemiMotorway,120,120,120,120,80,90
+Motorway,130,130,130,130,80,100
+RouteUrban,60,60,60,60,60,60
+UrbanAvenue,60,60,60,60,60,60
+UrbanStreet,40,40,40,40,40,40

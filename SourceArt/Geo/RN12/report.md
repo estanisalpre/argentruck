@@ -65,3 +65,11 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 
 - En OpenStreetMap: 0 en la región (~2455 en la provincia).
 - Puestas: 0 ().
+
+## Tránsito (build_lanes.py)
+
+- 15 tramos, 29 carriles (17 km de carril), 22 conectores.
+- Cruces: 0; rotondas (puntos): 0; calles sin salida: 0; entradas/salidas en el borde: 8; continuaciones: 11.
+- Cruces que conviene semaforizar (rutas que se cruzan, cruces físicos): 0.
+- Red principal (de cualquier carril se llega a cualquier otro): 10.1 % del largo; carriles sin salida: 6.
+- Km de carril por categoría: rural 0, semi_motorway 17.

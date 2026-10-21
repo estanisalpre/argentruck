@@ -19,9 +19,10 @@
      o en una calle principal del centro de un pueblo; el jugador al lado.
 Qué región: la de REGION_CFG_NAME (por defecto la RN 8). Para otra, un script corto que la fije
 y ejecute este (ver setup_region_rn188.py).
-POR ETAPAS (D-053): STAGE = "terrain" | "roads" | "towns" | "water" | "field" | "globals" | "fuel" | "all"
+POR ETAPAS (D-053): STAGE = "terrain" | "roads" | "towns" | "water" | "field" | "globals" | "fuel" | "decals" | "traffic" | "all"
 ("fuel", D-059: las estaciones de servicio de fuel.json, de Tools/GeoPipeline/build_fuel.py)
 ("decals", D-060: frenadas y manchas de aceite sobre las rutas, pocas; decal_tools.road_decals)
+("traffic", D-062: red de carriles del tránsito, de lanes.json -> DA_TrafficLanes + TrafficNetwork_Province)
 (por defecto "all"). Cada etapa en su propia sesión del editor usa mucha menos memoria; la arma
 el armador desatendido (Tools/Scripts/build_queue.ps1 -> build_stage.py). Una etapa:
   1. carga solo los actores de su tipo en el rectángulo de la región (World Partition);
@@ -67,7 +68,7 @@ GLOBAL = "Province" if FRAME else "Region"                  # GeoReference y jug
 # ¿Esta región pone el camión y el jugador? Sin marco, siempre; con marco, la "start_region".
 OWNS_START = (not FRAME) or FRAME.get("start_region") == REGION
 STAGE = globals().get("STAGE", "all")
-STAGES = ("terrain", "roads", "towns", "water", "field", "globals", "fuel", "decals")
+STAGES = ("terrain", "roads", "towns", "water", "field", "globals", "fuel", "decals", "traffic")
 if STAGE != "all" and STAGE not in STAGES:
     raise SystemExit(f"STAGE desconocida: {STAGE}")
 
@@ -110,7 +111,8 @@ TOWNS_PKG = f"{REGION_PKG}/Towns_{STAMP}"
 STAGE_ACTORS = {"terrain": (("SM_Terrain_", "SM_Horizon_"), "Terrain"), "roads": (("SM_Road_",), "Roads"),
                 "towns": (("SM_Town_", "Houses_"), "Towns"), "water": (("SM_Water_",), "Water"),
                 "field": (("Fences_", "FieldDressing_"), "Field"), "globals": (("Km_",), "KmPosts"),
-                "fuel": (("GasStation_",), "Fuel"), "decals": (("Decal_",), "Decals")}
+                "fuel": (("GasStation_",), "Fuel"), "decals": (("Decal_",), "Decals"),
+                "traffic": (("TrafficNetwork_",), "Traffic")}
 STAGE_PKGS = {"terrain": "Terrain", "roads": "Roads", "towns": "Towns", "water": "Water"}
 # Lo que una etapa necesita cargado además de lo suyo. Ejemplo: los alambrados se apoyan en el
 # suelo con un rayo -> "field" carga el terreno de detalle y las rutas de la región.
@@ -642,6 +644,38 @@ def stage_fuel():
     return n
 
 
+def stage_traffic():
+    """Red de carriles del tránsito (Fase 8, T0; D-062): importa lanes.json (build_lanes.py) a
+    Regions/<id>/Traffic/DA_TrafficLanes y la suma al actor de la red del mapa (TrafficNetwork_Province,
+    siempre cargado; uno por mapa, con las redes de todas las regiones). Devuelve cuántos carriles hay."""
+    path = os.path.join(GEO_DIR, "lanes.json")
+    if not os.path.isfile(path):
+        unreal.log("REGION tránsito: no hay lanes.json (correr build_lanes.py)")
+        return 0
+    folder = f"{REGION_PKG}/Traffic"
+    graph = eal.load_asset(f"{folder}/DA_TrafficLanes")
+    if graph is None:
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", unreal.TrafficLaneGraph)
+        graph = unreal.AssetToolsHelpers.get_asset_tools().create_asset("DA_TrafficLanes", folder, unreal.TrafficLaneGraph, factory)
+    if not unreal.GeoImportLibrary.import_traffic_lanes(path, graph):
+        fail("no se pudo importar lanes.json")
+    eal.save_loaded_asset(graph, only_if_is_dirty=False)
+    label = f"TrafficNetwork_{'Province' if FRAME else 'Region'}"
+    network = next((a for a in actors.get_all_level_actors() if a.get_class().get_name() == "TrafficNetwork"), None)
+    if network is None:
+        network = spawn(unreal.TrafficNetwork, label, f"{GLOBAL}/Traffic", always_loaded=True)
+    graphs = [g for g in network.get_editor_property("graphs") if g is not None and g.get_path_name() != graph.get_path_name()]
+    graphs.append(graph)
+    network.set_editor_property("graphs", graphs)
+    settings = eal.load_asset("/Game/ArgenTruck/Data/Traffic/DA_Traffic")   # de setup_traffic.py (T1)
+    if settings is not None:
+        network.set_editor_property("settings", settings)
+    unreal.log(f"REGION tránsito: {graph.get_summary()}; la red del mapa tiene {len(graphs)} regiones")
+    with open(path, encoding="utf-8") as fh:
+        return len(json.load(fh)["lanes"])
+
+
 def stage_decals():
     """Frenadas y manchas de aceite sobre las rutas (D-060): pocas, sorteadas siempre igual por región
     (decal_tools.road_decals). Cada una, un DecalActor que proyecta hacia abajo, cargado por celdas."""
@@ -691,6 +725,8 @@ if want("fuel"):
     result["estaciones de servicio"] = stage_fuel()
 if want("decals"):
     result["frenadas y manchas"] = stage_decals()
+if want("traffic"):
+    result["carriles de tránsito"] = stage_traffic()
 
 if not level_editor.save_current_level():
     fail("no se pudo guardar el mapa")

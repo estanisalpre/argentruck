@@ -126,3 +126,11 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 
 - Alambrados: 1739 tramos, 735.2 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).
+
+## Tránsito (build_lanes.py)
+
+- 22869 tramos, 44645 carriles (5453 km de carril), 85870 conectores.
+- Cruces: 11395; rotondas (puntos): 166; calles sin salida: 1718; entradas/salidas en el borde: 178; continuaciones: 2241.
+- Cruces que conviene semaforizar (rutas que se cruzan, cruces físicos): 50.
+- Red principal (de cualquier carril se llega a cualquier otro): 93.3 % del largo; carriles sin salida: 342.
+- Km de carril por categoría: motorway 824, route_urban 102, rural 1518, semi_motorway 37, urban_avenue 148, urban_street 2823.

@@ -1,0 +1,88 @@
+{
+  "_comment": "Fase 8, T0 (D-062): red de carriles del tránsito en las 9 regiones de L_BuenosAires (build_lanes.py + etapa traffic).",
+  "name": "transito",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn9_escobar_san_nicolas",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    },
+    {
+      "region": "rn12_zarate_brazo_largo",
+      "pipeline": [
+        "build_lanes"
+      ],
+      "stages": [
+        "traffic"
+      ]
+    }
+  ]
+}
