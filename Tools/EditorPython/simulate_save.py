@@ -56,6 +56,7 @@ def step(delta):
     w = world()
     p = st["phase"]
     if p == "start1":
+        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "ArgenTruck.Menu 0")  # sin menú ni pantalla inicial (D-064)
         level_editor.editor_request_begin_play()
         st["phase"], st["t"] = "play1", 0.0
     elif p == "play1" and w is not None and st["t"] > 3.0:
@@ -91,6 +92,7 @@ def step(delta):
         level_editor.editor_request_end_play()
         st["phase"], st["t"] = "start2", 0.0
     elif p == "start2" and w is None and st["t"] > 2.0:
+        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "ArgenTruck.Menu 0")  # sin menú ni pantalla inicial (D-064)
         level_editor.editor_request_begin_play()
         st["phase"], st["t"] = "play2", 0.0
     elif p == "play2" and w is not None and st["t"] > 3.0:
@@ -124,6 +126,7 @@ def step(delta):
         level_editor.editor_request_end_play()
         st["phase"], st["t"] = "start3", 0.0
     elif p == "start3" and w is None and st["t"] > 2.0:
+        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "ArgenTruck.Menu 0")  # sin menú ni pantalla inicial (D-064)
         level_editor.editor_request_begin_play()
         st["phase"], st["t"] = "play3", 0.0
     elif p == "play3" and w is not None and st["t"] > 3.0:

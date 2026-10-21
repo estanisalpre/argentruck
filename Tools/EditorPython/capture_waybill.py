@@ -92,6 +92,7 @@ def prepare(w, name):
 
 def step():
     if st["phase"] == "start":
+        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "ArgenTruck.Menu 0")  # sin menú ni pantalla inicial (D-064)
         level_editor.editor_request_begin_play()
         st["phase"] = "play"
         return

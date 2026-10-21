@@ -429,10 +429,13 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    el usuario. T2 (seguir y frenar, también detrás del jugador) validada por
    el usuario. T3 (aparecer y desaparecer solos) y el primer modelo (camioneta) validados. T5 (cruces: ceder el paso,
    prioridad, no bloquear el cruce) probada por script, pendiente de probar jugando.
+   HUD del jugador nuevo (D-063, pedido en medio de la Fase 8): revisado con capturas, pendiente de probar jugando.
+   Menú principal con ESC (F10 en el editor), pantalla inicial con licencias y pantalla de carga con datos curiosos
+   (D-064, parte A): revisado con capturas, pendiente de probar jugando. Siguen: Partidas guardadas (B) y Configuración (C).
    **Pendiente aparte**: huecos sin calle entre regiones vecinas (RN 188 / RN 188 oeste 437 m, RN 7 / RN 7 oeste 2,8 km):
    revisar el pipeline (quién es dueño de esos tramos) y rearmar. Motos,
    autos, utilitarios, camionetas, furgones y camiones sobre carriles sacados de `roads.json`; etapas T0 a T10.
 8. **Después** (fases propias): otras provincias, gastos y economía completa.
 
-Pendientes de la Fase 7: confirmar las licencias de datos.gob.ar e IGN; pantalla de créditos
-con las atribuciones (OSM, Copernicus).
+Pendientes de la Fase 7: confirmar las licencias de datos.gob.ar e IGN. (Las atribuciones de OSM y Copernicus ya
+se muestran en la pantalla inicial, D-064.)

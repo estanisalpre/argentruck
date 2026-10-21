@@ -1,0 +1,81 @@
+// SFrontEndWidget.h
+// LO QUE SE VE del menú principal, la pantalla inicial y la pantalla de carga (D-064), hecho con Slate en C++
+// (sin Blueprints). Lee todo de UFrontEndComponent (estado, barra, imágenes, datos curiosos) y le avisa los
+// botones. Diseñado a 1080 px de alto: Slate lo escala solo a otras resoluciones.
+//   Pantalla inicial: título, subtítulo, licencias y barra de carga.
+//   Menú: a la izquierda el logo, "Ir a pasear" y las secciones; a la derecha, el panel de la sección elegida;
+//     abajo a la derecha, la plata, la fecha y dónde está el camión.
+//   Pantalla de carga: imágenes a pantalla completa que pasan con fundido y un acercamiento lento, la barra y una
+//     tarjeta con un dato curioso de rutas argentinas o un consejo (botón "Otro dato").
+// Las secciones nuevas (Partidas guardadas, Configuración) se arman en SFrontEndWidget_Pages.cpp.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Styling/SlateTypes.h"
+
+class UFrontEndComponent;
+class SWidgetSwitcher;
+
+class SFrontEndWidget : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SFrontEndWidget) {}
+		SLATE_ARGUMENT(TWeakObjectPtr<UFrontEndComponent>, Owner)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+
+	/** Cierra el panel de la sección abierta (vuelve a ver el camión entero). */
+	void CloseSection() { Section = -1; }
+
+	/** Abre una sección (-1 = ninguna). Ejemplo: SetSection(6) -> Configuración. */
+	void SetSection(int32 Index) { Section = Index; }
+
+private:
+	TWeakObjectPtr<UFrontEndComponent> Owner;
+
+	/** Sección abierta a la derecha (-1 = ninguna). Ver BuildSectionPanel. */
+	int32 Section = -1;
+
+	// Estilos (tienen que vivir lo mismo que el widget).
+	FButtonStyle PrimaryButton;
+	FButtonStyle NavButton;
+	FButtonStyle GhostButton;
+	FSlateBrush PanelBrush;
+	FSlateBrush WhiteBrush;
+	FSlateBrush ImageBrushA;
+	FSlateBrush ImageBrushB;
+
+	TSharedRef<SWidget> BuildSplash();
+	TSharedRef<SWidget> BuildMenu();
+	TSharedRef<SWidget> BuildLoading();
+
+	/** Barra de progreso redondeada de Width px. */
+	TSharedRef<SWidget> BuildProgressBar(float Width, float Height);
+
+	/** Un botón de la columna de secciones. */
+	TSharedRef<SWidget> BuildNavButton(const FText& Label, int32 SectionIndex);
+
+	/** El panel de la derecha con todas las secciones (se ve la elegida). */
+	TSharedRef<SWidget> BuildSectionPanel();
+
+	/** Sección que todavía no está: título, para qué va a servir y "Próximamente". */
+	TSharedRef<SWidget> BuildComingSoon(const FText& Title, const FText& Body);
+
+	/** Partidas guardadas y Configuración (SFrontEndWidget_Pages.cpp). */
+	TSharedRef<SWidget> BuildSavesPage();
+	TSharedRef<SWidget> BuildSettingsPage();
+
+	/** Colores del estilo (o por defecto, sin DA_MenuStyle). */
+	FLinearColor Accent() const;
+	FLinearColor TextColor() const;
+	FLinearColor TextDim() const;
+	FLinearColor PanelColor() const;
+	FLinearColor DangerColor() const;
+};

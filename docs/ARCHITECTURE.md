@@ -43,14 +43,18 @@ Characters/                Personaje a pie (conductor)
 Interaction/               IInteractable (interfaz), UInteractionComponent (rayo desde los ojos)
 Vehicles/      (Fase 1-2)  ATruckVehicle (pawn del camión); Fase 2: Engine/, Transmission/, Brakes/; Trailer/ (Fase 3)
 Gameplay/      (Fase 4+)   Jobs/, Cargo/, Economy/, Needs/, Weather/, Traffic/, Documentation/
-UI/                        AArgenTruckHUD (HUD provisional en Canvas, con contador de FPS: `ArgenTruck.FPS`); a futuro, clases base de widgets
+UI/                        AArgenTruckHUD (HUD en Canvas: del jugador con íconos, ArgenTruckHUD_Player.cpp, F1; de desarrollo,
+                           `ArgenTruck.HudDev 1`; contador de FPS `ArgenTruck.FPS`), UHudStyle (DA_HUDStyle; D-063)
+                           Menu/: UFrontEndComponent (en el PlayerController: pantalla inicial, menú con ESC/F10, carga,
+                           fundidos, pausa), SFrontEndWidget (Slate), AMenuCameraRig (cámara del menú), UMenuStyle
+                           (DA_MenuStyle) + FLoadingTipRow (DT_LoadingTips) (D-064)
 ```
 
 Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Third Person:
 
 | Clase | Rol actual | Plan |
 |---|---|---|
-| `AArgenTruckGameMode` | GameMode base; define `HUDClass = AArgenTruckHUD` | Se mantiene. |
+| `AArgenTruckGameMode` | GameMode base; define `HUDClass = AArgenTruckHUD` (el BP usa `BP_ArgenTruckHUD`, con `DA_HUDStyle`) | Se mantiene. |
 | `AArgenTruckPlayerController` | Contextos de input a pie / vehículo; `EnterVehicle` / `ExitVehicle` (posesión, ocultar y sentar al personaje, bajada segura); avisos breves para el HUD | Sin soporte táctil. |
 | `AArgenTruckCharacter` | Conductor a pie en primera persona (`FirstPersonCamera`, sin salto) | Fase 1: suma la interacción. |
 | `UJobSubsystem` / `AJobBoard` (`Gameplay/Jobs/`) | Trabajo en curso y tablero de contratos; el tablero estaciona un semi cargado por oferta y el subsistema decide cuál se puede enganchar (D-023, D-024) | 4.3–4.4: entrega, pago. |

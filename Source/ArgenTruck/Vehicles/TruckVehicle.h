@@ -334,6 +334,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Truck|Camera")
 	void UseCabinCamera();
 
+	/** Freno de mano puesto (tecla Espacio apretada). Para el testigo del HUD. */
+	UFUNCTION(BlueprintPure, Category="Truck|Driving")
+	bool IsHandbrakeOn() const { return bHandbrakeHeld; }
+
 	/** true si va lo bastante despacio para bajarse. Ejemplo: a 3 km/h sí, a 40 km/h no. */
 	UFUNCTION(BlueprintPure, Category="Truck|Entry")
 	bool IsSlowEnoughToExit() const;

@@ -72,6 +72,11 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimp
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_day_night.py --gui   # Pone el reloj del día en el mapa (sol, niebla)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_day_night.py --gui-tick   # Capturas a 8 horas -> Saved/Screenshots/DayNight
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_hud.py --gui   # HUD del jugador: DA_HUDStyle (Roboto, colores), BP_ArgenTruckHUD y el GameMode lo usa (D-063)
+Tools/Scripts/capture_hud.sh               # Capturas del HUD con Play real (a pie, camión, noche, desarrollo) -> Saved/Screenshots/HUD; respalda la partida
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_menu.py --gui   # Menú (D-064): DT_LoadingTips.csv, imágenes de carga, DA_MenuStyle (licencias) en el controlador
+uv run --with pillow Tools/UI/make_cursors.py   # Cursores propios -> Content/Slate/Cursors/*.png
+Tools/Scripts/capture_menu.sh              # Capturas del menú con Play real (inicial, menú, carga, manejando, pausa) -> Saved/Screenshots/Menu; respalda la partida
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_night_sky.py --gui   # Cielo estrellado (M_NightSky) en L_Proto_Depot y L_BuenosAires, sin regenerar (D-061)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_night.py --gui-tick   # Capturas de la noche en L_BuenosAires (horizonte y cielo) -> Saved/Screenshots/Night
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_weather.py --gui     # DA_Weather + DT_Climate_Pampa + M_Rain, MPC_Weather, M_ScreenRainDrops + clima en el mapa
@@ -195,7 +200,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             ATrafficNetwork (TrafficNetwork_Province: todas las redes + dibujo ArgenTruck.TransitoDebug),
                             UTrafficSubsystem (el cerebro: mueve los vehículos), ATrafficVehicle (lo que se ve),
                             TrafficTypes.h (DT_SpeedLimits, DA_TV_*, DA_Traffic)
-  UI/                       AArgenTruckHUD (HUD provisional en Canvas, con contador de FPS; la tabla con la carta de
+  UI/                       AArgenTruckHUD (HUD en Canvas con DOS modos: del jugador, moderno con íconos, en
+                            ArgenTruckHUD_Player.cpp + UHudStyle/DA_HUDStyle, F1; y de desarrollo, ArgenTruck.HudDev 1; la tabla con la carta de
                             porte en ArgenTruckHUD_Clipboard.cpp)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
                             cuerpos del Physics Asset, modificadores de input, interfaces de BP),
@@ -236,6 +242,10 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 
 ## Trampas conocidas
 
+- **Pruebas con Play real y el menú (D-064)**: el juego arranca en la pantalla inicial y el menú (en pausa). Todo
+  script nuevo que use Play tiene que ejecutar `ArgenTruck.Menu 0` en el mundo del editor ANTES de
+  `editor_request_begin_play` (ver `capture_hud.py`); si no, el juego queda en el menú y la prueba no avanza. En PIE, ESC
+  corta Play: el menú se abre con F10.
 - **No marcar archivos LFS como `lockable`**: Git LFS los deja de solo lectura y Unreal no
   puede guardarlos (D-005). Si un asset aparece de solo lectura: `chmod u+w` sobre el archivo.
 - **Renombrar assets referenciados desde `.ini`** (p. ej. el GameMode en `DefaultEngine.ini`)
@@ -333,7 +343,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
   `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD),
-  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoCruces 0/1` (reglas de los cruces), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
+  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.HudDev 1` (HUD de desarrollo; F1 muestra/oculta el del jugador), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoCruces 0/1` (reglas de los cruces), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
   `ArgenTruck.TransitoPrueba 20`, `ArgenTruck.TransitoBorrar`, `ArgenTruck.TransitoInfo` (vehículos de prueba del tránsito), `ArgenTruck.Campo 0/1` (apaga las plantas, para medir),
   `ArgenTruck.CampoHISM`, `ArgenTruck.CampoHilos`, `ArgenTruck.CampoPorCuadro` (pruebas del generador), `ArgenTruck.MostrarTeclas 1`
   (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
@@ -492,6 +502,11 @@ hora y ruta; nunca a la vista) probada por script (`simulate_traffic_ring.py` OK
 de probar jugando. Primer modelo de verdad: camioneta PICKUP_01 (STL descargado por el usuario, sin marcas, gris; licencia
 PENDIENTE de confirmar), pendiente de probar jugando. T5 (cruces: ceder el paso por prioridad y por la derecha, no bloquear el cruce, 30 km/h en
 cruces de pueblo) probada por script (`simulate_traffic_junction.py`); trabas ocasionales: las revisa el usuario jugando.
+HUD del jugador nuevo (D-063: moderno, con íconos, F1; el viejo queda como HUD de desarrollo) revisado con capturas, pendiente
+de probar jugando.
+Menú principal (D-064, parte A): el juego abre con pantalla inicial (licencias) y menú con el camión de fondo; ESC (F10 en
+el editor) lo abre en pausa; primera salida con pantalla de carga (imágenes, datos curiosos). Revisado con capturas, pendiente
+de probar jugando. Siguen: Partidas guardadas (B) y Configuración (C).
 Hallazgo: huecos sin calle entre regiones (RN 188 a 437 m de la RN 188 oeste, RN 7 a 2,8 km): ver D-062.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
 estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,

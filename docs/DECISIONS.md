@@ -2315,3 +2315,86 @@ cruces de rutas): la red se arma pensando en eso.
   usuario pidió no seguir persiguiéndolo ahora; lo revisa jugando. `simulate_traffic.py`, `_follow` y `_ring` siguen OK.
 - Para depurar: `GetOverlapReport`, `GetStuckReport` (quién cede a quién y el estado del que bloquea).
 
+## D-063 · HUD del jugador (moderno, con íconos) y HUD de desarrollo
+**Fecha:** 2026-10-21 · **Estado:** vigente
+
+**Pedido del usuario:** dos HUD: uno de desarrollo (el que había: todo en texto con las teclas), que se prende
+por comando; y el del jugador, moderno y limpio, sin teclas, con íconos: cansancio/hambre/sed, velocidad abajo a la
+derecha, fecha/hora/clima arriba a la derecha y el dinero arriba a la izquierda "de forma bonita"; F1 lo muestra y
+lo oculta. (Antes había elegido: estilo "moderno limpio" y, por ahora, sin la máxima de la vía en el HUD.)
+
+**Decisión:**
+- Se sigue con Canvas (sin UMG: Claude no puede armar grafos de Blueprint), pero con tipografía **Roboto** del motor
+  (`FSlateFontInfo`, nítida a cualquier tamaño, medida con el servicio de fuentes de Slate) y formas propias:
+  paneles con esquinas redondeadas, barras, arcos y **íconos dibujados con triángulos** (sin texturas: moneda,
+  reloj con las agujas en la hora del juego, calendario, sol, luna, nubes, lluvia, tormenta, viento, surtidor,
+  "Zz", cubiertos, gota, carga, guiños, bajas, altas, balizas, freno de mano, limpia, motor). Las formas se juntan
+  en una lista y se dibujan de una vez antes de cada texto.
+- Todo escala con la pantalla (medidas pensadas a 1080 px de alto). Colores, tamaños, umbrales y la tipografía en
+  `DA_HUDStyle` (`UHudStyle`, regla 6), asignado en `BP_ArgenTruckHUD`, que usa el GameMode (`setup_hud.py`).
+- HUD del jugador (`ArgenTruckHUD_Player.cpp`):
+  - arriba a la izquierda: moneda + "DINERO" + saldo (rojo si es negativo); debajo, el trabajo en curso (carga,
+    tiempo, qué hacer y flecha + distancia al objetivo) y "Partida guardada";
+  - arriba a la derecha: reloj + hora + momento del día, calendario + fecha + estación, ícono del clima (de noche,
+    luna o nube) + temperatura, y viento si pasa de 30 km/h;
+  - abajo a la izquierda: cansancio, hambre y sed con ícono y barra (naranja desde el aviso de DA_DriverNeeds,
+    roja desde `NeedDanger`);
+  - abajo a la derecha (en el camión): velocidad grande, marcha en un recuadro, rpm en segmentos (naranja y rojo
+    cerca del máximo), gasoil con barra; encima, una tira con los testigos PRENDIDOS (guiños que titilan, bajas o
+    altas, balizas, limpia, freno de mano, acoplado enganchado, motor apagado);
+  - al centro, solo los avisos necesarios para jugar, como píldora con su tecla: [F] usar, [E] arrancar el motor,
+    [J] enganchar/desenganchar, carga de gasoil, cámara libre, avisos breves.
+  - F1 (tecla fija en el PlayerController, sin acción de Enhanced Input: es solo la vista) lo oculta y lo muestra.
+- HUD de desarrollo: el de antes, sin cambios, con `ArgenTruck.HudDev 1` (reemplaza al del jugador).
+- En los dos: menús del tablero de trabajos y del minimercado (por ahora con el estilo viejo), carta de porte (TAB),
+  mapa (M) y cuadros por segundo (en el del jugador, chiquitos arriba al medio; abajo a la derecha está el tablero).
+- Revisado con capturas jugando (`capture_hud.sh`: a pie, en el camión, de noche con lluvia, desarrollo); la primera
+  versión tenía los textos chicos muy chicos: se agrandaron (los de menos de 16 px, más).
+- Pendiente: probarlo jugando; menús del tablero y del minimercado con el estilo nuevo; máxima de la vía (más adelante).
+
+
+## D-064 · Menú principal (ESC), pantalla inicial y pantalla de carga
+**Fecha:** 2026-10-21 · **Estado:** vigente (parte A: estructura y pantallas; faltan Partidas guardadas y Configuración)
+
+**Pedido del usuario:** un menú bonito al apretar ESC, con el camión de fondo (estilo ETS2), con: Ir a pasear (la
+primera vez pasa por una pantalla de carga; después de un ESC vuelve al juego en pausa, con transición), Banco,
+Garages, Camiones, Semis y acoplados, Repeticiones (por ahora solo la pestaña, "Próximamente"), Partidas guardadas
+(lista, elegir, borrar), Configuración (Generales, Gráficos, Sonido y Conducción con Teclado/Ratón, Mando y Volante:
+por ahora solo teclado y ratón) y Salir del juego (guarda antes). Cursor propio. El juego SIEMPRE abre en esa vista,
+antes una pantalla inicial con licencias y copyright y una barra de carga usada "estratégicamente", con fundidos. La
+pantalla de carga del juego: imágenes que pasan (capturas, por ahora), barra y una tarjeta con datos curiosos de rutas
+argentinas y consejos, con botón "Otro dato".
+
+**Decisión:**
+- **Slate en C++** (`UI/Menu/SFrontEndWidget*.cpp`), no UMG: Claude no puede armar grafos de Blueprint y Slate da
+  botones, foco y mouse de verdad (el HUD en Canvas no). Roboto del motor, medidas pensadas a 1080 px (Slate escala).
+- **`UFrontEndComponent`** en el PlayerController (`FrontEnd`) maneja cuatro pantallas: inicial → menú → carga →
+  jugando. Cada cambio es un fundido a negro (la mitad oscurece, la mitad aclara); el cambio se hace en lo más oscuro.
+  Todo con el reloj real (`FApp::GetDeltaTime`), porque en el menú el juego está en **pausa**.
+- **Pantalla inicial**: la barra mide cosas reales antes de dejar ver el menú: la partida cargada, el mapa alrededor del
+  camión (World Partition, `IsStreamingCompleted`), los sombreadores pendientes y las imágenes de la carga (carga
+  asíncrona); más un mínimo de 4 s para leer las licencias.
+- **Menú**: el juego en pausa y una cámara (`AMenuCameraRig`, anda en pausa) gira despacio alrededor del camión del
+  jugador. Columna a la izquierda (logo, "Ir a pasear" con dónde está el camión, secciones, Salir) y una tarjeta
+  abajo a la derecha (plata, fecha y hora). Las secciones abren un panel a la derecha.
+- **Pantalla de carga** (solo la primera vez que se sale a pasear): imágenes a pantalla completa con fundido entre ellas
+  y acercamiento lento; mientras tanto se carga el mapa, se **llena el tránsito** (`PrewarmPopulation`: los vehículos
+  aparecen con la pantalla tapando) y el campo siembra lo cercano. Mínimo 5 s, máximo 90 s (por si algo no termina).
+- Datos en **`DA_MenuStyle`** (`UMenuStyle`, regla 6): imágenes, `DT_LoadingTips` (de
+  `SourceArt/Data/UI/DT_LoadingTips.csv`: 12 datos con su fuente, Ley 24.449 y Vialidad, y 6 consejos), licencias,
+  tiempos, colores y versión. Lo arma `setup_menu.py`.
+- **Licencias de la pantalla inicial**: Unreal Engine, OpenStreetMap (ODbL), Copernicus DEM, SMN, Roboto, Fab,
+  marcas ficticias y © 2026. Cumple el pendiente de la Fase 7 de mostrar las atribuciones.
+- **Cursor**: cursores de hardware propios (`Content/Slate/Cursors/Pointer.png` y `Hand.png`, de `Tools/UI/make_cursors.py`;
+  `[/Script/Engine.UserInterfaceSettings] HardwareCursors` en DefaultEngine.ini; `Slate` se empaqueta como archivos
+  sueltos, DefaultGame.ini).
+- **ESC** abre y cierra el menú. En el editor ESC corta Play: ahí se usa **F10** (también anda en el juego).
+- **Salir del juego** guarda (en el lugar del jugador), funde a negro y cierra.
+- Las pruebas por script no quieren el menú: **`ArgenTruck.Menu 0`** (antes de Play) arranca directo jugando; se
+  agregó a todos los scripts que usan Play real. `capture_menu.sh` recorre todo con capturas (respalda la partida).
+- El HUD no se dibuja mientras el menú tapa el juego.
+
+**Revisado con capturas** (`capture_menu.sh`: inicial, menú, sección, carga, manejando, pausa, vuelta), con la partida
+del usuario intacta. Pendiente: probarlo jugando; parte B (Partidas guardadas: varias ranuras, cargar, borrar con
+confirmación, nueva partida) y parte C (Configuración con `UGameUserSettings` y teclas cambiables); imágenes de carga
+propias (hoy son capturas de prueba).

@@ -22,6 +22,7 @@ def done(text):
 def tick(delta):
     if not st["started"]:
         st["started"] = True
+        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "ArgenTruck.Menu 0")  # sin menú ni pantalla inicial (D-064)
         level_editor.editor_request_begin_play()
         return
     w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()

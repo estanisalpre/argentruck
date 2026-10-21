@@ -35,6 +35,7 @@
 #include "EngineUtils.h"
 #include "Geo/GeoSettings.h"
 #include "Camera/PlayerCameraManager.h"
+#include "UI/Menu/FrontEndComponent.h"
 
 void AArgenTruckPlayerController::SetupInputComponent()
 {
@@ -309,10 +310,21 @@ namespace
 	}
 }
 
+AArgenTruckPlayerController::AArgenTruckPlayerController()
+{
+	FrontEnd = CreateDefaultSubobject<UFrontEndComponent>(TEXT("FrontEnd"));
+}
+
 bool AArgenTruckPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
 	if (Params.Event == IE_Pressed)
 	{
+		// ESC abre el menú (y en el editor F10: ahí ESC corta el Play).
+		if ((Params.Key == EKeys::Escape || Params.Key == EKeys::F10) && FrontEnd && FrontEnd->GetState() == EFrontEndState::Playing)
+		{
+			FrontEnd->ToggleMenu();
+			return true;
+		}
 		if (CVarShowKeys.GetValueOnGameThread() != 0)
 		{
 			ShowMessage(FText::FromString(FString::Printf(TEXT("Tecla: %s (\"%s\")"), *Params.Key.GetFName().ToString(),
@@ -725,6 +737,13 @@ void AArgenTruckPlayerController::WakeUp()
 void AArgenTruckPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+
+	// F1: muestra u oculta el HUD del jugador (tecla fija, sin acción de Enhanced Input: es solo la vista).
+	// Ejemplo: para sacar una foto limpia del paisaje, F1 y no queda nada en pantalla.
+	if (WasInputKeyJustPressed(EKeys::F1))
+	{
+		bPlayerHudVisible = !bPlayerHudVisible;
+	}
 
 	UpdateFreeCamera(DeltaTime);
 

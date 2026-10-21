@@ -3,6 +3,8 @@
 // curso (con flecha al objetivo) y la plata.
 
 #include "UI/ArgenTruckHUD.h"
+#include "UI/HudStyle.h"
+#include "UI/Menu/FrontEndComponent.h"
 #include "Vehicles/TrailerVehicle.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Characters/ArgenTruckCharacter.h"
@@ -30,6 +32,13 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Geo/GeoReference.h"
 
+namespace
+{
+	/** ArgenTruck.HudDev 1: HUD de desarrollo (todo en texto, con la ayuda de teclas) en vez del del jugador. */
+	TAutoConsoleVariable<int32> CVarHudDev(TEXT("ArgenTruck.HudDev"), 0,
+		TEXT("HUD de desarrollo (datos en texto y teclas): 1 = sí, 0 = HUD del jugador (normal)"));
+}
+
 void AArgenTruckHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -38,9 +47,10 @@ void AArgenTruckHUD::DrawHUD()
 		return;
 	}
 
-	const float CenterX = Canvas->ClipX * 0.5f;
 	const float CenterY = Canvas->ClipY * 0.5f;
 	APawn* Pawn = GetOwningPawn();
+	// Escala: todo está pensado a 1080 px de alto. Ejemplo: en 1440p, x1,33.
+	UiScale = Canvas->ClipY / 1080.f * S().Scale;
 
 	// Ojos que se cierran por cansancio: primero, así el resto del HUD queda encima.
 	DrawEyesClosed();
@@ -57,6 +67,41 @@ void AArgenTruckHUD::DrawHUD()
 			FText::AsNumber(FMath::FloorToInt(Hours))), CenterY, FLinearColor(1.f, 1.f, 1.f, 0.8f));
 		return;
 	}
+
+	// Con el menú, la pantalla inicial o la de carga encima, no se dibuja nada del HUD.
+	const AArgenTruckPlayerController* OwnerPC = Cast<AArgenTruckPlayerController>(PlayerOwner);
+	if (OwnerPC && OwnerPC->FrontEnd && OwnerPC->FrontEnd->IsCoveringGame())
+	{
+		return;
+	}
+	// El HUD de desarrollo (ArgenTruck.HudDev 1) reemplaza al del jugador; el del jugador se oculta con F1.
+	if (CVarHudDev.GetValueOnGameThread() > 0)
+	{
+		DrawDevHud(Pawn);
+	}
+	else if (!OwnerPC || OwnerPC->IsPlayerHudVisible())
+	{
+		DrawPlayerHud(Pawn);
+	}
+
+	// En los dos modos: menús (tablero de trabajos y minimercado).
+	DrawJobBoardMenu();
+	DrawShopMenu();
+
+	// Tabla con la carta de porte (TAB): lo último, así queda encima de todo.
+	DrawClipboard();
+
+	// Mapa de la Argentina (M): encima de todo.
+	DrawCountryMap();
+
+	// Cuadros por segundo (también sobre el mapa y la tabla).
+	DrawFps();
+}
+
+void AArgenTruckHUD::DrawDevHud(APawn* Pawn)
+{
+	const float CenterX = Canvas->ClipX * 0.5f;
+	const float CenterY = Canvas->ClipY * 0.5f;
 
 	// A pie: punto de mira (para apuntar a la puerta) y, si hay algo usable, "[F] ...".
 	if (const AArgenTruckCharacter* Character = Cast<AArgenTruckCharacter>(Pawn))
@@ -180,7 +225,6 @@ void AArgenTruckHUD::DrawHUD()
 
 	DrawJobInfo();
 	DrawNeeds();
-	DrawShopMenu();
 
 	// Carga de gasoil en curso (se ve a pie, al lado del surtidor).
 	// Ejemplo: "Cargando gasoil: 245 / 400 L   +125 L   $187.500".
@@ -205,15 +249,6 @@ void AArgenTruckHUD::DrawHUD()
 			DrawCenteredText(Message, CenterY + 60.f, FLinearColor(1.f, 0.85f, 0.2f));
 		}
 	}
-
-	// Tabla con la carta de porte (TAB): lo último, así queda encima de todo.
-	DrawClipboard();
-
-	// Mapa de la Argentina (M): encima de todo.
-	DrawCountryMap();
-
-	// Cuadros por segundo, abajo a la derecha (también sobre el mapa y la tabla).
-	DrawFps();
 }
 
 namespace
@@ -263,8 +298,17 @@ void AArgenTruckHUD::DrawFps()
 	UFont* Font = GEngine->GetSmallFont();
 	float Width = 0.f, Height = 0.f;
 	GetTextSize(Line, Width, Height, Font);
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.35f), Canvas->ClipX - Width - 38.f, Canvas->ClipY - Height - 34.f, Width + 16.f, Height + 8.f);
-	DrawText(Line, Color, Canvas->ClipX - Width - 30.f, Canvas->ClipY - Height - 30.f, Font);
+	if (CVarHudDev.GetValueOnGameThread() > 0)
+	{
+		// HUD de desarrollo: abajo a la derecha, como siempre.
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.35f), Canvas->ClipX - Width - 38.f, Canvas->ClipY - Height - 34.f, Width + 16.f, Height + 8.f);
+		DrawText(Line, Color, Canvas->ClipX - Width - 30.f, Canvas->ClipY - Height - 30.f, Font);
+		return;
+	}
+	// HUD del jugador: abajo a la derecha va el tablero; los cuadros por segundo, chiquitos arriba al medio.
+	const float X = (Canvas->ClipX - Width) * 0.5f;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.3f), X - 8.f, 6.f, Width + 16.f, Height + 6.f);
+	DrawText(Line, Color, X, 9.f, Font);
 }
 
 void AArgenTruckHUD::DrawCenteredText(const FText& Text, float Y, const FLinearColor& Color)
@@ -443,7 +487,16 @@ void AArgenTruckHUD::DrawJobInfo()
 			FText::FromString(FormatClock(Left)));
 		DrawText(Line.ToString(), Left >= 0 ? FLinearColor(0.85f, 0.95f, 1.f) : FLinearColor(1.f, 0.5f, 0.4f), 30.f, 30.f, Font);
 	}
+}
 
+void AArgenTruckHUD::DrawJobBoardMenu()
+{
+	const AArgenTruckPlayerController* PC = Cast<AArgenTruckPlayerController>(PlayerOwner);
+	if (!PC)
+	{
+		return;
+	}
+	UFont* Font = GEngine->GetMediumFont();
 	// Menú del tablero de trabajos, al centro.
 	const AJobBoard* Board = PC->GetOpenJobBoard();
 	if (!Board)

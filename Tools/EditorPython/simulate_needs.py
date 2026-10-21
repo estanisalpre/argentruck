@@ -43,6 +43,7 @@ def step(delta):
     w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
     p, t, d = st["phase"], st["t"], st["d"]
     if p == "start":
+        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "ArgenTruck.Menu 0")  # sin menú ni pantalla inicial (D-064)
         level_editor.editor_request_begin_play()
         go("init")
         return

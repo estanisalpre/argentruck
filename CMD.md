@@ -13,6 +13,14 @@ ArgenTruck.Clima Lluvia suave - Con "suave" al final, el tiempo cambia de a poco
 ArgenTruck.Rayo 1 - 1: cercano | 5: para escuchar como tarda el trueno
 ArgenTruck.GotasPantalla 0 - Apaga las gotas de lluvia en la pantalla (1 las vuelve a prender)
 
+# HUD
+F1 - Muestra u oculta el HUD del jugador (para fotos limpias)
+ArgenTruck.HudDev 1 - HUD de desarrollo (el de antes: todo en texto y con las teclas); 0 vuelve al HUD del jugador
+
+# Menú
+ESC - Abre el menú (juego en pausa) y vuelve a jugar. En el editor ESC corta Play: usar F10
+ArgenTruck.Menu 0 - Antes de Play: arranca directo jugando, sin pantalla inicial ni menú (para pruebas); 1 lo vuelve a poner
+
 # Rendimiento
 ArgenTruck.FPS 0 - Oculta el contador de cuadros por segundo de abajo a la derecha (1 lo vuelve a mostrar)
   "58 FPS   17,2 ms   peor 31 ms": promedio del último medio segundo y el cuadro más lento (los tirones)

@@ -1203,7 +1203,21 @@ void UTrafficSubsystem::RefreshCandidates(const FVector& Focus)
 	}
 }
 
-void UTrafficSubsystem::UpdatePopulation(const FVector& Focus, const FVector& Forward)
+void UTrafficSubsystem::PrewarmPopulation()
+{
+	FVector Focus, Forward;
+	if (GetNetwork() && GetSettings() && GetFocus(Focus, Forward))
+	{
+		if (!bLimitsReady)
+		{
+			CacheLimits();
+		}
+		BuildObstacles();
+		UpdatePopulation(Focus, Forward, true, 6);
+	}
+}
+
+void UTrafficSubsystem::UpdatePopulation(const FVector& Focus, const FVector& Forward, bool bAllowInView, int32 MaxAdds)
 {
 	ATrafficNetwork* Net = GetNetwork();
 	const UTrafficSettings* Settings = GetSettings();
@@ -1267,7 +1281,7 @@ void UTrafficSubsystem::UpdatePopulation(const FVector& Focus, const FVector& Fo
 	//    500 m a 1,8 km, nunca a la vista (adelante, no más cerca de 1,3 km) ni encima de otro.
 	const FVector2D Fwd = FVector2D(Forward).GetSafeNormal();
 	int32 Added = 0;
-	for (int32 Try = 0; Try < 8 && Added < 2 && StatNear < StatTarget && Agents.Num() < Settings->MaxVehicles
+	for (int32 Try = 0; Try < MaxAdds * 4 && Added < MaxAdds && StatNear < StatTarget && Agents.Num() < Settings->MaxVehicles
 		&& CandidateTotal > 0.f; ++Try)
 	{
 		float Roll = Random.FRand() * CandidateTotal;
@@ -1284,12 +1298,12 @@ void UTrafficSubsystem::UpdatePopulation(const FVector& Focus, const FVector& Fo
 		const float S = Random.FRand() * G.GetLaneLength(Pick->Lane);
 		const FVector P = G.GetLaneLocation(Pick->Lane, S);
 		const float Dist = FVector::Dist2D(P, Focus);
-		if (Dist < SpawnMin || Dist > SpawnMax)
+		if ((!bAllowInView && Dist < SpawnMin) || Dist < 3000.f || Dist > SpawnMax)
 		{
 			continue;
 		}
 		const bool bAhead = FVector2D::DotProduct(FVector2D(P - Focus).GetSafeNormal(), Fwd) > 0.2f;
-		if (bAhead && Dist < VisibleMin)
+		if (!bAllowInView && bAhead && Dist < VisibleMin)
 		{
 			continue;   // se vería aparecer
 		}
@@ -1311,7 +1325,7 @@ void UTrafficSubsystem::UpdatePopulation(const FVector& Focus, const FVector& Fo
 		++StatNear;
 		StatMinSpawnDist = StatSpawned == 0 ? Dist : FMath::Min(StatMinSpawnDist, Dist);
 		++StatSpawned;
-		StatInView += (bAhead && Dist < VisibleMin) ? 1 : 0;
+		StatInView += (!bAllowInView && bAhead && Dist < VisibleMin) ? 1 : 0;
 	}
 }
 

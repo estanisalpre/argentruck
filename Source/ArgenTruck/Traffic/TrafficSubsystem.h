@@ -139,6 +139,15 @@ public:
 	UFUNCTION(BlueprintPure, Category="Tránsito")
 	int32 GetStuckCount(float Seconds = 30.f) const;
 
+	/**
+	 * Llena YA el tránsito alrededor del jugador (la pantalla de carga lo tapa: pueden aparecer a la vista).
+	 * Se llama cada cuadro mientras carga. Ejemplo: en 2 s la RN 188 ya tiene sus autos y camiones.
+	 */
+	void PrewarmPopulation();
+
+	/** Cuánto del tránsito que tiene que haber ya está (0..1; 1 si no hace falta ninguno). */
+	float GetPopulationFill() const { return StatTarget < 1.f ? 1.f : FMath::Clamp(StatNear / StatTarget, 0.f, 1.f); }
+
 	/** Saca todos los vehículos. */
 	UFUNCTION(BlueprintCallable, Category="Tránsito")
 	void ClearAll();
@@ -233,8 +242,9 @@ private:
 	/** Dónde mira el jugador (o el foco de prueba). false = no hay jugador. */
 	bool GetFocus(FVector& OutLocation, FVector& OutForward) const;
 
-	/** Aparecer y desaparecer (cada 0,25 s): mantiene cerca del jugador la cantidad que corresponde. */
-	void UpdatePopulation(const FVector& Focus, const FVector& Forward);
+	/** Aparecer y desaparecer (cada 0,25 s): mantiene cerca del jugador la cantidad que corresponde.
+	 *  bAllowInView = también a la vista y más cerca (solo con la pantalla de carga encima). */
+	void UpdatePopulation(const FVector& Focus, const FVector& Forward, bool bAllowInView = false, int32 MaxAdds = 2);
 
 	/** Rearma la lista de carriles donde puede aparecer alguien, alrededor de Focus. */
 	void RefreshCandidates(const FVector& Focus);

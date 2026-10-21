@@ -120,7 +120,7 @@ bool UVehicleSetupLibrary::SetStaticMeshLODScreenSizes(UStaticMesh* Mesh, const 
 		return false;
 	}
 	Mesh->Modify();
-	Mesh->bAutoComputeLODScreenSize = false;
+	Mesh->SetAutoComputeLODScreenSize(false);
 	for (int32 LOD = 0; LOD < ScreenSizes.Num() && LOD < Mesh->GetNumSourceModels(); ++LOD)
 	{
 		Mesh->GetSourceModel(LOD).ScreenSize.Default = ScreenSizes[LOD];

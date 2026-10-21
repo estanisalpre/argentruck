@@ -17,6 +17,7 @@ public class ArgenTruck : ModuleRules
 			"EnhancedInput",
 			"UMG",
 			"Slate",
+			"SlateCore",   // medir textos del HUD (tipografía Roboto a cualquier tamaño)
 			// Física de vehículos (Fase 2): AWheeledVehiclePawn, ruedas, motor y caja de Chaos.
 			"ChaosVehicles",
 			"ChaosVehiclesCore",

@@ -23,6 +23,12 @@ class AArgenTruckPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	AArgenTruckPlayerController();
+
+	/** Menú principal, pantalla inicial y pantallas de carga (D-064). ESC (F10 en el editor) abre el menú. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Menú")
+	TObjectPtr<class UFrontEndComponent> FrontEnd;
+
 	/**
 	 * Sube al personaje actual al camión. Devuelve false si no se pudo (p. ej. no se está a pie).
 	 * Ejemplo: lo llama el camión cuando el jugador aprieta F mirando la puerta.
@@ -86,6 +92,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Debug")
 	bool IsFreeCamera() const { return bFreeCamera; }
+
+	/** HUD del jugador visible (F1 lo muestra y lo oculta; arranca visible). */
+	bool IsPlayerHudVisible() const { return bPlayerHudVisible; }
 
 	/** Velocidad de la cámara libre, km/h. Ejemplo: 400. */
 	float GetFreeCameraSpeedKmh() const { return FreeCameraSpeedKmh; }
@@ -312,4 +321,7 @@ private:
 
 	FText ActiveMessage;
 	double MessageEndTime = 0.0;
+
+	/** F1: HUD del jugador visible u oculto. */
+	bool bPlayerHudVisible = true;
 };
