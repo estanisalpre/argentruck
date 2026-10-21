@@ -1,7 +1,8 @@
 """build_fields.py
 El CAMPO de una región (D-050): dónde van los alambrados y qué hay en cada lugar del suelo
 (banquina cortada, yuyos dentro de la zona de camino, lote cultivado, pueblo).
-Se corre después de build_towns.py (usa las manzanas para saber dónde hay pueblo).
+Se corre después de build_towns.py (usa las manzanas para saber dónde hay pueblo) y de
+build_fuel.py (D-059: dentro de los lotes de las estaciones de servicio no hay alambrado ni plantas).
 
 Ejemplo:
   Tools/GeoPipeline/run.sh build_fields.py --region rn188_junin_lincoln
@@ -220,6 +221,14 @@ def main():
         water = unary_union(lakes + rivers)
         water_polys = list(water.geoms) if hasattr(water, "geoms") else [water]
         log(f"agua: {len(lakes)} lagunas y {len(rivers)} cursos (sin plantas ni alambrado)")
+
+    # Estaciones de servicio (build_fuel.py, D-059): su lote, como el agua, sin alambrado ni plantas.
+    if os.path.isfile(os.path.join(out_dir, "fuel.json")):
+        lots = [Polygon(s["lot"]).buffer(3.0) for s in load("fuel.json")["stations"]]
+        if lots:
+            water = unary_union(([water] if water is not None else []) + lots)
+            water_polys = list(water.geoms) if hasattr(water, "geoms") else [water]
+            log(f"estaciones de servicio: {len(lots)} lotes (sin plantas ni alambrado)")
 
     # Alambrados.
     fences = fence_lines(edges, profiles, urban, water)

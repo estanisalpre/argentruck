@@ -1,0 +1,445 @@
+{
+ "_comment": "Estaciones de servicio (build_fuel.py, D-059). x/y/z en metros del marco; unreal_yaw = giro del actor BP_GasStation_<variant>; lot = planta del lote.",
+ "source": "OpenStreetMap amenity=fuel (© colaboradores de OpenStreetMap, ODbL)",
+ "stations": [
+  {
+   "osm_id": "n11410024769",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "MAXION_V1",
+   "x": 71956.04,
+   "y": 293688.45,
+   "z": 27.36,
+   "unreal_yaw": -155.56,
+   "road": "RN8",
+   "lot": [
+    [
+     71905.97,
+     293711.2
+    ],
+    [
+     72006.11,
+     293665.69
+    ],
+    [
+     71975.5,
+     293598.32
+    ],
+    [
+     71875.35,
+     293643.83
+    ]
+   ],
+   "ground_drop_m": 0.93,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n1606768007",
+   "name": "ACA ARRECIFES",
+   "osm_brand": "YPF",
+   "variant": "BHELL_V2",
+   "x": -4601.31,
+   "y": 324841.06,
+   "z": 40.36,
+   "unreal_yaw": -153.76,
+   "road": "Ex-Ruta Nacional 8",
+   "lot": [
+    [
+     -4644.36,
+     324862.28
+    ],
+    [
+     -4558.25,
+     324819.84
+    ],
+    [
+     -4588.32,
+     324758.85
+    ],
+    [
+     -4674.43,
+     324801.29
+    ]
+   ],
+   "ground_drop_m": 2.34,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n2500173592",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "CPF_V1",
+   "x": 93155.06,
+   "y": 295860.63,
+   "z": 25.41,
+   "unreal_yaw": -65.58,
+   "road": "San Martín",
+   "lot": [
+    [
+     93177.8,
+     295910.71
+    ],
+    [
+     93132.33,
+     295810.55
+    ],
+    [
+     93061.3,
+     295842.8
+    ],
+    [
+     93106.78,
+     295942.96
+    ]
+   ],
+   "ground_drop_m": 1.67,
+   "slide_m": -45.0
+  },
+  {
+   "osm_id": "n2619304346",
+   "name": "",
+   "osm_brand": "Bandera Blanca",
+   "variant": "BHELL_V1",
+   "x": 49493.39,
+   "y": 305637.32,
+   "z": 24.54,
+   "unreal_yaw": 167.66,
+   "road": "San Martín",
+   "lot": [
+    [
+     49444.54,
+     305626.63
+    ],
+    [
+     49542.23,
+     305648.01
+    ],
+    [
+     49557.62,
+     305577.67
+    ],
+    [
+     49459.94,
+     305556.3
+    ]
+   ],
+   "ground_drop_m": 0.5,
+   "slide_m": 45.0
+  },
+  {
+   "osm_id": "n2686872636",
+   "name": "",
+   "osm_brand": "Shell",
+   "variant": "BHELL_V2",
+   "x": 96493.17,
+   "y": 282522.5,
+   "z": 10.1,
+   "unreal_yaw": 34.02,
+   "road": "RN8",
+   "lot": [
+    [
+     96532.95,
+     282495.65
+    ],
+    [
+     96453.38,
+     282549.36
+    ],
+    [
+     96491.43,
+     282605.72
+    ],
+    [
+     96571.0,
+     282552.01
+    ]
+   ],
+   "ground_drop_m": 1.27,
+   "slide_m": 15.0
+  },
+  {
+   "osm_id": "n272169491",
+   "name": "Puma",
+   "osm_brand": "Puma",
+   "variant": "MAXION_V1",
+   "x": -7108.17,
+   "y": 325806.25,
+   "z": 43.72,
+   "unreal_yaw": -160.01,
+   "road": "Ex-Ruta Nacional 8",
+   "lot": [
+    [
+     -7159.86,
+     325825.06
+    ],
+    [
+     -7056.49,
+     325787.45
+    ],
+    [
+     -7081.79,
+     325717.91
+    ],
+    [
+     -7185.16,
+     325755.52
+    ]
+   ],
+   "ground_drop_m": 1.4,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n272173975",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "CPF_V2",
+   "x": -51204.91,
+   "y": 343897.81,
+   "z": 61.4,
+   "unreal_yaw": 20.85,
+   "road": "Avenida Presidente Doctor Arturo Umberto Illia",
+   "lot": [
+    [
+     -51158.18,
+     343880.01
+    ],
+    [
+     -51251.64,
+     343915.6
+    ],
+    [
+     -51226.02,
+     343982.89
+    ],
+    [
+     -51132.56,
+     343947.3
+    ]
+   ],
+   "ground_drop_m": 0.66,
+   "slide_m": -30.0
+  },
+  {
+   "osm_id": "n3419805353",
+   "name": "Shell",
+   "osm_brand": "Shell",
+   "variant": "CPF_V3",
+   "x": -8700.9,
+   "y": 325952.93,
+   "z": 38.73,
+   "unreal_yaw": 164.81,
+   "road": "Avenida Intendente Manuel Blanco",
+   "lot": [
+    [
+     -8744.32,
+     325941.14
+    ],
+    [
+     -8657.47,
+     325964.72
+    ],
+    [
+     -8640.17,
+     325901.03
+    ],
+    [
+     -8727.03,
+     325877.44
+    ]
+   ],
+   "ground_drop_m": 2.04,
+   "slide_m": 15.0
+  },
+  {
+   "osm_id": "n3784116513",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "MAXION_V1",
+   "x": 89485.51,
+   "y": 288867.65,
+   "z": 26.33,
+   "unreal_yaw": -150.92,
+   "road": "tertiary",
+   "lot": [
+    [
+     89437.44,
+     288894.38
+    ],
+    [
+     89533.57,
+     288840.92
+    ],
+    [
+     89497.61,
+     288776.25
+    ],
+    [
+     89401.47,
+     288829.71
+    ]
+   ],
+   "ground_drop_m": 0.75,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n3796366137",
+   "name": "Shell",
+   "osm_brand": "Shell",
+   "variant": "BHELL_V1",
+   "x": 96413.85,
+   "y": 282502.83,
+   "z": 9.76,
+   "unreal_yaw": -144.49,
+   "road": "Estanislao López",
+   "lot": [
+    [
+     96373.14,
+     282531.87
+    ],
+    [
+     96454.55,
+     282473.78
+    ],
+    [
+     96412.72,
+     282415.18
+    ],
+    [
+     96331.32,
+     282473.26
+    ]
+   ],
+   "ground_drop_m": 0.62,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n3977406419",
+   "name": "",
+   "osm_brand": "Bandera Blanca",
+   "variant": "CPF_V3",
+   "x": 47364.86,
+   "y": 307326.88,
+   "z": 26.96,
+   "unreal_yaw": -157.1,
+   "road": "Colectora Sur",
+   "lot": [
+    [
+     47323.41,
+     307344.39
+    ],
+    [
+     47406.31,
+     307309.37
+    ],
+    [
+     47380.63,
+     307248.57
+    ],
+    [
+     47297.72,
+     307283.59
+    ]
+   ],
+   "ground_drop_m": 0.66,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n4040729180",
+   "name": "Shell",
+   "osm_brand": "Shell",
+   "variant": "CPF_V2",
+   "x": 104156.0,
+   "y": 282349.08,
+   "z": 23.48,
+   "unreal_yaw": 13.56,
+   "road": "RP8",
+   "lot": [
+    [
+     104204.61,
+     282337.36
+    ],
+    [
+     104107.4,
+     282360.81
+    ],
+    [
+     104124.28,
+     282430.8
+    ],
+    [
+     104221.49,
+     282407.35
+    ]
+   ],
+   "ground_drop_m": 1.06,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n5852919952",
+   "name": "Axion",
+   "osm_brand": "Axion",
+   "variant": "BHELL_V2",
+   "x": 96981.04,
+   "y": 282155.97,
+   "z": 10.06,
+   "unreal_yaw": -152.61,
+   "road": "RP8",
+   "lot": [
+    [
+     96938.43,
+     282178.06
+    ],
+    [
+     97023.66,
+     282133.89
+    ],
+    [
+     96992.38,
+     282073.51
+    ],
+    [
+     96907.14,
+     282117.68
+    ]
+   ],
+   "ground_drop_m": 0.48,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n8207908988",
+   "name": "Gulf",
+   "osm_brand": "YPF",
+   "variant": "MAXION_V1",
+   "x": 93175.96,
+   "y": 296951.81,
+   "z": 26.25,
+   "unreal_yaw": -71.33,
+   "road": "tertiary",
+   "lot": [
+    [
+     93193.57,
+     297003.92
+    ],
+    [
+     93158.36,
+     296899.71
+    ],
+    [
+     93088.25,
+     296923.39
+    ],
+    [
+     93123.46,
+     297027.61
+    ]
+   ],
+   "ground_drop_m": 0.43,
+   "slide_m": 0.0
+  }
+ ],
+ "skipped": {
+  "pisa otra calle o ruta": 42,
+  "lejos de una ruta armada": 13,
+  "pisa manzanas, casas o agua": 3
+ }
+}

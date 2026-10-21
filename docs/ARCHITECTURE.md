@@ -64,16 +64,20 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `AFuelPump` (`Gameplay/Economy/`) | Surtidor con playero: carga el tanque del camión y cobra (D-028) | — |
 | `AShopCounter` / `FShopItem` (`Gameplay/Economy/`) | Minimercado: productos de DT_ShopItems que calman necesidades (D-029) | — |
 | `UDriverNeedsComponent` / `UDriverNeedsSpec` (`Gameplay/Needs/`) | Cansancio, hambre y sed del chofer, parpadeos, microsueños y efecto de dormir (D-029, D-030) | 5.4: el reloj del día reemplaza la escala provisoria. |
-| `ADayNightCycle` (`World/`) | Reloj y calendario del juego (fecha desde 1/1/2026, hora, escala, estación) y sol real (NOAA), luna, exposición y niebla (D-031, D-032) | — |
+| `ADayNightCycle` (`World/`) | Reloj y calendario del juego (fecha desde 1/1/2026, hora, escala, estación) y sol real (NOAA), luna, cielo estrellado, exposición y niebla (D-031, D-032, D-061) | — |
 | `AWeatherSystem` / `UWeatherSpec` / `FClimateMonth` (`World/`) | Clima: estado del tiempo sorteado por mes (datos SMN), temperatura, nubes, luz y gris; telón de lluvia, relámpagos y viento con ráfagas (D-033, D-034) | Efectos en el camión (piso mojado, viento lateral). |
 | `UWeatherSoundComponent` (`World/`) | Lluvia y truenos sintetizados (provisorio) (D-034) | Grabaciones reales. |
 | `AKmPost` (`World/`) | Mojón cada 1 km exacto: placa con la ruta y el km, de los dos lados (D-047) | Carteles de distancia. |
+| `UTrafficSubsystem` / `ATrafficVehicle` / `TrafficTypes.h` (`Traffic/`) | El tránsito: agentes (datos) movidos por los carriles sin física, velocidad del art. 51 (`DT_SpeedLimits`) x perfil del conductor, frenada antes de curvas, elección en los cruces, seguir y frenar con IDM (también detrás del jugador), aparecer y desaparecer alrededor del jugador con actores reciclados, cruces (ceder el paso, prioridad, no bloquear el cruce); tipos en `DA_TV_*` y `DA_Traffic` (D-062, T1) | Adelantar (T6), semáforos (T5b), luces (T8), más modelos (T7). |
+| `UTrafficLaneGraph` / `ATrafficNetwork` (`Traffic/`) | Red de carriles del tránsito por región (tramos, carriles, conectores, cruces con control y brazos para semáforos futuros), de `lanes.json` (`build_lanes.py`); la red del mapa y su dibujo `ArgenTruck.TransitoDebug` (D-062, T0) | Los vehículos del tránsito (T1+). |
 | `AFieldDressing` / `UFieldDressingSpec` / `UFieldZoneMap` / `FieldLots.h` (`World/`) | Campo vivo alrededor del jugador: cultivos en hileras por lote, yuyos y grupos de plantas, según las zonas de la región y el mismo sorteo de lotes que el material del suelo (D-050) | Cultivos según la estación, animales. |
 | `UGeoImportLibrary` (módulo ArgenTruckEditor) | Lo que Python no puede: mallas de rutas, terreno, pueblos y agua, casas y alambrados instanciados, zonas del campo, grilla de World Partition (D-040 a D-053) | Más tipos de obra (túneles, puentes grandes). |
 | `AHotelDesk` (`Gameplay/Needs/`) | Recepción del hotel: cobra y hace dormir (D-030); la cucheta (H) la maneja el PlayerController | — |
 | `USaveGameSubsystem` / `UArgenTruckSaveGame` (`Core/`) | Guardado y carga de la partida (versión 7): plata, camión y gasoil, jugador y necesidades, trabajo con su carta de porte, reloj y clima (D-027, D-036) | — |
 | `UVehicleLightsComponent` / `UVehicleLightsSpec` (`Vehicles/Lights/`) | Luces y limpiaparabrisas de cualquier vehículo desde su Data Asset (D-035) | — |
-| `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024) | — |
+| `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024). Con `DollyClass` es un ACOPLADO: crea su tren delantero y lo une con el plato giratorio (D-057) | — |
+| `AGasStation` (`Gameplay/Economy/`) | Estación de servicio de marca: malla + surtidores, caja y precios en sus sockets (child actors), D-058 | Fase 8.2: ubicarlas en el mapa real. |
+| `ATrailerDolly` (`Vehicles/`) | Tren delantero del acoplado: eje, plato y lanza (vehículo de Chaos aparte; la lanza sube/baja hacia el perno del camión, D-057) | — |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
 | `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |
 | `UTruckEngineSoundComponent` (`Vehicles/`) | Sonido de motor diésel sintetizado (D-020) | Reemplazar por grabaciones para el juego final. |
@@ -88,6 +92,8 @@ Core/                 BP_ArgenTruckGameMode, BP_ArgenTruckPlayerController
 Characters/Driver/    BP_DriverCharacter
 Characters/Animation/
 Vehicles/Base|Trucks|Trailers|Components/   Trucks/Mule/ (BP_TruckMule, SKM/SK/PHYS_TruckMule, ruedas)
+                      Trucks/T1114/ (BP_Truck1114, el camión del juego) y Trailers/Acoplado/ (BP_Acoplado +
+                      Dolly/BP_AcopladoDolly), D-057; Lights/SM_LampRound (vidrio de faro redondo)
 Data/Vehicles/        Curve_Engine_Torque_Mule (curva de par, importada de SourceArt/Data/Vehicles/*.csv)
 Interaction/
 Input/Actions/        IA_*
@@ -177,4 +183,4 @@ reintenta, prueba el mapa al final (`capture_province.py`) y deja un informe en 
 
 **Qué va a git**: los datos (`SourceArt/Geo`), los scripts, los materiales, los modelos y los
 Data Assets. Lo generado (`World/Regions`, `Maps/Provinces` y sus actores) NO va: se rearma con
-`Tools/BuildQueue/buenos_aires_noroeste.json`.
+`Tools/BuildQueue/buenos_aires.json`.

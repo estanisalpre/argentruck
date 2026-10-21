@@ -2,7 +2,9 @@
 // Lectura de los JSON del pipeline geográfico y armado de mallas de rutas.
 
 #include "Geo/GeoImportLibrary.h"
+#include "AssetCompilingManager.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "EngineUtils.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Geo/CountryMapData.h"
@@ -20,6 +22,7 @@
 #include "ImageUtils.h"
 #include "WorldPartition/WorldPartition.h"
 #include "World/FieldZoneMap.h"
+#include "Traffic/TrafficLaneGraph.h"
 
 namespace
 {
@@ -1099,7 +1102,26 @@ int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const 
 	}
 	const double Panel = FMath::Max(PanelLengthM, 1.f) * 100.0;
 	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
-	auto Ground = [World](const FVector2D& P, double& OutZ)
+	// El terreno y las rutas recién cargados (World Partition) pueden seguir compilándose en segundo
+	// plano: sin terminar, todavía no tienen colisión y los rayos no encuentran el suelo (salían
+	// 0 paños en varias regiones, al azar). Se espera a que terminen y se les arma la física.
+	// Ejemplo: RN 188 -> antes 0 paños, con esto los ~30.000 de siempre.
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	int32 Rebuilt = 0;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		TInlineComponentArray<UPrimitiveComponent*> Prims(*It);
+		for (UPrimitiveComponent* Prim : Prims)
+		{
+			if (Prim->IsRegistered() && Prim->IsCollisionEnabled() && !Prim->IsPhysicsStateCreated())
+			{
+				Prim->RecreatePhysicsState();
+				++Rebuilt;
+			}
+		}
+	}
+	int32 Missed = 0;
+	auto Ground = [World, &Missed](const FVector2D& P, double& OutZ)
 	{
 		FHitResult Hit;
 		if (World->LineTraceSingleByObjectType(Hit, FVector(P, 500000.0), FVector(P, -100000.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
@@ -1107,6 +1129,7 @@ int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const 
 			OutZ = Hit.ImpactPoint.Z;
 			return true;
 		}
+		++Missed;
 		return false;
 	};
 	TMap<FIntPoint, TPair<TArray<FTransform>, TArray<FTransform>>> ByCell;   // paños y postes
@@ -1199,7 +1222,7 @@ int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const 
 		Actor->SetActorLabel(FString::Printf(TEXT("Fences_%d_%d"), Pair.Key.X, Pair.Key.Y));
 		Actor->SetFolderPath(FName(*FolderPath));
 	}
-	UE_LOG(LogTemp, Log, TEXT("Alambrados: %d paños en %d celdas"), Panels, ByCell.Num());
+	UE_LOG(LogTemp, Log, TEXT("Alambrados: %d paños en %d celdas (%d postes sin suelo; física rehecha en %d piezas)"), Panels, ByCell.Num(), Missed, Rebuilt);
 	return Panels;
 }
 
@@ -1362,3 +1385,160 @@ int32 UGeoImportLibrary::ConfigureWorldPartitionStreaming(UObject* WorldContextO
 		*Hash->GetClass()->GetName(), Changed, CellSizeM, LoadingRangeM);
 	return Changed;
 }
+
+bool UGeoImportLibrary::ImportTrafficLanes(const FString& LanesJsonFile, UTrafficLaneGraph* Target)
+{
+	const TSharedPtr<FJsonObject> Root = LoadJson(LanesJsonFile);
+	if (!Root || !Target)
+	{
+		return false;
+	}
+	// Del marco (m; x este, y norte) a Unreal (cm; X este, Y sur).
+	auto ToUnreal = [](const TArray<TSharedPtr<FJsonValue>>& P)
+	{
+		return FVector(P[0]->AsNumber() * 100.0, -P[1]->AsNumber() * 100.0, P[2]->AsNumber() * 100.0);
+	};
+	auto Category = [](const FString& Name)
+	{
+		if (Name == TEXT("semi_motorway")) return ETrafficRoadCategory::SemiMotorway;
+		if (Name == TEXT("motorway")) return ETrafficRoadCategory::Motorway;
+		if (Name == TEXT("route_urban")) return ETrafficRoadCategory::RouteUrban;
+		if (Name == TEXT("urban_avenue")) return ETrafficRoadCategory::UrbanAvenue;
+		if (Name == TEXT("urban_street")) return ETrafficRoadCategory::UrbanStreet;
+		return ETrafficRoadCategory::Rural;
+	};
+	auto Priority = [](const FString& Name)
+	{
+		if (Name == TEXT("minor")) return ETrafficPriority::Minor;
+		if (Name == TEXT("right")) return ETrafficPriority::Right;
+		return ETrafficPriority::Major;
+	};
+
+	Target->Region = FName(Root->GetStringField(TEXT("region")));
+	Target->Segments.Reset();
+	Target->Lanes.Reset();
+	Target->Connectors.Reset();
+	Target->Junctions.Reset();
+
+	// 1. Cruces (primero: los tramos guardan en qué cruce empiezan y terminan, por el nodo de OSM).
+	TMap<FString, int32> JunctionOfNode;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("junctions")))
+	{
+		const TSharedPtr<FJsonObject>& J = Value->AsObject();
+		FTrafficJunction& Out = Target->Junctions.AddDefaulted_GetRef();
+		double Z = 0.0;
+		J->TryGetNumberField(TEXT("z"), Z);
+		Out.Location = FVector(J->GetNumberField(TEXT("x")) * 100.0, -J->GetNumberField(TEXT("y")) * 100.0, Z * 100.0);
+		const FString Kind = J->GetStringField(TEXT("kind"));
+		Out.Kind = Kind == TEXT("roundabout") ? ETrafficJunctionKind::Roundabout : Kind == TEXT("end") ? ETrafficJunctionKind::End
+			: Kind == TEXT("boundary") ? ETrafficJunctionKind::Boundary : ETrafficJunctionKind::Cross;
+		const FString Control = J->GetStringField(TEXT("control"));
+		Out.Control = Control == TEXT("signal") ? ETrafficControl::Signal : Control == TEXT("priority") ? ETrafficControl::Priority : ETrafficControl::None;
+		Out.bSignalCandidate = J->GetBoolField(TEXT("signal_candidate"));
+		Out.Group = static_cast<int32>(J->GetNumberField(TEXT("group")));
+		for (const TSharedPtr<FJsonValue>& A : J->GetArrayField(TEXT("approaches")))
+		{
+			const TSharedPtr<FJsonObject>& AO = A->AsObject();
+			FTrafficApproach& Approach = Out.Approaches.AddDefaulted_GetRef();
+			Approach.Segment = static_cast<int32>(AO->GetNumberField(TEXT("segment")));
+			Approach.Dir = static_cast<int8>(AO->GetNumberField(TEXT("dir")));
+			Approach.HeadingDeg = AO->GetNumberField(TEXT("heading_deg"));
+			Approach.Rank = static_cast<int32>(AO->GetNumberField(TEXT("rank")));
+			Approach.Priority = Priority(AO->GetStringField(TEXT("priority")));
+			for (const TSharedPtr<FJsonValue>& L : AO->GetArrayField(TEXT("lanes")))
+			{
+				Approach.Lanes.Add(static_cast<int32>(L->AsNumber()));
+			}
+		}
+		for (const TSharedPtr<FJsonValue>& C : J->GetArrayField(TEXT("connectors")))
+		{
+			Out.Connectors.Add(static_cast<int32>(C->AsNumber()));
+		}
+		JunctionOfNode.Add(J->GetStringField(TEXT("node")), Target->Junctions.Num() - 1);
+	}
+
+	// 2. Tramos.
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("segments")))
+	{
+		const TSharedPtr<FJsonObject>& S = Value->AsObject();
+		FTrafficSegment& Out = Target->Segments.AddDefaulted_GetRef();
+		for (const TSharedPtr<FJsonValue>& P : S->GetArrayField(TEXT("pts")))
+		{
+			const FVector Point = ToUnreal(P->AsArray());
+			Out.Dist.Add(Out.Points.Num() ? Out.Dist.Last() + FVector::Dist2D(Out.Points.Last(), Point) : 0.f);
+			Out.Points.Add(Point);
+		}
+		Out.Category = Category(S->GetStringField(TEXT("category")));
+		Out.RoadClass = FName(S->GetStringField(TEXT("class")));
+		Out.Ref = FName(S->GetStringField(TEXT("ref")));
+		Out.MaxSpeedKmh = S->GetNumberField(TEXT("maxspeed_kmh"));
+		Out.LaneWidth = S->GetNumberField(TEXT("lane_width_m")) * 100.f;
+		Out.HalfWidth = S->GetNumberField(TEXT("half_width_m")) * 100.f;
+		Out.TrimStart = S->GetNumberField(TEXT("trim_start_m")) * 100.f;
+		Out.TrimEnd = S->GetNumberField(TEXT("trim_end_m")) * 100.f;
+		for (const TSharedPtr<FJsonValue>& R : S->GetArrayField(TEXT("no_pass")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>& AB = R->AsArray();
+			Out.NoPass.Add(FVector2f(AB[0]->AsNumber() * 100.f, AB[1]->AsNumber() * 100.f));
+		}
+		if (const int32* J = JunctionOfNode.Find(S->GetStringField(TEXT("from"))))
+		{
+			Out.FromJunction = *J;
+		}
+		if (const int32* J = JunctionOfNode.Find(S->GetStringField(TEXT("to"))))
+		{
+			Out.ToJunction = *J;
+		}
+		Out.bOneway = S->GetBoolField(TEXT("oneway"));
+		Out.bBridge = S->GetBoolField(TEXT("bridge"));
+		Out.bRoundabout = S->GetBoolField(TEXT("roundabout"));
+	}
+
+	// 3. Carriles: [tramo, sentido, índice, desplazamiento m, en la red principal].
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("lanes")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>& L = Value->AsArray();
+		FTrafficLane& Out = Target->Lanes.AddDefaulted_GetRef();
+		Out.Segment = static_cast<int32>(L[0]->AsNumber());
+		Out.Dir = static_cast<int8>(L[1]->AsNumber());
+		Out.Index = static_cast<uint8>(L[2]->AsNumber());
+		Out.Offset = L[3]->AsNumber() * 100.f;
+		Out.bMain = L.Num() > 4 ? L[4]->AsNumber() > 0.5 : true;
+	}
+
+	// 4. Conectores: [carril que llega, carril que sale, cruce, giro]; la prioridad sale del brazo de llegada.
+	TMap<int32, ETrafficPriority> LanePriority;
+	for (const FTrafficJunction& J : Target->Junctions)
+	{
+		for (const FTrafficApproach& A : J.Approaches)
+		{
+			for (int32 L : A.Lanes)
+			{
+				LanePriority.Add(L, A.Priority);
+			}
+		}
+	}
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("connectors")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>& C = Value->AsArray();
+		FTrafficConnector& Out = Target->Connectors.AddDefaulted_GetRef();
+		Out.FromLane = static_cast<int32>(C[0]->AsNumber());
+		Out.ToLane = static_cast<int32>(C[1]->AsNumber());
+		Out.Junction = static_cast<int32>(C[2]->AsNumber());
+		Out.Turn = static_cast<uint8>(C[3]->AsNumber());
+		if (const ETrafficPriority* P = LanePriority.Find(Out.FromLane))
+		{
+			Out.Priority = *P;
+		}
+		if (Target->Lanes.IsValidIndex(Out.FromLane))
+		{
+			Target->Lanes[Out.FromLane].Next.Add(Target->Connectors.Num() - 1);
+		}
+	}
+
+	Target->RebuildCache();
+	Target->MarkPackageDirty();
+	UE_LOG(LogTemp, Log, TEXT("Tránsito: %s"), *Target->GetSummary());
+	return true;
+}
+

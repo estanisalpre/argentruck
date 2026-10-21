@@ -1,6 +1,7 @@
 // FieldDressing.cpp
 // Baldosas alrededor de la cámara: cuáles hacen falta, cuáles sobran y cómo se arma cada una
-// (cultivos en sus hileras, yuyos en la zona de camino, grupos de plantas).
+// (cultivos en sus hileras, yuyos en la zona de camino, grupos de plantas). Las posiciones de
+// cultivos y yuyos se calculan en otros hilos (D-060).
 
 #include "World/FieldDressing.h"
 #include "World/FieldDressingSpec.h"
@@ -10,7 +11,62 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Scalability.h"
+
+namespace
+{
+	/** ArgenTruck.Campo 0 = sin plantas (para medir cuánto cuestan), 1 = normal. */
+	TAutoConsoleVariable<int32> CVarFieldEnabled(TEXT("ArgenTruck.Campo"), 1,
+		TEXT("Campo (cultivos, yuyos y grupos de plantas): 0 = apagado, 1 = prendido."));
+
+	/** ArgenTruck.CampoHISM 1 = componentes jerárquicos (HISM, como antes); 0 = instancias simples
+	 *  (ISM: se arman mucho más rápido, sin tirones; Unreal 5 igual las recorta por distancia). */
+	TAutoConsoleVariable<int32> CVarFieldHISM(TEXT("ArgenTruck.CampoHISM"), 0,
+		TEXT("Plantas en componentes jerárquicos (1) o instancias simples (0, por defecto)."));
+
+	/** Para probar sin tocar el Data Asset: baldosas calculándose a la vez y armadas por cuadro (-1 = las del Spec). */
+	TAutoConsoleVariable<int32> CVarFieldJobs(TEXT("ArgenTruck.CampoHilos"), -1,
+		TEXT("Baldosas del campo calculándose a la vez (-1 = DA_FieldDressing)."));
+	TAutoConsoleVariable<int32> CVarFieldPerFrame(TEXT("ArgenTruck.CampoPorCuadro"), -1,
+		TEXT("Baldosas del campo armadas por cuadro (-1 = DA_FieldDressing)."));
+
+	/** ArgenTruck.Calidad N: calidad gráfica general 0 Bajo, 1 Medio, 2 Alto, 3 Épico (se guarda). */
+	FAutoConsoleCommand CmdQuality(TEXT("ArgenTruck.Calidad"),
+		TEXT("Calidad gráfica: 0 Bajo, 1 Medio, 2 Alto, 3 Épico. Ejemplo: ArgenTruck.Calidad 1"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+		{
+			if (Args.Num() == 0)
+			{
+				return;
+			}
+			const int32 Level = FMath::Clamp(FCString::Atoi(*Args[0]), 0, 3);
+			if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+			{
+				Settings->SetOverallScalabilityLevel(Level);
+				Settings->ApplySettings(false);
+				Settings->SaveSettings();
+			}
+			UE_LOG(LogTemp, Log, TEXT("Calidad gráfica: %d"), Level);
+		}));
+
+	/** ¿El suelo que tocó el rayo es una construcción? (el actor, o el que lo contiene, dice "NoPlants"). */
+	bool IsNoPlants(const AActor* Actor)
+	{
+		static const FName Tag(TEXT("NoPlants"));
+		for (int32 Depth = 0; Actor && Depth < 3; ++Depth)
+		{
+			if (Actor->ActorHasTag(Tag))
+			{
+				return true;
+			}
+			Actor = Actor->GetParentActor() ? Actor->GetParentActor() : Actor->GetOwner();
+		}
+		return false;
+	}
+}
 
 AFieldDressing::AFieldDressing()
 {
@@ -28,26 +84,93 @@ double AFieldDressing::TileCm(ELayer Layer) const
 
 double AFieldDressing::RadiusCm(ELayer Layer) const
 {
+	if (Spec->Qualities.IsValidIndex(QualityLevel))
+	{
+		const FFieldQuality& Q = Spec->Qualities[QualityLevel];
+		return (Layer == ELayer::Crops ? Q.CropRadiusM : (Layer == ELayer::Weeds ? Q.WeedRadiusM : Q.ClusterRadiusM)) * 100.0;
+	}
 	return (Layer == ELayer::Crops ? Spec->CropRadiusM : (Layer == ELayer::Weeds ? Spec->WeedRadiusM : Spec->ClusterRadiusM)) * 100.0;
+}
+
+double AFieldDressing::ShadowRadiusCm() const
+{
+	if (Spec->Qualities.IsValidIndex(QualityLevel))
+	{
+		return Spec->Qualities[QualityLevel].ShadowRadiusM * 100.0;
+	}
+	return Spec->bCastShadows ? 1e9 : 0.0;
+}
+
+float AFieldDressing::WeedDensity() const
+{
+	return Spec->Qualities.IsValidIndex(QualityLevel) ? Spec->Qualities[QualityLevel].WeedDensity : 1.f;
+}
+
+void AFieldDressing::UpdateQuality()
+{
+	// Calidad de vegetación de Unreal (0..3; "Cinemática" = 4 cuenta como Épico).
+	const int32 Level = Spec->Qualities.Num() > 0
+		? FMath::Clamp(Scalability::GetQualityLevels().FoliageQuality, 0, Spec->Qualities.Num() - 1) : -1;
+	const bool bWantEnabled = CVarFieldEnabled.GetValueOnGameThread() != 0;
+	if (Level != QualityLevel || bWantEnabled != bEnabled)
+	{
+		ClearAll();
+		QualityLevel = Level;
+		bEnabled = bWantEnabled;
+		LastView = FVector(1e12);   // replanear todo
+		if (Level >= 0)
+		{
+			UE_LOG(LogTemp, Log, TEXT("Campo: calidad %s"), *Spec->Qualities[Level].Name);
+		}
+	}
 }
 
 void AFieldDressing::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
-	if (!Spec || !Zones || !Camera)
+	if (!Spec || !Camera)
+	{
+		return;
+	}
+	// Mapas de zonas en uso (el viejo "Zones" y la lista nueva, sin repetir). Los hilos los leen:
+	// si cambian, primero se espera y se borra todo.
+	TArray<UFieldZoneMap*> Wanted;
+	if (Zones)
+	{
+		Wanted.AddUnique(Zones);
+	}
+	for (UFieldZoneMap* Map : ZoneMaps)
+	{
+		if (Map)
+		{
+			Wanted.AddUnique(Map);
+		}
+	}
+	if (Wanted != ActiveZones)
+	{
+		ClearAll();
+		ActiveZones = MoveTemp(Wanted);
+		LastView = FVector(1e12);
+	}
+	if (ActiveZones.Num() == 0)
+	{
+		return;
+	}
+	UpdateQuality();
+	if (!bEnabled)
 	{
 		return;
 	}
 	if (KindCumulative.Num() != Spec->Kinds.Num())
 	{
 		// Pesos acumulados de 0 a 1. Ejemplo: pesos [3, 1] -> [0,75, 1].
+		ClearAll();   // los hilos leen estos pesos: no se cambian con baldosas calculándose
 		double Total = 0.0;
 		for (const FFieldKind& Kind : Spec->Kinds)
 		{
 			Total += FMath::Max(0.f, Kind.Weight);
 		}
-		KindCumulative.Reset();
 		double Sum = 0.0;
 		for (const FFieldKind& Kind : Spec->Kinds)
 		{
@@ -56,18 +179,30 @@ void AFieldDressing::Tick(float DeltaSeconds)
 		}
 	}
 
-	// Replanear cuando la cámara se movió más de 10 m: qué baldosas sobran y cuáles faltan.
+	// Replanear cuando la cámara se movió más de 10 m: qué baldosas sobran y cuáles faltan, y qué
+	// baldosas proyectan sombra (solo las cercanas).
 	const FVector View = Camera->GetCameraLocation();
 	if (FVector::Dist2D(View, LastView) > 1000.0)
 	{
+		const double ReplanStart = FPlatformTime::Seconds();
+		int32 Destroyed = 0, ShadowFlips = 0;
+		ON_SCOPE_EXIT
+		{
+			const double Ms = (FPlatformTime::Seconds() - ReplanStart) * 1000.0;
+			if (Ms > 8.0)
+			{
+				UE_LOG(LogTemp, Log, TEXT("Campo: replanear tardó %.1f ms (%d componentes borrados, %d sombras cambiadas)"), Ms, Destroyed, ShadowFlips);
+			}
+		};
 		LastView = View;
 		Pending.Reset();
+		const double ShadowR = ShadowRadiusCm();
 		for (int32 L = 0; L < static_cast<int32>(ELayer::Count); ++L)
 		{
 			const ELayer Layer = static_cast<ELayer>(L);
 			const double T = TileCm(Layer);
 			const double R = RadiusCm(Layer);
-			// Sobran: más allá del radio, con media baldosa de margen (para no borrar y rearmar en el borde).
+			// Sobran: más allá del radio, con margen (para no borrar y rearmar en el borde).
 			for (auto It = Tiles.CreateIterator(); It; ++It)
 			{
 				if (It.Key().X != L)
@@ -75,19 +210,32 @@ void AFieldDressing::Tick(float DeltaSeconds)
 					continue;
 				}
 				const FVector2D Center((It.Key().Y + 0.5) * T, (It.Key().Z + 0.5) * T);
-				if (FVector2D::Distance(Center, FVector2D(View)) > R + T * 1.2)
+				const double Dist = FVector2D::Distance(Center, FVector2D(View));
+				if (Dist > R + T * 1.2)
 				{
-					for (UHierarchicalInstancedStaticMeshComponent* Component : It.Value().Components)
+					for (UInstancedStaticMeshComponent* Component : It.Value().Components)
 					{
 						if (Component)
 						{
 							Component->DestroyComponent();
+							++Destroyed;
 						}
 					}
 					It.RemoveCurrent();
+					continue;
+				}
+				// Sombra solo cerca (los grupos de plantas sueltos, nunca: están lejos y son pocos).
+				const bool bShadow = Layer != ELayer::Clusters && Dist < ShadowR + T * 0.71;
+				for (UInstancedStaticMeshComponent* Component : It.Value().Components)
+				{
+					if (Component && Component->CastShadow != bShadow)
+					{
+						Component->SetCastShadow(bShadow);
+						++ShadowFlips;
+					}
 				}
 			}
-			// Faltan: dentro del radio.
+			// Faltan: dentro del radio (y que no se estén calculando ya).
 			const int32 CX = FMath::FloorToInt32(View.X / T);
 			const int32 CY = FMath::FloorToInt32(View.Y / T);
 			const int32 N = FMath::CeilToInt32(R / T) + 1;
@@ -97,7 +245,8 @@ void AFieldDressing::Tick(float DeltaSeconds)
 				{
 					const FIntVector Key(L, CX + DX, CY + DY);
 					const FVector2D Center((Key.Y + 0.5) * T, (Key.Z + 0.5) * T);
-					if (!Tiles.Contains(Key) && FVector2D::Distance(Center, FVector2D(View)) <= R + T * 0.71)
+					if (!Tiles.Contains(Key) && !Jobs.ContainsByPredicate([&Key](const FJob& J) { return J.Key == Key; })
+						&& FVector2D::Distance(Center, FVector2D(View)) <= R + T * 0.71)
 					{
 						Pending.Add(Key);
 					}
@@ -114,41 +263,111 @@ void AFieldDressing::Tick(float DeltaSeconds)
 		});
 	}
 
-	for (int32 Built = 0; Built < Spec->TilesPerFrame && Pending.Num() > 0;)
+	// Baldosas calculadas en otros hilos: se crean sus componentes (pocas por cuadro).
+	int32 Finished = 0;
+	const int32 PerFrame = CVarFieldPerFrame.GetValueOnGameThread() > 0 ? CVarFieldPerFrame.GetValueOnGameThread() : Spec->TilesPerFrame;
+	const int32 MaxJobs = CVarFieldJobs.GetValueOnGameThread() > 0 ? CVarFieldJobs.GetValueOnGameThread() : Spec->MaxJobs;
+	for (int32 I = 0; I < Jobs.Num() && Finished < PerFrame; )
+	{
+		if (!Jobs[I].Result.IsCompleted())
+		{
+			++I;
+			continue;
+		}
+		FPlantSet Plants = MoveTemp(Jobs[I].Result.GetResult());
+		const FIntVector Key = Jobs[I].Key;
+		const double T0 = FPlatformTime::Seconds();
+		Jobs.RemoveAtSwap(I);
+		// Si mientras se calculaba la cámara ya se fue lejos, no se arma.
+		const double T = TileCm(static_cast<ELayer>(Key.X));
+		const FVector2D Center((Key.Y + 0.5) * T, (Key.Z + 0.5) * T);
+		if (FVector2D::Distance(Center, FVector2D(View)) <= RadiusCm(static_cast<ELayer>(Key.X)) + T * 1.2)
+		{
+			FinishTile(Key, Plants);
+			++Finished;
+			const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+			if (Ms > 8.0)
+			{
+				int32 Count = 0;
+				for (const TPair<UStaticMesh*, TArray<FTransform>>& P : Plants) { Count += P.Value.Num(); }
+				UE_LOG(LogTemp, Log, TEXT("Campo: armar baldosa capa %d (%d plantas, %d mallas) tardó %.1f ms"), Key.X, Count, Plants.Num(), Ms);
+			}
+		}
+	}
+
+	// Baldosas nuevas: hasta MaxJobs calculándose a la vez.
+	while (Jobs.Num() < MaxJobs && Pending.Num() > 0)
 	{
 		const FIntVector Key = Pending.Pop(EAllowShrinking::No);
 		if (!Tiles.Contains(Key))
 		{
-			BuildTile(static_cast<ELayer>(Key.X), FIntPoint(Key.Y, Key.Z));
-			++Built;
+			const double T0 = FPlatformTime::Seconds();
+			StartTile(static_cast<ELayer>(Key.X), FIntPoint(Key.Y, Key.Z));
+			const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+			if (Ms > 8.0)
+			{
+				UE_LOG(LogTemp, Log, TEXT("Campo: empezar baldosa capa %d tardó %.1f ms"), Key.X, Ms);
+			}
 		}
 	}
 }
 
-void AFieldDressing::BuildTile(ELayer Layer, const FIntPoint& Tile)
+void AFieldDressing::StartTile(ELayer Layer, const FIntPoint& Tile)
 {
-	TMap<UStaticMesh*, TArray<FTransform>> ByMesh;
-	switch (Layer)
+	const FIntVector Key(static_cast<int32>(Layer), Tile.X, Tile.Y);
+	if (Layer == ELayer::Clusters)
 	{
-	case ELayer::Crops: BuildCrops(Tile, ByMesh); break;
-	case ELayer::Weeds: BuildWeeds(Tile, ByMesh); break;
-	default: BuildClusters(Tile, ByMesh); break;
+		// Pocos y lejos: se calculan acá mismo (usan un rayo por planta).
+		FPlantSet Plants;
+		BuildClusters(Tile, Plants);
+		FinishTile(Key, Plants);
+		return;
 	}
-	FTile& Out = Tiles.Add(FIntVector(static_cast<int32>(Layer), Tile.X, Tile.Y));
+	// En este hilo, solo los rayos al suelo (cada 10 m); el resto, en otro hilo.
+	const double T = TileCm(Layer);
+	const FVector2D Min(Tile.X * T, Tile.Y * T);
+	FHeightGrid Grid = MakeHeightGrid(Min, T);
+	FJob& Job = Jobs.AddDefaulted_GetRef();
+	Job.Key = Key;
+	// Prioridad BAJA: el cálculo nunca le quita el procesador al juego ni al dibujo (con prioridad
+	// normal, varias baldosas a la vez dejaban al cuadro esperando: tirones de ~45 ms).
+	Job.Result = UE::Tasks::Launch(UE_SOURCE_LOCATION, [this, Layer, Tile, Grid = MoveTemp(Grid)]()
+	{
+		FPlantSet Plants;
+		if (Layer == ELayer::Crops)
+		{
+			BuildCrops(Tile, Grid, Plants);
+		}
+		else
+		{
+			BuildWeeds(Tile, Grid, Plants);
+		}
+		return Plants;
+	}, LowLevelTasks::ETaskPriority::BackgroundLow);
+}
+
+void AFieldDressing::FinishTile(const FIntVector& Key, FPlantSet& Plants)
+{
+	const ELayer Layer = static_cast<ELayer>(Key.X);
+	FTile& Out = Tiles.Add(Key);
 	const int32 Cull = static_cast<int32>(RadiusCm(Layer) * 1.05);
-	for (TPair<UStaticMesh*, TArray<FTransform>>& Pair : ByMesh)
+	const double T = TileCm(Layer);
+	const FVector2D Center((Key.Y + 0.5) * T, (Key.Z + 0.5) * T);
+	const bool bShadow = Layer != ELayer::Clusters && FVector2D::Distance(Center, FVector2D(LastView)) < ShadowRadiusCm() + T * 0.71;
+	for (TPair<UStaticMesh*, TArray<FTransform>>& Pair : Plants)
 	{
 		if (!Pair.Key || Pair.Value.Num() == 0)
 		{
 			continue;
 		}
-		UHierarchicalInstancedStaticMeshComponent* Component = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+		UInstancedStaticMeshComponent* Component = CVarFieldHISM.GetValueOnGameThread() != 0
+			? NewObject<UHierarchicalInstancedStaticMeshComponent>(this) : NewObject<UInstancedStaticMeshComponent>(this);
 		Component->SetupAttachment(RootComponent);
 		Component->SetMobility(EComponentMobility::Static);
 		Component->SetStaticMesh(Pair.Key);
 		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Component->SetCanEverAffectNavigation(false);
-		Component->SetCastShadow(Spec->bCastShadows);
+		Component->SetCastShadow(bShadow);
 		Component->bAffectDistanceFieldLighting = false;
 		Component->SetVisibleInRayTracing(false);
 		Component->SetCullDistances(0, Cull);
@@ -156,6 +375,41 @@ void AFieldDressing::BuildTile(ELayer Layer, const FIntPoint& Tile)
 		Component->AddInstances(Pair.Value, false, true);
 		Out.Components.Add(Component);
 	}
+}
+
+void AFieldDressing::ClearAll()
+{
+	for (FJob& Job : Jobs)
+	{
+		Job.Result.Wait();   // las de baja prioridad igual terminan
+	}
+	Jobs.Reset();
+	Pending.Reset();
+	for (TPair<FIntVector, FTile>& Pair : Tiles)
+	{
+		for (UInstancedStaticMeshComponent* Component : Pair.Value.Components)
+		{
+			if (Component)
+			{
+				Component->DestroyComponent();
+			}
+		}
+	}
+	Tiles.Reset();
+	KindCumulative.Reset();
+}
+
+EFieldZone AFieldDressing::ZoneAt(double X, double Y) const
+{
+	for (const UFieldZoneMap* Map : ActiveZones)
+	{
+		const EFieldZone Zone = Map->Zone(X, Y);
+		if (Zone != EFieldZone::Outside)
+		{
+			return Zone;
+		}
+	}
+	return EFieldZone::Outside;
 }
 
 int32 AFieldDressing::KindOfLot(uint32 Hash) const
@@ -197,6 +451,11 @@ bool AFieldDressing::GroundZ(double X, double Y, double& OutZ) const
 	if (GetWorld()->LineTraceSingleByObjectType(Hit, FVector(X, Y, 500000.0), FVector(X, Y, -100000.0),
 		FCollisionObjectQueryParams(ECC_WorldStatic), Params))
 	{
+		// Sobre una construcción (estación de servicio...) no se planta.
+		if (IsNoPlants(Hit.GetActor()))
+		{
+			return false;
+		}
 		OutZ = Hit.ImpactPoint.Z;
 		return true;
 	}
@@ -236,7 +495,7 @@ bool AFieldDressing::FHeightGrid::Sample(double X, double Y, double& OutZ) const
 	return true;
 }
 
-void AFieldDressing::BuildCrops(const FIntPoint& Tile, TMap<UStaticMesh*, TArray<FTransform>>& Out) const
+void AFieldDressing::BuildCrops(const FIntPoint& Tile, const FHeightGrid& Grid, FPlantSet& Out) const
 {
 	// Cada lote con cultivo: hileras cada RowSpacingCm (en coordenadas del MUNDO, así siguen de
 	// una baldosa a la otra y coinciden con los surcos del suelo) y tramos de malla a lo largo,
@@ -245,7 +504,6 @@ void AFieldDressing::BuildCrops(const FIntPoint& Tile, TMap<UStaticMesh*, TArray
 	const FVector2D Min(Tile.X * T, Tile.Y * T);
 	const double Lot = Spec->LotSizeM * 100.0;
 	const double Head = Spec->HeadlandM * 100.0;
-	const FHeightGrid Grid = MakeHeightGrid(Min, T);
 	const FIntPoint L0 = FieldLots::LotOf(Min.X, Min.Y, Lot);
 	const FIntPoint L1 = FieldLots::LotOf(Min.X + T - 1.0, Min.Y + T - 1.0, Lot);
 	for (int32 IY = L0.Y; IY <= L1.Y; ++IY)
@@ -281,7 +539,7 @@ void AFieldDressing::BuildCrops(const FIntPoint& Tile, TMap<UStaticMesh*, TArray
 					const double A = (J + 0.5) * Len + Offset;
 					const double X = bAlongX ? A : C, Y = bAlongX ? C : A;
 					double Z;
-					if (Zones->Zone(X, Y) != EFieldZone::Lot || !Grid.Sample(X, Y, Z))
+					if (ZoneAt(X, Y) != EFieldZone::Lot || !Grid.Sample(X, Y, Z))
 					{
 						continue;
 					}
@@ -295,23 +553,23 @@ void AFieldDressing::BuildCrops(const FIntPoint& Tile, TMap<UStaticMesh*, TArray
 	}
 }
 
-void AFieldDressing::BuildWeeds(const FIntPoint& Tile, TMap<UStaticMesh*, TArray<FTransform>>& Out) const
+void AFieldDressing::BuildWeeds(const FIntPoint& Tile, const FHeightGrid& Grid, FPlantSet& Out) const
 {
 	// Una planta candidata por casillero (de tamaño según la densidad), corrida al azar dentro del
 	// casillero. Zona de camino: todas; orilla del lote: la mitad; potreros: unas pocas.
-	if (Spec->Weeds.Num() == 0 || Spec->WeedsPer100M2 <= 0.f)
+	const float Density = Spec->WeedsPer100M2 * WeedDensity();
+	if (Spec->Weeds.Num() == 0 || Density <= 0.f)
 	{
 		return;
 	}
 	const double T = TileCm(ELayer::Weeds);
 	const FVector2D Min(Tile.X * T, Tile.Y * T);
-	const double Cell = FMath::Sqrt(100.0 / Spec->WeedsPer100M2) * 100.0;
+	const double Cell = FMath::Sqrt(100.0 / Density) * 100.0;
 	const int32 N = FMath::Max(1, FMath::FloorToInt32(T / Cell));
 	const double Step = T / N;
 	const float PastureChance = Spec->PastureWeedsPer100M2 / Spec->WeedsPer100M2;
 	const double Lot = Spec->LotSizeM * 100.0;
 	FRandomStream Rand(static_cast<int32>(FieldLots::Pcg(static_cast<uint32>(Tile.X) ^ FieldLots::Pcg(static_cast<uint32>(Tile.Y) ^ 0x51ED270Bu))));
-	TOptional<FHeightGrid> Grid;
 	for (int32 J = 0; J < N; ++J)
 	{
 		for (int32 I = 0; I < N; ++I)
@@ -320,7 +578,7 @@ void AFieldDressing::BuildWeeds(const FIntPoint& Tile, TMap<UStaticMesh*, TArray
 			const double Y = Min.Y + (J + Rand.FRand()) * Step;
 			const float Keep = Rand.FRand(), Pick = Rand.FRand(), Size = Rand.FRand(), Yaw = Rand.FRand();
 			float Chance = 0.f;
-			switch (Zones->Zone(X, Y))
+			switch (ZoneAt(X, Y))
 			{
 			case EFieldZone::Weeds: Chance = 1.f; break;
 			case EFieldZone::Margin: Chance = 0.5f; break;
@@ -338,12 +596,8 @@ void AFieldDressing::BuildWeeds(const FIntPoint& Tile, TMap<UStaticMesh*, TArray
 				continue;
 			}
 			const FFieldPlant* Plant = PickPlant(Spec->Weeds, Pick);
-			if (!Grid.IsSet())
-			{
-				Grid = MakeHeightGrid(Min, T);   // solo si hace falta (casi todo el campo no tiene yuyos)
-			}
 			double Z;
-			if (!Plant || !Grid->Sample(X, Y, Z))
+			if (!Plant || !Grid.Sample(X, Y, Z))
 			{
 				continue;
 			}
@@ -353,7 +607,7 @@ void AFieldDressing::BuildWeeds(const FIntPoint& Tile, TMap<UStaticMesh*, TArray
 	}
 }
 
-void AFieldDressing::BuildClusters(const FIntPoint& Tile, TMap<UStaticMesh*, TArray<FTransform>>& Out) const
+void AFieldDressing::BuildClusters(const FIntPoint& Tile, FPlantSet& Out) const
 {
 	// Pocos grupos por km² (la pampa es llana y abierta), cada uno con 10 a 15 plantas juntas,
 	// en potreros, rastrojos u orillas (no en medio de un sembrado).
@@ -369,7 +623,7 @@ void AFieldDressing::BuildClusters(const FIntPoint& Tile, TMap<UStaticMesh*, TAr
 	const int32 Count = FMath::FloorToInt32(Expected + Rand.FRand());
 	auto Allowed = [this, Lot](double X, double Y)
 	{
-		const EFieldZone Z = Zones->Zone(X, Y);
+		const EFieldZone Z = ZoneAt(X, Y);
 		if (Z == EFieldZone::Weeds || Z == EFieldZone::Margin)
 		{
 			return true;
@@ -414,7 +668,7 @@ int32 AFieldDressing::GetInstanceCount() const
 	int32 Total = 0;
 	for (const TPair<FIntVector, FTile>& Pair : Tiles)
 	{
-		for (const UHierarchicalInstancedStaticMeshComponent* Component : Pair.Value.Components)
+		for (const UInstancedStaticMeshComponent* Component : Pair.Value.Components)
 		{
 			Total += Component ? Component->GetInstanceCount() : 0;
 		}
@@ -430,7 +684,7 @@ FString AFieldDressing::GetLayerStats() const
 	{
 		const int32 L = FMath::Clamp(Pair.Key.X, 0, 2);
 		++TilesOf[L];
-		for (const UHierarchicalInstancedStaticMeshComponent* Component : Pair.Value.Components)
+		for (const UInstancedStaticMeshComponent* Component : Pair.Value.Components)
 		{
 			Count[L] += Component ? Component->GetInstanceCount() : 0;
 		}
@@ -441,17 +695,6 @@ FString AFieldDressing::GetLayerStats() const
 
 void AFieldDressing::EndPlay(const EEndPlayReason::Type Reason)
 {
-	for (TPair<FIntVector, FTile>& Pair : Tiles)
-	{
-		for (UHierarchicalInstancedStaticMeshComponent* Component : Pair.Value.Components)
-		{
-			if (Component)
-			{
-				Component->DestroyComponent();
-			}
-		}
-	}
-	Tiles.Reset();
-	Pending.Reset();
+	ClearAll();
 	Super::EndPlay(Reason);
 }

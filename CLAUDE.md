@@ -10,6 +10,7 @@ desarrollador senior de UE5 (C++ y Blueprints) y especialista en simulación de 
 - [docs/ROADMAP.md](docs/ROADMAP.md) — fase actual, qué está validado y qué sigue.
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones técnicas tomadas y por qué.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+- [docs/TRAFFIC.md](docs/TRAFFIC.md) — plan del tránsito con IA (Fase 8, D-062; pendiente de aprobación).
 
 ## Reglas de trabajo (no negociables)
 
@@ -62,11 +63,17 @@ Tools/Scripts/blender.sh <script.py> [args]        # Script de Blender sin inter
 Tools/Scripts/editor_close.sh / editor_open.sh     # Cierra (amable, solo este proyecto) / abre el editor
 Tools/Scripts/rebuild_truck_mule.sh        # Regenera la mula del camión en Unreal desde el FBX, con verificación
 Tools/Scripts/rebuild_trailer_mule.sh      # Ídem para la mula del semirremolque
+Tools/Scripts/blender.sh Tools/Blender/make_truck_1114.py [--renders <carpeta>]   # Camión 1114 (D-057) -> SourceArt/Vehicles/Trucks/T1114
+Tools/Scripts/blender.sh Tools/Blender/make_acoplado.py [--renders <carpeta>]     # Acoplado 3 ejes (caja + tren delantero)
+Tools/Scripts/rebuild_1114.sh [--reset]    # Arma en Unreal el 1114 + acoplado, luces, vidrio, contratos y lo pone en los mapas
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_acoplado.py --gui-tick   # Prueba sin jugar: enganchado, doblar, cargado
 Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimporta DT_Contracts.csv, lugares de los semis y tablero
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_day_night.py --gui   # Pone el reloj del día en el mapa (sol, niebla)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_day_night.py --gui-tick   # Capturas a 8 horas -> Saved/Screenshots/DayNight
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_night_sky.py --gui   # Cielo estrellado (M_NightSky) en L_Proto_Depot y L_BuenosAires, sin regenerar (D-061)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_night.py --gui-tick   # Capturas de la noche en L_BuenosAires (horizonte y cielo) -> Saved/Screenshots/Night
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_weather.py --gui     # DA_Weather + DT_Climate_Pampa + M_Rain, MPC_Weather, M_ScreenRainDrops + clima en el mapa
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_truck_mule_glass.py  # Vidrio del camión (con gotas de lluvia; después de setup_weather)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_weather.py --gui-tick   # Capturas de los 5 estados + chequeo de sol/temperatura
@@ -82,18 +89,39 @@ Tools/GeoPipeline/run.sh build_terrain.py --region rn8_pilar_pergamino  # Reliev
 Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzanas y edificios (DESPUÉS de build_terrain)
 Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino   # Alambrados + zonas del campo (DESPUÉS de build_towns; D-050)
 Tools/GeoPipeline/run.sh build_water.py --region rn8_pilar_pergamino    # Lagunas, lagos y ríos de OSM (DESPUÉS de build_terrain; D-051)
+Tools/GeoPipeline/run.sh build_lanes.py --region rn188_junin_lincoln   # Carriles del tránsito -> lanes.json (DESPUÉS de build_terrain/build_towns; D-062)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/transito.json             # Carriles del tránsito en las 9 regiones (build_lanes + etapa traffic)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_traffic.py --gui   # DT_SpeedLimits (art. 51), tipos de prueba DA_TV_Test*, DA_Traffic en la red del mapa (T1)
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic.py --gui-tick   # Prueba del tránsito sin jugar: velocidades en ruta, pueblo y curva -> TRAFFICSIM_RESULT
+Tools/Scripts/blender.sh Tools/Blender/import_traffic_model.py PICKUP_01 [--renders <carpeta>]   # Vehículo DESCARGADO (STL/OBJ/FBX) -> sin marcas, colores, ruedas aparte (datos en traffic_models.json)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_traffic_models.py --gui   # Modelos del tránsito a Unreal (Nanite, M_TV_*, colisión, DA_TV_<Id> en DA_Traffic)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_traffic_model.py --gui-tick   # Capturas de un modelo del tránsito andando (Saved/traffic_model_args.json = {"type": ...})
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_ring.py --gui-tick   # Aparecer/desaparecer: ruta, andando, pueblo, noche; nadie a la vista (T3)
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_junction.py --gui-tick   # Cruces: un cruce de Junín con autos por los 4 brazos, sin y con reglas (T5)
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_follow.py --gui-tick   # Seguir y frenar: detrás de un camión lento y del camión del jugador parado (T2)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_traffic_lanes.py --gui-tick   # Capturas de la red de carriles dibujada -> Saved/Screenshots/TrafficLanes
+Tools/GeoPipeline/run.sh build_fuel.py --region rn7_lujan_junin         # Estaciones de servicio de OSM -> fuel.json (ANTES de build_fields; D-059)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/fuel_buenos_aires.json    # Pone las estaciones en L_BuenosAires (fuel + field de las 8 regiones)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/campo_y_manchas.json      # Generador único del campo + frenadas y manchas en las rutas (D-060)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/alambrados.json           # Rehace solo los alambrados (etapa field) de 7 regiones
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_perf.py --gui   # Cultivos livianos + tarjetas (LOD1) y niveles de calidad en DA_FieldDressing
+Tools/Scripts/bench_field.sh "etiqueta" ["comando" ...]   # Mide cuadros/s del campo (RN 188, quieto y a 90 km/h); respalda la partida
 Tools/Scripts/blender.sh Tools/Blender/make_field_props.py [--renders <carpeta>]   # Cultivos y alambrado -> SourceArt/Field/*.fbx
+Tools/Scripts/blender.sh Tools/Blender/make_gas_stations.py [--only CPF_V1] [--renders <carpeta>]   # 9 estaciones (CPF/Maxion/Bhell) -> SourceArt/GasStations/ (FBX + GasStations.blend; D-056)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_gas_stations.py --gui [--materials]   # Estaciones en Unreal: mallas, BP por marca, BP_GasStation_* y 3 de prueba en L_Proto_Depot (D-058)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_gas_stations.py --gui-tick   # Prueba (surtidores, caja, precio, colisión, puerta) + capturas
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_field_dressing.py --gui  # Rehace SOLO el campo (material + etapa field) de la RN 188 en L_BuenosAires
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_field.py --gui-tick   # Capturas del campo en L_BuenosAires + plantas y cuadros/s (respaldar antes la partida)
 Tools/GeoPipeline/run.sh build_country_map.py     # Mapa de la Argentina -> SourceArt/Geo/Argentina/country.json
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_country_map.py          # -> DA_CountryMap (mapa M)
-Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json   # ARMA DE CERO L_BuenosAires (7 regiones, ~1 h; lo normal tras clonar)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires.json   # ARMA DE CERO L_BuenosAires (todas las regiones hechas, ~1 h 15 min; lo normal tras clonar)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region.py --gui         # RN 8 en L_BuenosAires, todas las etapas en una sesión (mejor: el armador)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_materials.py --gui   # Asfalto/veredas/hormigón del pack CitySample en las regiones (D-049)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188.py --gui   # RN 188 Junín - Lincoln en L_BuenosAires (la región de arranque), ~4 min
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn188n.py --gui  # RN 188 San Nicolás - Junín en L_BuenosAires (7.0.1)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7.py --gui     # RN 7 Luján - Junín en L_BuenosAires (7.0.1)
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn7w.py --gui    # RN 7 Junín - límite (7.0.1); ídem rn188w (Lincoln - límite) y rn8n (Pergamino - límite)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_region_rn9.py --gui     # RN 9 Escobar - San Nicolás (7.0.2); ídem rn12 (Zárate - Brazo Largo). Mejor: cola 702_parana
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_province.py --gui-tick   # Prueba de L_BuenosAires: arranque, manejo, laguna, salto a la RN 8 y carga por celdas
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_province_streaming.py --gui # Grilla de carga (4 km / 8 km) y horizonte siempre cargado, sin regenerar
 Tools/Scripts/build_queue.sh Tools/BuildQueue/<cola>.json   # ARMADOR DESATENDIDO (D-053): pipeline + etapas de Unreal, retoma y reintenta; informe en Saved/BuildQueue/
@@ -143,7 +171,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             USaveGameSubsystem + UArgenTruckSaveGame (partida en Saved/SaveGames/Partida.sav)
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona, linterna con E)
   Interaction/              IInteractable, UInteractionComponent (F)
-  Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi),
+  Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi; o ACOPLADO con
+                            ATrailerDolly = tren delantero con plato y lanza, D-057),
                             UTruckMovementComponent (aplica el Spec de cualquier vehículo),
                             UVehicleSpec -> UTruckSpec / UTrailerSpec (Data Assets DA_Truck_* / DA_Trailer_*),
                             UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension,
@@ -153,6 +182,7 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             AGateGuard (garita: asigna dársena), ADeliveryBay (dársena de descarga),
                             APayDesk (caja: cobra y cierra el trabajo)
   Gameplay/Economy/         UWalletSubsystem (plata del jugador), AFuelPump (surtidor con playero),
+                            AGasStation (estación de marca: pone surtidores, caja y precios en sus sockets, D-058),
                             AShopCounter + FShopItem (minimercado, DT_ShopItems)
   Gameplay/Needs/           UDriverNeedsComponent (en el personaje) + UDriverNeedsSpec (DA_DriverNeeds),
                             AHotelDesk (hotel); dormir en la cucheta (H) lo maneja el PlayerController
@@ -161,6 +191,10 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             ADayNightCycle (reloj y calendario: fecha, hora, sol real, luna, exposición),
                             AWeatherSystem + UWeatherSpec (DA_Weather) + FClimateMonth (DT_Climate_*, SMN),
                             UWeatherSoundComponent (lluvia y truenos sintetizados)
+  Traffic/                  Tránsito (Fase 8, D-062): UTrafficLaneGraph (red de carriles de una región, DA_TrafficLanes),
+                            ATrafficNetwork (TrafficNetwork_Province: todas las redes + dibujo ArgenTruck.TransitoDebug),
+                            UTrafficSubsystem (el cerebro: mueve los vehículos), ATrafficVehicle (lo que se ve),
+                            TrafficTypes.h (DT_SpeedLimits, DA_TV_*, DA_Traffic)
   UI/                       AArgenTruckHUD (HUD provisional en Canvas, con contador de FPS; la tabla con la carta de
                             porte en ArgenTruckHUD_Clipboard.cpp)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
@@ -173,7 +207,8 @@ Content/UnrealDrive_CitySample   Pack de Fab "MetaRoad: CitySample" (terceros; m
 Content/GrassMat, Content/STF, Content/WaterMaterials   Packs de terceros: Grass Material Pack, Landscape Pro 2.0, agua (D-050)
                             (los 4 packs de Fab NO van a git: .gitignore; se agregan desde Fab, ver README)
 Tools/Scripts/              build.sh, editor_python.sh, blender.sh, gen_intellisense.sh, env.sh
-Tools/Blender/              Scripts de Blender (mule_common + make_truck_mule / make_trailer_mule)
+Tools/Blender/              Scripts de Blender (mule_common + make_truck_mule / make_trailer_mule, make_field_props,
+                            make_gas_stations + gas_station_kit + gas_stations.json: estaciones de marca, D-056)
 SourceArt/                  Archivos fuente de arte (FBX), fuera de Content/; Git LFS
 Tools/EditorPython/         Scripts de editor (blockout_tools = funciones comunes de armado de lugares, verify_project, create_prototype_map, setup_vehicle_input,
                             import_truck_mule, check_truck_mule, setup_truck_mule,
@@ -233,7 +268,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   100 % de triángulos (D-046).
 - **Pruebas de manejo: medir tiempo de juego, no cuadros** (60 a 240 cuadros/s según la máquina).
 - **Cámara libre** para recorrer un mapa probando: Alt izquierdo; teclado numérico 8/2/5/0/4/6;
-  9 trae el camión ahí (D-046).
+  9 trae el camión ahí (D-046). La rueda cambia la velocidad de 1 a 6000 km/h (x1,5 por paso).
 - **Mallas generadas grandes** (terreno, rutas): Nanite activado y fuera del trazado de rayos
   (`visible_in_ray_tracing = False`); si no, avisos de sombras virtuales y de memoria de RT (D-043).
 - **Regenerar un mapa cambia las alturas**: las partidas viejas pueden quedar bajo tierra; la carga
@@ -245,7 +280,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `Material` por una instancia (clases distintas): se cambia ranura por ranura en cada malla.
 - **Orden del pipeline**: `build_roads.py` → `build_terrain.py` (agrega alturas a roads.json; se
   niega a correr dos veces sobre el mismo) → `build_towns.py` → `build_water.py` (hunde el suelo bajo
-  las lagunas; usa terrain_dry.u16) → `build_fields.py` → `setup_region.py --gui` (~7 min).
+  las lagunas; usa terrain_dry.u16) → `build_fuel.py` (estaciones, D-059) → `build_fields.py` (saca
+  alambrados y plantas de los lotes) → etapas de Unreal (la última, `fuel`).
 - **La partida del usuario NO se borra**: antes de una prueba con Play, copiar
   `Saved/SaveGames/Partida_L_BuenosAires.sav` a `Saved/SaveBackup/` y restaurarla después (la
   prueba la pisa al salir). El usuario sigue donde dejó el camión (D-052).
@@ -265,7 +301,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   FieldDressing) va con `is_spatially_loaded = False`.
 - **Lo generado NO va a git** (D-053): `Content/ArgenTruck/World/Regions/`, `Maps/Provinces/` y sus
   `__ExternalActors__`/`__ExternalObjects__` están en `.gitignore`. Se rearman desde `SourceArt/Geo`
-  con `build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json`. Lo hecho a mano sobre el mapa
+  con `build_queue.sh Tools/BuildQueue/buenos_aires.json`. Lo hecho a mano sobre el mapa
   se pierde al regenerar: los retoques van en los datos o en los scripts.
 - **Armar regiones: con el armador** (`build_queue.sh`, D-053), por etapas, una sesión del editor
   por etapa. `setup_region.py` con `STAGE="all"` en una sola sesión se queda sin memoria en las
@@ -275,6 +311,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   la lista con 1 hilo y varios GB tomados (trabado en el driver de video al cerrarse); `taskkill`
   dice "no hay ninguna instancia activa". Solo se libera **reiniciando Windows**. El armador ya no
   lo toma como editor abierto y cierra a los 30 s un editor que terminó pero no se cierra.
+- **PowerShell + programas que escriben en stderr**: con `$ErrorActionPreference = "Stop"`, en Windows
+  PowerShell 5.1 una línea en stderr de un programa (`& wsl.exe ... 2>&1`: un aviso de Python, un
+  traceback) es un error que MATA el script en el acto, sin dejar rastro en el log (le pasó dos veces
+  al armador el 2026-10-20). Juntar stderr DENTRO de bash (`... 2>&1` en el comando) y `Continue` en
+  esa función. Además el armador se crea por WMI (`build_queue_launch.ps1`), suelto de la terminal.
 - **Esperar a otro proceso en un script**: nunca `pgrep -f "<texto>"` desde un comando que contiene
   ese mismo texto (se encuentra a sí mismo y espera para siempre: perdió 2 h el 2026-10-16).
   Encadenar los pasos uno detrás del otro.
@@ -291,7 +332,10 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Hora 19:30`, `ArgenTruck.Escala 300` (reloj; 10 = normal), `ArgenTruck.Fecha 15/07`,
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
-  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD), `ArgenTruck.MostrarTeclas 1`
+  `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD),
+  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoCruces 0/1` (reglas de los cruces), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
+  `ArgenTruck.TransitoPrueba 20`, `ArgenTruck.TransitoBorrar`, `ArgenTruck.TransitoInfo` (vehículos de prueba del tránsito), `ArgenTruck.Campo 0/1` (apaga las plantas, para medir),
+  `ArgenTruck.CampoHISM`, `ArgenTruck.CampoHilos`, `ArgenTruck.CampoPorCuadro` (pruebas del generador), `ArgenTruck.MostrarTeclas 1`
   (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
 - **Escala de luz no física** (sol de 10 lux): luces de vehículos con intensidad real se
   compensan con la luz del día (D-035). Si se pasa el mundo a escala física, revisar faros,
@@ -337,8 +381,34 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `simulate_weather_ladder.py --gui-tick` (el tiempo cambia de a un escalón, reloj acelerado).
 - **Rutas de scripts para Unreal con "/"**: con "\\" Unreal interpreta "\\r" (p. ej. en
   `\\reset_...py`). `editor_python.sh` ya convierte la ruta.
+- **Acoplado = dos vehículos de Chaos (D-057)**: la caja (`ATrailerVehicle`) crea su tren delantero
+  (`ATrailerDolly`) en el MISMO origen y los une con el plato. Para mover un acoplado por código usar
+  `TeleportWithDolly` / `PlaceCouplingPointAt` (mover solo la caja rompe el plato). El camión engancha
+  la lanza (`GetCouplingPoint`/`GetCouplingMesh`), no la caja.
+- **FBX estáticos en Unreal 5.8 (Interchange, D-058)**: NO trae las colisiones `UCX_` y agrega sockets
+  con otros nombres. Colisión y sockets van en un `<malla>.mesh.json` que aplica el script de Unreal
+  (ver setup_gas_stations.py). Mallas con detalles chicos (logos, letras): SIN Nanite (los rompe).
+- **Medir rendimiento (D-060)**: `bench_field.sh`; la máquina varía ±8 cuadros/s entre corridas: comparar
+  solo dentro de la misma tanda (y repetir). Construcciones con la etiqueta "NoPlants": el campo no planta encima.
+- **Rayos al suelo después de cargar con World Partition (D-060)**: las mallas recién cargadas pueden seguir
+  compilándose y no tener colisión (salían 0 alambrados en varias regiones). En C++ de editor, antes de tirar
+  rayos: `FAssetCompilingManager::Get().FinishAllCompilation()` (ya lo hace `SpawnFenceInstances`).
+- **Valores del reloj al material sin material dinámico**: `SetCustomPrimitiveData*` en el componente y en el
+  material parámetros con "Use Custom Primitive Data" (así lo hacen las estrellas, D-061). Un material
+  dinámico creado en `OnConstruction` puede quedar referenciado en el mapa al guardarlo (evitado, no probado).
+- **Actores que se dibujan en el editor desde un script**: con `editor_python.sh --gui-tick` el `Tick` de un actor
+  (aun con `ShouldTickIfViewportsOnly`) no corre; para capturas, una función BlueprintCallable que dibuje con
+  duración (ver `ATrafficNetwork::DrawDebugAt`). Jugando, el `Tick` anda normal.
+- **Modelos descargados (D-062)**: STL/SketchUp no traen colores ni normales suaves; `import_traffic_model.py` borra
+  logos y letras (piezas sueltas por cajas en `traffic_models.json`; texto grabado: se reemplaza la pieza), suaviza por
+  ángulo y exporta normales. Vidrios opacos (Nanite no tiene transparencias). Licencia comercial SIEMPRE antes de usarlo.
+- **Decals (D-060)**: en Unreal 5.8, crear el material poniendo primero el modo translúcido y después el tipo decal.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
   `Material.diffuse_color` (ese es solo de la vista).
+- **Mallas estáticas Blender → Unreal (D-056)**: colisión simple = objetos `UCX_<malla>_NN`
+  convexos en el mismo FBX; sockets = empties `SOCKET_<nombre>` HIJOS de la malla. El eje Y se
+  invierte (lo que en Blender está en +Y, en Unreal queda en −Y): piezas con "lado" (el mostrador
+  de la caja) se modelan pensando en eso; ver `build_counter` en `make_gas_stations.py`.
 - **Cerrar el editor (y `LiveCodingConsole`) antes de `git switch`, `pull` o `merge`.** Con Unreal
   abierto, Windows bloquea los `.uasset` y Git no puede borrarlos ni reemplazarlos: quedan como
   archivos sin rastrear y el siguiente `pull` aborta ("untracked working tree files would be
@@ -403,6 +473,28 @@ la RN 7 se rehicieron con el armador por etapas (cola `701_arreglo`, 2026-10-19:
 de la provincia 5/5, `verify_project` OK). MVP aligerado (D-054): sin caminos de tierra rurales,
 agua apoyada en el suelo; probado por el usuario (2026-10-19). Contador de FPS en el HUD (abajo a
 la derecha; `ArgenTruck.FPS 0` lo apaga). Sigue: **rendimiento** (~54 cuadros/s con 7 regiones;
-juntar los `AFieldDressing`, perfilar) y prueba de cocinado; después la 7.0.2.
-Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real).
+juntar los `AFieldDressing`, perfilar) y prueba de cocinado. Un solo mapa para todo el país, con el
+marco de Buenos Aires (D-055). 7.0.2 Corredor del Paraná (RN 9 Escobar - San Nicolás, RN 12 Zárate -
+Brazo Largo) armada con la cola `702_parana` (2026-10-20); revisada por script, pendiente de probar.
+Camión del juego (D-057): un "1114 trompudo" sin marcas con caja cerealera y acoplado de 3 ejes con
+lanza articulada (BP_Truck1114 + BP_Acoplado), ya puesto en L_Proto_Depot y L_BuenosAires; probado
+por script, pendiente de probar jugando.
+Estaciones de servicio en Unreal (D-058): BP_GasStation_* (9) con surtidores y caja de cada marca; 3 de
+prueba en L_Proto_Depot. En L_BuenosAires (D-059): 84 en sus lugares reales de OSM (las de ruta; las de
+ciudad no entran), modelos variados; pendiente de probar jugando.
+Noche más clara (luna 0,345 lux, nubes de noche apagadas, exposición mínima 0) y cielo estrellado que gira con la hora (D-061); revisado con
+capturas, pendiente de probar jugando.
+Fase 8 — tránsito con IA propia (D-062, plan en docs/TRAFFIC.md, aprobado 2026-10-20) en `fase-8/transito`: T0 (red de
+carriles de las 9 regiones, con cruces preparados para semáforos) revisada por el usuario. T1 (un vehículo sigue su carril a la
+velocidad del art. 51, frena antes de las curvas, elige en los cruces) validada por el usuario. T2 (sigue al de adelante con IDM y
+se detiene detrás del camión del jugador) validada por el usuario. T3 (aparece y desaparece solo alrededor del jugador, por vía,
+hora y ruta; nunca a la vista) probada por script (`simulate_traffic_ring.py` OK) y medida (~1 ms, 5-7 cuadros/s); pendiente
+de probar jugando. Primer modelo de verdad: camioneta PICKUP_01 (STL descargado por el usuario, sin marcas, gris; licencia
+PENDIENTE de confirmar), pendiente de probar jugando. T5 (cruces: ceder el paso por prioridad y por la derecha, no bloquear el cruce, 30 km/h en
+cruces de pueblo) probada por script (`simulate_traffic_junction.py`); trabas ocasionales: las revisa el usuario jugando.
+Hallazgo: huecos sin calle entre regiones (RN 188 a 437 m de la RN 188 oeste, RN 7 a 2,8 km): ver D-062.
+Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
+estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,
+con minimercado transitable y sockets para surtidores y caja; scripts revisados con planos, pendiente
+correr Blender e importar a Unreal.
 Actualizar esta sección y docs/ROADMAP.md al cerrar cada etapa.

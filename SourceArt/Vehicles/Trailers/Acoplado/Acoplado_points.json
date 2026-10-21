@@ -1,0 +1,112 @@
+{
+  "_comentario": "Generado por Tools/Blender/make_acoplado.py. cm, ejes de Unreal (izquierda = -Y).",
+  "body": {
+    "length_cm": 875.0,
+    "height_cm": 315.2,
+    "min_z_cm": 0.0,
+    "bones": {
+      "root": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "wheel_2l": [
+        -520.0,
+        -90.0,
+        50.9
+      ],
+      "wheel_2r": [
+        -520.0,
+        90.0,
+        50.9
+      ],
+      "wheel_3l": [
+        -655.0,
+        -90.0,
+        50.9
+      ],
+      "wheel_3r": [
+        -655.0,
+        90.0,
+        50.9
+      ]
+    }
+  },
+  "dolly": {
+    "length_cm": 312.0,
+    "height_cm": 119.0,
+    "min_z_cm": 0.0,
+    "bones": {
+      "root": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "wheel_1l": [
+        0.0,
+        -90.0,
+        50.9
+      ],
+      "wheel_1r": [
+        0.0,
+        90.0,
+        50.9
+      ],
+      "drawbar": [
+        77.0,
+        -0.0,
+        66.0
+      ]
+    }
+  },
+  "wheel_radius_cm": 50.9,
+  "dual_width_cm": 56.0,
+  "turntable": [
+    0.0,
+    -0.0,
+    118.0
+  ],
+  "drawbar_eye": [
+    230.0,
+    -0.0,
+    66.0
+  ],
+  "body_box": {
+    "center": [
+      -338.0,
+      -0.0,
+      207.0
+    ],
+    "size": [
+      866.0,
+      258.0,
+      210.0
+    ]
+  },
+  "dolly_box": {
+    "center": [
+      2.5,
+      -0.0,
+      75.0
+    ],
+    "size": [
+      155.0,
+      240.0,
+      80.0
+    ]
+  },
+  "lamps": {
+    "rear_x": -771.5,
+    "rear_z": 87.5,
+    "front_x": 98.0,
+    "top_z": 280.0,
+    "half_width": 125.0,
+    "side_x": [
+      60.0,
+      -150.0,
+      -360.0,
+      -580.0,
+      -750.0
+    ]
+  }
+}

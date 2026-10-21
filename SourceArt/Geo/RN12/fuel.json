@@ -1,0 +1,6 @@
+{
+ "_comment": "Estaciones de servicio (build_fuel.py, D-059). x/y/z en metros del marco; unreal_yaw = giro del actor BP_GasStation_<variant>; lot = planta del lote.",
+ "source": "OpenStreetMap amenity=fuel (© colaboradores de OpenStreetMap, ODbL)",
+ "stations": [],
+ "skipped": {}
+}

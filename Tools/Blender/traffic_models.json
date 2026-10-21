@@ -1,0 +1,59 @@
+{
+  "_comentario": [
+    "Modelos DESCARGADOS para el tránsito (Fase 8, D-062) que procesa Tools/Blender/import_traffic_model.py.",
+    "Coordenadas en las UNIDADES DEL ARCHIVO ORIGINAL (las del STL; ver 'unit_m'), antes de girarlo.",
+    "delete: piezas sueltas que quedan ENTERAS dentro de una caja se borran (logos, letras, parrilla de marca);",
+    "        'max_size' = solo las más chicas que eso (letras). Regla 7: sin marcas ni logos.",
+    "wheel_logo: en el centro de cada rueda, las piezas chicas y muy detalladas (el logo de la taza) se borran.",
+    "classes: a qué material va cada pieza (la primera regla que coincide); lo demás es pintura.",
+    "grille: parrilla genérica nueva (panel negro + barras horizontales) donde estaba la de la marca.",
+    "replace: piezas con texto GRABADO (no suelto): se borran y en su lugar va una caja lisa ('with') de esa clase.",
+    "Colores en hexadecimal sRGB. Ejemplo: paint '#8A8D91' = gris."
+  ],
+  "models": {
+    "PICKUP_01": {
+      "_origen": "STL descargado por el usuario (camioneta doble cabina); licencia: PENDIENTE de confirmar",
+      "source": "Saved/Previews/Vehicles/2022+Toyota+Hilux+GR.stl",
+      "unit_m": 0.0254,
+      "front": "-Y",
+      "kind": "Pickup",
+      "delete": [
+        {"why": "parrilla de la marca (con su logo y letras)", "box": [[19.0, -1.0, 26.5], [62.5, 10.0, 43.0]]},
+        {"why": "letras de la compuerta", "box": [[36.0, 207.2, 47.7], [45.2, 207.9, 49.6]]},
+        {"why": "letras del guardabarros delantero izquierdo", "box": [[0.0, 19.5, 40.2], [10.5, 24.0, 41.4]], "max_size": 1.5},
+        {"why": "letras del guardabarros delantero derecho", "box": [[70.5, 19.5, 40.2], [82.0, 24.0, 41.4]], "max_size": 1.5},
+        {"why": "letras de la esquina trasera izquierda", "box": [[0.0, 198.5, 35.7], [8.5, 201.8, 36.6]], "max_size": 1.0},
+        {"why": "letras de la esquina trasera derecha", "box": [[72.5, 198.5, 35.7], [82.0, 201.8, 36.6]], "max_size": 1.0},
+        {"why": "marca en la compuerta (al lado de la óptica)", "box": [[60.0, 206.0, 46.7], [66.5, 207.0, 48.1]], "max_size": 1.5}
+      ],
+      "replace": [
+        {"why": "barreros traseros con el nombre grabado", "box": [[4.5, 177.5, 9.5], [19.5, 182.0, 29.5]], "with": [[5.4, 178.9, 10.2], [18.4, 180.5, 28.8]], "class": "trim"},
+        {"why": "barreros traseros con el nombre grabado", "box": [[62.0, 177.5, 9.5], [77.0, 182.0, 29.5]], "with": [[62.8, 178.9, 10.2], [75.8, 180.5, 28.8]], "class": "trim"},
+        {"why": "barreros delanteros con el nombre grabado", "box": [[4.5, 52.5, 9.5], [19.5, 57.5, 27.5]], "with": [[5.4, 54.2, 10.2], [18.4, 55.8, 26.8]], "class": "trim"},
+        {"why": "barreros delanteros con el nombre grabado", "box": [[62.0, 52.5, 9.5], [77.0, 57.5, 27.5]], "with": [[62.8, 54.2, 10.2], [75.8, 55.8, 26.8]], "class": "trim"}
+      ],
+      "wheels": {"centers_y": [39.19, 162.17], "center_z": 15.16, "radius": 15.5, "inner_x": [17.0, 64.2], "tire_min_size": 26.0},
+      "wheel_logo": {"radius": 2.0, "max_size": 2.5, "min_faces": 500},
+      "grille": {"x": [21.8, 59.4], "z": [26.6, 41.4], "y_front": 3.4, "depth": 3.2, "slats": 4},
+      "classes": [
+        {"class": "glass", "why": "parabrisas", "box": [[10.0, 48.0, 46.0], [71.5, 80.0, 67.5]], "min_faces": 800},
+        {"class": "glass", "why": "luneta", "box": [[13.0, 138.0, 54.0], [68.5, 141.5, 69.0]]},
+        {"class": "glass", "why": "ventanillas", "box": [[0.0, 59.0, 46.0], [16.0, 136.0, 69.0]], "max_faces": 300, "min_dy": 20.0},
+        {"class": "glass", "why": "ventanillas", "box": [[65.0, 59.0, 46.0], [82.0, 136.0, 69.0]], "max_faces": 300, "min_dy": 20.0},
+        {"class": "trim", "why": "marcos de las ventanillas y parantes", "box": [[0.0, 59.0, 46.0], [16.0, 136.0, 69.0]]},
+        {"class": "trim", "why": "marcos de las ventanillas y parantes", "box": [[65.0, 59.0, 46.0], [82.0, 136.0, 69.0]]},
+        {"class": "light_front", "why": "faros", "box": [[0.0, -1.0, 34.0], [21.0, 16.0, 47.0]]},
+        {"class": "light_front", "why": "faros", "box": [[60.2, -1.0, 34.0], [82.0, 16.0, 47.0]]},
+        {"class": "light_front", "why": "antinieblas", "box": [[0.0, -1.0, 19.0], [22.0, 12.0, 28.0]], "max_size": 8.0},
+        {"class": "light_front", "why": "antinieblas", "box": [[59.0, -1.0, 19.0], [82.0, 12.0, 28.0]], "max_size": 8.0},
+        {"class": "light_rear", "why": "ópticas traseras", "box": [[0.0, 196.0, 33.0], [16.0, 210.0, 52.0]]},
+        {"class": "light_rear", "why": "ópticas traseras", "box": [[65.0, 196.0, 33.0], [82.0, 210.0, 52.0]]},
+        {"class": "trim", "why": "partes bajas de plástico (paragolpes, estribos, barreros)", "below_z": 21.0}
+      ],
+      "colors": {
+        "paint": "#8A8D91", "trim": "#1B1C1E", "glass": "#101418", "light_front": "#E6E6DE",
+        "light_rear": "#A3150F", "rubber": "#161616", "metal": "#3C3F42", "grille": "#141516", "slat": "#3A3D41"
+      }
+    }
+  }
+}

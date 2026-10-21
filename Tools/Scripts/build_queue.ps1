@@ -60,8 +60,12 @@ function Stop-Mine([System.Diagnostics.Process]$proc) {
 
 # Un paso del pipeline (Python en WSL). Ejemplo: Run-Pipeline "build_water" "rn8_pilar_pergamino".
 function Run-Pipeline([string]$step, [string]$region) {
-    $cmd = "cd '$LinuxRoot' && Tools/GeoPipeline/run.sh $step.py --region $region"
-    $output = & wsl.exe -e bash -lc $cmd 2>&1
+    # stderr se junta con la salida DENTRO de bash ("2>&1" en el comando): en Windows PowerShell,
+    # una línea en stderr de un programa (un aviso, un traceback) con ErrorActionPreference = Stop
+    # mata el armador en el acto, sin dejar rastro (le pasó a la cola 702_parana el 2026-10-20).
+    $ErrorActionPreference = "Continue"
+    $cmd = "cd '$LinuxRoot' && Tools/GeoPipeline/run.sh $step.py --region $region 2>&1"
+    $output = & wsl.exe -e bash -lc $cmd
     $code = $LASTEXITCODE
     $output | ForEach-Object { Add-Content -Path $LogFile -Value "    $_" -Encoding UTF8 }
     return ($code -eq 0)

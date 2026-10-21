@@ -65,6 +65,13 @@ struct FVehicleLampDef
 	UPROPERTY(EditAnywhere, Category="Luz")
 	FVector Size = FVector(2.f, 10.f, 10.f);
 
+	/**
+	 * Forma propia de este vidrio (vacío = la del Spec, LampMesh). Misma convención que el cubo de
+	 * Unreal: 100 cm de lado centrado. Ejemplo: SM_LampRound para los faros redondos del 1114.
+	 */
+	UPROPERTY(EditAnywhere, Category="Luz")
+	TObjectPtr<UStaticMesh> Mesh;
+
 	/** Color de la luz (y del vidrio). Ejemplo: guiño ámbar (1, 0,45, 0,02). */
 	UPROPERTY(EditAnywhere, Category="Luz")
 	FLinearColor Color = FLinearColor::White;

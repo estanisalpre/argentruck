@@ -75,7 +75,7 @@ void AGateGuard::Interact_Implementation(APawn* InstigatorPawn, UPrimitiveCompon
 	if (Job.Stage != EJobStage::InTransit || !Trailer || !Trailer->IsCoupled()
 		|| FVector::Dist2D(Trailer->GetActorLocation(), GetActorLocation()) > MaxTrailerDistance)
 	{
-		Say(NSLOCTEXT("GateGuard", "BringTrailer", "Seguridad: ¿Y la carga? Traé el semi hasta la entrada y hablamos."));
+		Say(NSLOCTEXT("GateGuard", "BringTrailer", "Seguridad: ¿Y la carga? Traela hasta la entrada y hablamos."));
 		return;
 	}
 

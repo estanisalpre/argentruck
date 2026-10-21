@@ -4,6 +4,7 @@
 // Ejemplo: Kinds = [maíz (peso 3, hileras cada 70 cm), soja (peso 3), trigo (2), girasol (2),
 // colza (0,5), potrero (1,5, sin plantas), rastrojo (1, sin plantas)] -> de cada 13 lotes, unos
 // 3 de maíz. El material del suelo toma de acá los mismos pesos, colores y surcos.
+// Calidad gráfica (D-060): cuánto se planta, hasta dónde y con qué sombras, en Qualities.
 
 #pragma once
 
@@ -70,6 +71,38 @@ struct FFieldPlant
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Planta", meta=(ClampMin="0.05"))
 	float ScaleMax = 1.4f;
+};
+
+/**
+ * Cuánto campo se arma según la CALIDAD GRÁFICA (D-060): Bajo, Medio, Alto, Épico. La elige la
+ * calidad de vegetación de Unreal (sg.FoliageQuality, o el comando ArgenTruck.Calidad 0..3).
+ * Ejemplo: Bajo = cultivos hasta 90 m, sin sombras, la mitad de los yuyos; Épico = 180 m y sombras a 60 m.
+ */
+USTRUCT(BlueprintType)
+struct FFieldQuality
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Calidad")
+	FString Name;
+
+	/** Hasta dónde hay cultivos en 3D (m); más lejos, el suelo pintado con las hileras. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Calidad", meta=(ClampMin="30"))
+	float CropRadiusM = 150.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Calidad", meta=(ClampMin="20"))
+	float WeedRadiusM = 120.f;
+
+	/** Multiplica la cantidad de yuyos. Ejemplo: 0,5 = la mitad. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Calidad", meta=(ClampMin="0"))
+	float WeedDensity = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Calidad", meta=(ClampMin="100"))
+	float ClusterRadiusM = 2000.f;
+
+	/** Las plantas proyectan sombra solo hasta acá (m); 0 = nunca. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Calidad", meta=(ClampMin="0"))
+	float ShadowRadiusM = 40.f;
 };
 
 UCLASS(BlueprintType)
@@ -141,7 +174,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Generación", meta=(ClampMin="1"))
 	int32 TilesPerFrame = 4;
 
-	/** Las plantas proyectan sombra (más lindo, más caro). */
+	/** Las plantas proyectan sombra (más lindo, más caro). Con Qualities, manda ShadowRadiusM. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Generación")
 	bool bCastShadows = true;
+
+	/** Baldosas que se calculan a la vez en otros hilos del procesador (D-060). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Generación", meta=(ClampMin="1"))
+	int32 MaxJobs = 6;
+
+	/**
+	 * Calidad gráfica: 4 niveles (0 Bajo, 1 Medio, 2 Alto, 3 Épico). Vacío = los radios de arriba.
+	 * Con niveles, CropRadiusM / WeedRadiusM / ClusterRadiusM / bCastShadows de arriba no se usan.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Calidad")
+	TArray<FFieldQuality> Qualities;
 };

@@ -66,7 +66,22 @@ Datos: © colaboradores de OpenStreetMap (ODbL); mojones: Vialidad Nacional (dat
 - 184 lagunas, lagos y represas; 62 tramos de ríos, arroyos y canales (58 km).
 - Más grandes: sin nombre (500 ha), sin nombre (261 ha), sin nombre (230 ha), sin nombre (193 ha), sin nombre (170 ha)
 
+## Estaciones de servicio (build_fuel.py)
+
+- En OpenStreetMap: 14 en la región (~2455 en la provincia).
+- Puestas: 8 (BHELL_V3 2, CPF_V1 1, CPF_V2 1, MAXION_V1 1, MAXION_V2 2, MAXION_V3 1).
+- No entraron: 2 (lejos de una ruta armada).
+- No entraron: 4 (pisa otra calle o ruta).
+
 ## Campo (build_fields.py)
 
-- Alambrados: 174 tramos, 247.8 km.
+- Alambrados: 180 tramos, 246.7 km.
 - Zonas cada 10 m (fieldzones.png) y máscara del suelo cada 20 m (fieldmask.png).
+
+## Tránsito (build_lanes.py)
+
+- 1789 tramos, 3553 carriles (642 km de carril), 7283 conectores.
+- Cruces: 836; rotondas (puntos): 49; calles sin salida: 104; entradas/salidas en el borde: 11; continuaciones: 178.
+- Cruces que conviene semaforizar (rutas que se cruzan, cruces físicos): 6.
+- Red principal (de cualquier carril se llega a cualquier otro): 88.2 % del largo; carriles sin salida: 36.
+- Km de carril por categoría: rural 352, semi_motorway 15, urban_avenue 22, urban_street 253.

@@ -203,6 +203,9 @@ física y el desgaste del camión más adelante. Datos: normales 1991-2020 del S
    truenos con la demora del sonido, golpeteo en la chapa en la cabina, ráfagas (D-034, con
    ajustes tras la primera prueba).
 5. (Futuro) Efectos en el camión: piso mojado, viento lateral, desgaste.
+6. **Noche más clara y cielo estrellado** (2026-10-20, pedido del usuario; D-061): luna 0,345 lux, nubes de noche apagadas,
+   exposición mínima EV100 0, estrellas que giran con la hora y se esconden con nubes y de día.
+   Revisado con capturas (`capture_night.py`), pendiente de probar jugando.
 
 ## Luces y limpiaparabrisas (adelantado de la Fase 2, en `fase-6/clima`)
 
@@ -289,7 +292,7 @@ Piloto: RN 8 Pilar → Pergamino (~150 km), franja de terreno de ~2 km por lado 
 
 ### Fase 7.0 — Provincia de Buenos Aires completa (plan aprobado, D-051)
 
-Estado (2026-10-19):
+Estado (2026-10-20):
 - **7.0.0 hecha**, revisada por script, pendiente de probar: marco común, `L_BuenosAires` con
   World Partition, celdas, caminos y pueblos con dueño, agua de OSM, precisión lejos del origen.
 - **7.0.1 Noroeste**: siete regiones en el mismo mapa (RN 8 y RN 8 norte, RN 188 en tres tramos,
@@ -298,9 +301,12 @@ Estado (2026-10-19):
   rehicieron con el armador por etapas (D-053, cola `701_arreglo`: 20 min, sin caídas).
 - **MVP aligerado (D-054, 2026-10-19)**: sin caminos de tierra rurales y agua apoyada en el suelo;
   probado por el usuario en el editor. Contador de FPS en el HUD (`ArgenTruck.FPS`).
-- **Sigue: rendimiento** antes de sumar zonas: ~54 cuadros/s con 7 regiones (80-87 con una);
-  juntar los generadores del campo, perfilar, y prueba de cocinado (tamaño instalado, memoria,
-  cuadros/s). Recién después la 7.0.2.
+- **Un solo mapa para el país (D-055)**: las provincias que vengan se arman en el mismo mapa y con
+  el mismo marco; las rutas se unen solas en la frontera.
+- **7.0.2 Corredor del Paraná** armada (D-055, cola `702_parana`, 2026-10-20; pendiente de probar): RN 9 Escobar - San Nicolás
+  (185 km) y RN 12 Zárate - Brazo Largo, con San Pedro y Ramallo.
+- Pendiente: rendimiento (~54 cuadros/s con 7 regiones; 80-87 con una): juntar los generadores
+  del campo, perfilar, y prueba de cocinado (tamaño instalado, memoria, cuadros/s).
 Detalle en D-051, "Implementación".
 
 Objetivo: toda la provincia (~307.000 km²) manejable a escala 1:1, con lo que ya funciona en la
@@ -384,6 +390,15 @@ Validación de cada zona (como hasta ahora):
 - prueba del usuario en el editor;
 - docs (D-0xx, ROADMAP, CLAUDE.md).
 
+## Camión 1114 con acoplado (D-057, en `fase-7/mundo-real`)
+
+El camión del juego pasa a ser un "1114 trompudo" (sin marcas) con caja cerealera y ACOPLADO de 3
+ejes (tren delantero con plato giratorio y lanza articulada). Armado por código en Blender, física
+de dos cuerpos para el acoplado, interior de cabina, faros redondos, contratos con cargas de
+acoplado y el 1114 puesto en los mapas. Probado por script (`simulate_acoplado.py`); **pendiente de
+probar jugando**: manejo con el acoplado (doblar, retroceder), enganchar/desenganchar con J, la
+cabina por dentro y el guardado.
+
 ## Fase 8 — Vida en la ruta: gameplay sobre el mapa real (después de la Fase 7.0)
 
 Se arma sobre la provincia ya construida; cada etapa se valida antes de la siguiente.
@@ -391,6 +406,15 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    distancias reales (p. ej. Junín - Bahía Blanca, unos 500 km).
 2. **Estaciones de servicio** en sus lugares reales (OSM `amenity=fuel`), con el surtidor y el
    minimercado que ya existen. **Sin marcas reales** (regla 7): nombres y colores propios.
+   Adelantado (D-056, 2026-10-20): 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, armados
+   por código en Blender (`make_gas_stations.py`), con minimercado transitable, caja, cajones y
+   sockets para surtidores. En Unreal (D-058): `AGasStation` arma surtidores, caja y precios en los
+   sockets; 3 de prueba en L_Proto_Depot, probadas por script. Ubicadas en sus lugares reales de OSM
+   (D-059): 84 en las regiones armadas, las de ruta; las de ciudad necesitan un modelo urbano chico
+   (propuesto). D-060: entrada pavimentada, piso de asfalto, canteros verdes, manchas y frenadas (también
+   en las rutas), sin plantas encima; el campo mucho más liviano (tarjetas de lejos, sombras solo cerca,
+   un generador, calidad Bajo a Épico) y los alambrados que faltaban en 6 regiones otra vez puestos.
+   **Pendiente**: probar jugando.
 3. **Paradores, hoteles y lugares para dormir** (OSM `tourism=hotel/motel`, paradores de ruta)
    con el hotel y la cucheta que ya existen.
 4. **Empresas y lugares de carga**: acopios y silos (OSM `man_made=silo`, zonas industriales),
@@ -400,7 +424,15 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    con distancias, plazos y pagos según la ruta real; GPS / ruta sugerida en el mapa M.
 6. **Ruta argentina**: peajes y balanzas donde existen (solo con fuentes argentinas
    verificadas), controles (ficticios, sin estigmatizar: regla 8) y carteles de distancia.
-7. **Después** (fases propias): tráfico, otras provincias, gastos y economía completa.
+7. **Tránsito con IA propia** (plan en [TRAFFIC.md](TRAFFIC.md), D-062, aprobado 2026-10-20; rama `fase-8/transito`).
+   T0 (red de carriles) revisada por el usuario. T1 (un vehículo por su carril a la velocidad de la vía) validada por
+   el usuario. T2 (seguir y frenar, también detrás del jugador) validada por
+   el usuario. T3 (aparecer y desaparecer solos) y el primer modelo (camioneta) validados. T5 (cruces: ceder el paso,
+   prioridad, no bloquear el cruce) probada por script, pendiente de probar jugando.
+   **Pendiente aparte**: huecos sin calle entre regiones vecinas (RN 188 / RN 188 oeste 437 m, RN 7 / RN 7 oeste 2,8 km):
+   revisar el pipeline (quién es dueño de esos tramos) y rearmar. Motos,
+   autos, utilitarios, camionetas, furgones y camiones sobre carriles sacados de `roads.json`; etapas T0 a T10.
+8. **Después** (fases propias): otras provincias, gastos y economía completa.
 
 Pendientes de la Fase 7: confirmar las licencias de datos.gob.ar e IGN; pantalla de créditos
 con las atribuciones (OSM, Copernicus).

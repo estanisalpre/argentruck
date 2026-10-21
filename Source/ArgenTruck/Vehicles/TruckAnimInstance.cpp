@@ -1,5 +1,5 @@
 // TruckAnimInstance.cpp
-// Pose de ruedas, cabina y volante a partir del estado del camión.
+// Pose de ruedas, cabina, volante y lanza del acoplado a partir del estado del vehículo.
 
 #include "Vehicles/TruckAnimInstance.h"
 #include "Animation/AnimNodeBase.h"
@@ -7,6 +7,7 @@
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Vehicles/TruckVehicle.h"
+#include "Vehicles/TrailerDolly.h"
 #include "Vehicles/TrailerVehicle.h"
 
 void FTruckAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -39,6 +40,19 @@ void FTruckAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float Del
 				Offset.Translation = -Wheel->GetSuspensionAxis() * Wheel->GetSuspensionOffset();
 			}
 		}
+	}
+
+	// Tren delantero del acoplado: la lanza gira en su bisagra (cabeceo) para llegar al perno.
+	if (const ATrailerDolly* Dolly = Cast<ATrailerDolly>(Vehicle))
+	{
+		const int32 DrawbarBone = Mesh->GetBoneIndex(Dolly->GetDrawbarBoneName());
+		if (DrawbarBone != INDEX_NONE)
+		{
+			FTruckBoneOffset& Offset = BoneOffsets.AddDefaulted_GetRef();
+			Offset.MeshBoneIndex = DrawbarBone;
+			Offset.Rotation = FRotator(Dolly->GetDrawbarPitch(), 0.f, 0.f).Quaternion();
+		}
+		return;
 	}
 
 	// Semi: patas de apoyo (suben al enganchar).

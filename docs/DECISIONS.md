@@ -1824,3 +1824,494 @@ cuadro más lento de ese medio segundo (muestra los tirones, p. ej. al cargar ce
 verde 45 o más, blanco 30-45, amarillo 20-30, rojo menos de 20. `ArgenTruck.FPS 0` lo apaga.
 Hoy con las 7 regiones: ~54 cuadros/s (con una sola región daba 80-87); sospechoso: los 7
 `AFieldDressing` generando a la vez.
+
+## D-055 · Un solo mapa para el país y 7.0.2 Corredor del Paraná
+**Fecha:** 2026-10-20 · **Estado:** decidido; 7.0.2 armada (cola `702_parana`), pendiente de probar
+
+**Un solo mapa que crece**: cuando se sume otra provincia, se arma en el MISMO mapa
+(`L_BuenosAires`, el nombre puede quedar) y con el MISMO marco (`frames/buenos_aires.json`). Las
+rutas se unen solas en la frontera: son los mismos caminos de OSM en el mismo plano. Sin
+transiciones de escena: World Partition carga celdas alrededor del camión.
+
+**El marco de Buenos Aires sirve para todo el país** (decisión del usuario: es un juego, no hace
+falta más precisión). Lo que se estiran las distancias con la Transversal de Mercator centrada en
+lon −60: Córdoba 0,2 %; Misiones, Jujuy y Ushuaia 0,35 %; Mendoza y oeste de Salta 0,8 %;
+cordillera (Neuquén, Bariloche) 1,1 %. Lo descartado: un marco por provincia (en la frontera las
+rutas llegan giradas 1-2°, kilómetros de diferencia a lo largo del límite) y un marco nacional
+nuevo (había que rearmar todo lo hecho). Pendiente para cuando haga falta: probar física y dibujo
+a ~2.000 km del origen (a 300 km ya se probó).
+
+**7.0.2 Corredor del Paraná** (dos regiones, en este orden):
+- `rn9_escobar_san_nicolas` (id `RN9`, relación OSM 3429120): RN 9 / Panamericana del km 50
+  (Escobar) al 236; el km 237 ya es Santa Fe (Arroyo del Medio) según el contorno de la provincia
+  de `country.json`. 185,3 km, error −0,19 % contra los mojones. Del km 12 al 50 queda para el
+  Gran Buenos Aires (7.0.8). San Nicolás ya es de la RN 188 norte (no se repite).
+- `rn12_zarate_brazo_largo` (id `RN12`, relación 4455835): km 81 (RN 9 en Zárate) a 112; el 113
+  ya es Entre Ríos. La RN 9 ya se queda con 22 de sus 30 km (los suma al conectar sus pedazos
+  sueltos): esta región aporta el resto, y el terreno, el agua y el campo del Delta. Su informe
+  dice "FUERA DE TOLERANCIA" (+1,7 %) por los mojones de Vialidad de esa ruta, mal espaciados (de
+  730 a 1.300 m en línea recta entre mojones consecutivos), no por la ruta.
+
+**Pueblos lejos de la ruta** (`"include"` en `towns` de la región): San Pedro y Ramallo están
+sobre el Paraná, a 10-12 km de la autopista (el corte normal es 8 km) y son los puertos del
+corredor. Entran por nombre, hasta 20 km. Arreglado de paso: el informe y la imagen de control
+decían "RN 8" en cualquier región.
+
+**Arreglos del armador en esta corrida**: se cortaba en silencio al empezar un paso del pipeline
+(dos veces). Causa: en Windows PowerShell, con `ErrorActionPreference = Stop`, cualquier línea que
+el paso escribe en stderr (avisos de Python, un traceback) mata el script. Ahora stderr se junta
+dentro de bash y esa función sigue ante errores; el paso fallido queda anotado y se reintenta.
+`build_queue.sh` lanza el armador por WMI (`build_queue_launch.ps1`): queda suelto de la terminal.
+`build_towns.py` ya no se cae en una región sin pueblos (la RN 12: islas y puentes).
+
+**Cola para armar de cero**: `buenos_aires_noroeste.json` pasa a ser `Tools/BuildQueue/buenos_aires.json`
+(las 9 regiones, en el orden en que se armaron). Cada zona nueva se agrega al final.
+
+**Resultado de `702_parana`** (2026-10-20): las dos regiones armadas sin fallas (RN 9: 158.318
+casas en 108 mallas; río Paraná de las Palmas como agua, 1.408 ha en la región). Prueba de la
+provincia 3/5: los mojones de la RN 9 y la RN 12 están, la carga y descarga por celdas anda; las dos
+que fallan son por la partida del usuario (camión a 4,8 m del suelo, en la laguna), igual que antes de
+sumar las regiones. Pendiente de probar por el usuario.
+
+## D-056 · Estaciones de servicio de marca (CPF, Maxion, Bhell), armadas en Blender por código
+**Fecha:** 2026-10-20 · **Estado:** scripts escritos y revisados sin Blender (planos de control);
+pendiente de correr Blender, importar a Unreal y probar
+
+**Qué**: 3 marcas FICTICIAS con 3 modelos cada una, tomados de fotos de referencia del usuario
+(`Saved/Previews/screenshots/gas_stations/`). De las marcas reales solo se toman los colores y la
+forma general; nombres, logos y textos son propios (regla 7):
+- **CPF** (azul, como YPF): V1 techos-nube con borde LED y cielorraso de madera; V2 techo oscuro
+  con franja LED y tiras de luz; V3 la clásica de ruta, techo blanco con carteles en las esquinas.
+  Logo: rectángulo azul redondeado, "CPF" en blanco y una rayita celeste.
+- **Maxion** (magenta, como Axion): V1 techo blanco de bordes redondos; V2 el techo baja curvo al
+  piso en las dos puntas; V3 en una sola. Logo: círculo magenta con una X blanca despareja.
+- **Bhell** (amarillo y rojo, como Shell): V1 frente amarillo con franja roja; V2 frente que
+  brilla; V3 playa larga de ruta (12 surtidores, columnas rojas). Logo: círculo rojo con centro
+  amarillo y una B (no la concha).
+El minimercado es el mismo "autoservicio" para las tres (foto del usuario), con los colores de
+cada una: frente vidriado con la **puerta corrediza abierta** (se entra caminando), fachada blanca
+con círculos, nombre ("CPF Mercado", etc.) y adentro piso, cielorraso de listones, heladeras,
+góndolas, mesas, baños, pantallas del menú, barra de café y la caja.
+
+**Cómo** (decisiones):
+- **Todo por código** (`Tools/Blender/make_gas_stations.py` + `gas_station_kit.py`), como la mula
+  y los cultivos: se puede rehacer, cambiar y versionar. Colores y medidas en
+  `Tools/Blender/gas_stations.json` (regla 6). Color en los vértices y 4 materiales genéricos
+  (`M_GS_Paint`, `M_GS_Metal`, `M_GS_Glass`, `M_GS_Emissive`), como el campo (D-050).
+- **Geometría separada de la funcionalidad**: la estación (`SM_GS_<ID>`) no trae los surtidores ni
+  la caja; trae **sockets** (`Pump_NN`, `ShopCounter`, `ShopVendor`, `ShopDoor`, `PriceSign`,
+  `CarStall_NN`, `TruckStall_NN`) y las piezas van en los Blueprints que ya cobran y venden
+  (Fase 5): `SM_GS_<Marca>_Island` y `_Dispenser` en `BP_FuelPump`, `_Counter` en
+  `BP_ShopCounter`. Así el surtidor de una estación nueva anda sin código nuevo.
+- **Vidrios en malla aparte** (`SM_GS_<ID>_Glass`): son transparentes y Nanite no los admite.
+- **Colisión simple a mano** (cajas `UCX_`): paredes, vidrios (con el hueco de la puerta), muebles,
+  columnas, islas, patas curvas (una caja por tramo). No colisión compleja (D-046).
+- **Medidas de camión**: techos de 5,8 a 6,6 m libres; islas a lo largo de la ruta (X) cada 8 m
+  (carriles de 6,5 m entre islas); patas de Maxion sobre la línea de las islas (no tapan carriles);
+  cajones de camión de 4,2 x 22 m en un costado, cajones de auto de 2,6 x 5 m de frente al
+  minimercado, senda peatonal frente a la puerta. Origen = medio del frente del lote: se apoya
+  al borde de la ruta.
+- **Lado del vendedor**: Blender → Unreal invierte el eje Y. El mostrador se modela con el
+  cliente en +Y de Blender (−Y en Unreal) y el vendedor del otro lado (donde `AShopCounter` lo
+  pone), y la estación lo gira 180°. Por las dudas, `ShopVendor` marca dónde tiene que quedar el
+  vendedor: el script de Unreal puede verificar la orientación con ese socket.
+- **Para usar en Blender**: `SourceArt/GasStations/GasStations.blend` trae cada estación como
+  **asset** (colección `GS_<ID>`, ya armada con sus surtidores y la caja); Asset Browser →
+  arrastrar a la escena. La colección "Vitrina" las muestra todas juntas.
+
+**Revisado sin Blender** (el usuario pidió no correrlo mientras se armaban regiones): el script se
+corrió con módulos de Blender de imitación (Python puro) y se dibujaron planta, alzado e interior
+de cada estación: sin errores, sin avisos de distribución (nada fuera del lote, cajones sin pisar el
+techo, columnas bajo el techo), de 16.000 a 28.000 triángulos por estación sin contar las letras.
+Lo que NO se probó: las letras (fuente de Blender), los materiales, la exportación FBX y los sockets
+en Unreal.
+
+**Pendiente**: correr Blender (`blender.sh ... --renders`), mirar los renders, importar a Unreal
+(script nuevo: mallas, materiales, BP por marca, actor de estación que pone surtidores y caja en los
+sockets) y probar cargar gasoil y comprar en una de cada marca. Después, la Fase 8.2: ubicarlas en
+las estaciones reales de OSM.
+
+## D-057 · El camión del juego: un "1114 trompudo" con acoplado de 3 ejes
+**Fecha:** 2026-10-20 · **Estado:** armado y probado por script; pendiente de probar jugando
+
+**Pedido del usuario**: reemplazar el camión mula (tractor con semi) por un camión como el
+Mercedes-Benz L-1114 de la foto (`Saved/Previews/screenshots/trucks/`), con su acoplado, sin marcas
+ni logos, y con la lanza del acoplado que se articula al doblar.
+
+**Datos reales** (ficha del L/LS/LK 1114 en el blog [Camión Argentino](https://camionargentino.blogspot.com/2012/05/mercedes-benz-lls-1114.html),
+que coincide con la de Wikipedia del LO 1114 en motor y distancias entre ejes): motor OM 352,
+6 cilindros, 5.675 cm³, 130 CV DIN a 2800 rpm, 37 kgm DIN (363 Nm) a 2000 rpm; caja de 5 marchas
+6,08 / 4,78 / 2,75 / 1,66 / 1,00; versión /48 con 4,83 m entre ejes y 7,5 m de largo; ancho
+2,30 m, alto 2,51 m, trochas 1,92 / 1,746 m, chasis a 0,839 m, cubiertas 9.00-20, tanque de 140 L.
+No se encontraron con fuente: tara, pesos por eje, relación de la marcha atrás ni relación final
+confirmada (el diferencial de dos velocidades da velocidades de la ficha que no cierran entre sí):
+se eligieron valores razonables (5,2 t; marcha atrás 6,5; final 6,0 -> ~90 km/h en 5ta) y quedan en
+`DA_Truck_1114` para ajustar. El acoplado (3 ejes, caja de 8,6 m, lona) usa medidas típicas, no de
+un fabricante: no se encontró una ficha confiable de plato y lanza.
+
+**Cómo funciona un acoplado (y cómo se simula)**: la caja se apoya atrás en el tándem y adelante en
+el TREN DELANTERO a través de un PLATO GIRATORIO (aro de bolas: gira solo en planta). La LANZA sale
+del tren delantero, se articula arriba/abajo en una bisagra y su OJO entra en el perno del camión.
+Al doblar, el camión tira de la lanza hacia el costado; la lanza y el eje delantero giran juntos y
+la caja los sigue. Chaos no articula cuerpos dentro de un mismo vehículo, así que son DOS:
+- `ATrailerVehicle` con `DollyClass` (BP_Acoplado: caja + tándem) crea al empezar su
+  `ATrailerDolly` (BP_AcopladoDolly: eje + aro de abajo + lanza) en el MISMO origen (el piso bajo el
+  centro del plato) y los une con una articulación: giro en planta libre hasta ±60°, cabeceo e
+  inclinación casi trabados (1°), sin choque entre ellos.
+- El camión engancha el OJO de la lanza (`GetCouplingPoint`) con la misma articulación que la quinta
+  rueda (giro libre, cabeceo ±30°, inclinación ±10°) más un JUEGO VERTICAL de ±40 cm
+  (`HitchVerticalPlay`): la lanza no carga peso y sube o baja con la altura del perno. El ángulo
+  de la lanza es solo visual (hueso "drawbar", lo calcula el tren delantero hacia el perno).
+- La "tijera" se mide entre el camión y la LANZA (80°). Los frenos van a la caja y al tren delantero.
+- La colisión del tren delantero es solo el eje y el plato: la lanza no choca con el camión.
+
+**Camión**: `Tools/Blender/make_truck_1114.py` (+ `vehicle_shapes.py`: trompa y guardabarros con
+cortes redondeados, paneles en ángulo, tapizado a cuadritos). Mismos huesos que la mula (el código
+del camión no cambia). La cabina es HUECA (paneles con espesor) para ver el interior desde el
+asiento: tablero oscuro con 3 relojes, consola con perillas, volante de 3 rayos sin logo, palanca
+larga, asientos con tela de 4 colores (como la foto del interior). Emblema propio en la parrilla
+(aro con una barra). Faros REDONDOS: nueva forma por luz (`FVehicleLampDef::Mesh` = SM_LampRound).
+Limpiaparabrisas colgados de arriba del parabrisas; el vidrio sabe dónde empieza el parabrisas por
+parámetro (`WindshieldMinX`, MI_Glass_Truck1114). Blender escribe `*_points.json` con todas las
+medidas y puntos ya en ejes de Unreal: los scripts de Unreal los leen (una sola fuente de verdad).
+
+**Acoplado propio del camión**: `ATruckVehicle::StartingTrailer` (en el mapa). Partida nueva: aparece
+enganchado y derecho detrás. La partida (versión 8) guarda dónde quedó y si iba enganchado; al
+cargarla, enganchado = derecho detrás del camión (`PlaceTrailerBehind`), suelto = donde quedó. Una
+partida vieja (sin ese dato) lo engancha detrás. Lo mismo para el semi/acoplado de un trabajo.
+
+**Trabajos**: los contratos usan `BP_Acoplado` y se bajaron las cargas a lo que entra en un acoplado
+de 3 ejes (yerba 15 t, cemento 18 t, alimentos 12 t; bultos en proporción; la paga no cambió). Los
+textos dicen "semi" o "acoplado" según lo enganchado (`KindName`).
+
+**Mapas**: `replace_truck_1114.py` cambia la mula por el 1114 + acoplado en L_Proto_Depot y en
+L_BuenosAires (mismo lugar); `setup_region.py` ya pone el 1114 con su acoplado al armar de cero
+(`truck_place_tools.py`). La mula queda (las pruebas viejas `simulate_*` la usan).
+
+**Para regenerar**: `blender.sh make_truck_1114.py` y `make_acoplado.py`, después
+`Tools/Scripts/rebuild_1114.sh --reset`. Prueba sin jugar: `simulate_acoplado.py --gui-tick`.
+
+## D-058 · Estaciones de servicio en Unreal: actor AGasStation y surtidores/caja por marca
+**Fecha:** 2026-10-20 · **Estado:** armado y probado por script en L_Proto_Depot; pendiente de
+probar jugando y de ubicarlas en el mapa real
+
+**Qué**: las 9 estaciones de D-056 ya están en Unreal y funcionan con lo de la Fase 5 (cargar
+gasoil con el playero, comprar en la caja):
+- `AGasStation` (C++, `Gameplay/Economy/`): la malla de la estación + vidrios. En sus sockets crea
+  (en el editor y al jugar, como "child actors") un `BP_FuelPump_<Marca>` por cada `Pump_NN` y el
+  `BP_ShopCounter_<Marca>` en `ShopCounter`, girado para que el vendedor quede del lado del socket
+  `ShopVendor`. En el tótem escribe el precio del litro (el del surtidor de la marca) en la fila
+  DIÉSEL (`PriceDigits_<fila>_<cara>`); las otras filas muestran rayas (el juego vende solo gasoil).
+- `BP_FuelPump_<Marca>` / `BP_ShopCounter_<Marca>` (hijos de los de la Fase 5): isla, surtidor y
+  mostrador de la marca. `BP_GasStation_<ID>` (9): cada estación con su marca.
+- Materiales `M_GS_*` con el color en los vértices; `M_GS_Emissive` brilla ("Glow" = 3).
+- Prueba en `L_Proto_Depot` (carpeta GasStations): CPF_V1 (x = -500 m, al norte), MAXION_V1 (x = -500 m,
+  al sur) y BHELL_V3 (x = 700 m, al norte), sobre la ruta de pruebas.
+
+**Problemas encontrados y cómo se resolvieron**:
+- La importación de FBX de Unreal 5.8 (Interchange) NO trae las colisiones `UCX_` y agrega sockets
+  propios con otros nombres (aparecían surtidores repetidos y en lugares raros). Ahora Blender escribe
+  junto a cada FBX un `<malla>.mesh.json` con las cajas de colisión y los sockets ya en ejes de Unreal,
+  y `setup_gas_stations.py` los aplica: borra TODOS los sockets (`VehicleSetupLibrary.
+  RemoveAllStaticMeshSockets`, Python no puede) y pone los del JSON. Colisión simple también para los
+  rayos (las ruedas apoyan en el playón liso, sin la trampa del fallback de Nanite, D-046).
+- Con Nanite, logos, letras y pantallas se veían como triángulos rotos (la versión simplificada se come
+  los detalles chicos). Las estaciones van SIN Nanite (~50.000 triángulos cada una). El FBX sale además
+  en triángulos (`use_triangles`).
+- La primera sesión del editor después de cambiar las mallas, la colisión todavía no está lista (la
+  prueba falló una vez por eso; en la siguiente, todo OK).
+
+**Probado por script** (`capture_gas_stations.py`): en las 3 estaciones, surtidores justos (6, 6 y 12),
+una caja, precio "$ 1.500" en el cartel, el piso del playón y las paredes del minimercado con
+colisión, y la puerta abierta deja pasar. Capturas de día y de noche, tótem, surtidor e interior.
+
+**Pendiente**: probar jugando (cargar gasoil en un surtidor de marca, comprar en la caja, entrar al
+minimercado). Después, la Fase 8.2: ubicarlas en las estaciones reales de OSM (`amenity=fuel`) del mapa
+de la provincia.
+
+## D-059 · Estaciones de servicio en sus lugares reales (OpenStreetMap)
+**Fecha:** 2026-10-20 · **Estado:** armado (cola `fuel_buenos_aires`); pendiente de probar jugando
+
+**Pedido del usuario**: poner estaciones donde están en la realidad, al menos en Buenos Aires, con
+los 3 modelos del juego variados; la marca real no importa, solo la posición.
+
+**De dónde**: OpenStreetMap, `amenity=fuel` (nodos y áreas), de la misma foto de OSM que usa el
+resto del pipeline (`argentina-261014.osm.pbf`, ODbL). En la Argentina hay ~6.000; en la provincia,
+~2.450; en las 9 regiones armadas, 305.
+
+**Cómo** (`Tools/GeoPipeline/build_fuel.py`, un paso más del pipeline, después de build_water y antes
+de build_fields; salida `SourceArt/Geo/<id>/fuel.json` + sección en report.md):
+1. Cada estación la arma la región dueña de su celda de 2 km (como los pueblos, D-051).
+2. El tramo de ruta más cercano (autopista a terciaria) a menos de 150 m; el frente del lote va al
+   borde de la calzada (+2 m), del lado donde está la estación, alineado con la ruta (o la colectora).
+3. Los 9 modelos en un orden sorteado POR ESTACIÓN (siempre el mismo para la misma estación de OSM:
+   variadas y repetibles), cada uno corrido hasta ±60 m a lo largo de la ruta (muchas están en un
+   cruce). Queda el primero cuyo lote no pisa otra calle, manzanas, edificios, casas, agua ni otro
+   lote, y con el suelo por debajo del playón (que va a la altura de la ruta) y no más de 2,4 m.
+4. `build_fields.py` saca alambrados y plantas de adentro de los lotes (como el agua).
+5. Unreal: etapa nueva `fuel` de `setup_region.py` (BP_GasStation_<modelo>, carpeta Regions/<id>/Fuel,
+   carga por celdas). La cola para armar de cero (`buenos_aires.json`) ya la incluye.
+- El playón tiene ahora un faldón de 2,5 m (antes 40 cm): la ruta suele ir sobre un terraplén y el
+  campo queda más bajo.
+
+**Resultado**: 84 estaciones de 305 (RN 7 Luján-Junín 19, RN 9 22, RN 8 14, RN 188 17, RN 7 oeste 8,
+RN 8 norte 4); todos los modelos aparecen. Las que no entran son casi todas de las CIUDADES (esquinas
+de Junín, Pergamino, San Nicolás, Pilar...): un lote de ruta de 90 a 140 m siempre pisa calles. Para
+esas haría falta un modelo URBANO chico (una isla + minimercado en ~35 x 40 m) y sacar las casas
+generadas debajo (build_towns): queda propuesto, no hecho.
+
+## D-060 · Rendimiento del campo, calidad gráfica y estaciones más reales (entrada, asfalto, verde, manchas)
+**Fecha:** 2026-10-20 · **Estado:** hecho y medido por script; pendiente de probar jugando
+
+**Pedido del usuario**: (1) no puede haber cultivos ni plantas encima de una construcción; (2) la
+estación tiene que estar conectada a la ruta (entrada de pavimento); (3) verde decorativo como su foto;
+(4) piso de asfalto con granitos, más clarito; (5) manchas de aceite y frenadas, pocas; y el plan de
+rendimiento de las plantas (A a E): la gran caída de cuadros/s venía de los cultivos, no de las sombras.
+
+**Medir primero** (`Tools/Scripts/bench_field.sh`, Play real con una partida nueva; la del usuario se
+respalda y se devuelve): cámara a 3 m en la banquina de la RN 188 (km 160) quieta y a 90 km/h por 20 s.
+La máquina varía ±8 cuadros/s entre corridas: se compara SOLO dentro de la misma tanda.
+- Antes: 54 (quieto) / 48 (andando) con campo contra 71 / 72 sin campo: el campo costaba 25-35 %.
+- Después (calidad Alto): 83-87 / 82-87 contra 85-96 sin campo en la misma tanda: ~4-8 %.
+
+**Qué se hizo (plan del usuario)**:
+- A. Cultivos más livianos (`make_field_props.py`): la mitad de las hojas, de una cara (material de dos
+  caras `M_Field_Foliage`); y TARJETAS: una foto de costado de la hilera (Blender, PNG con
+  transparencia) en un plano de 4 m + dos planitos cruzados, como LOD1 desde ~60 m (`field_tools.
+  import_crop`; `VehicleSetupLibrary.SetStaticMeshLODScreenSizes`, Python no puede). Más lejos, nada:
+  el suelo del lote ya dibuja las hileras.
+- B. Sombras solo cerca: cada baldosa proyecta sombra si está a menos de ShadowRadiusM (se actualiza al
+  andar). La base de cada planta, más oscura desde el color de los vértices (sin costo).
+- C. Nanite contra LOD clásico: medido en la misma tanda, dan lo mismo (86-90 y 85-87). Se eligió LOD +
+  tarjetas: anda también en placas sin Nanite y se puede bajar por calidad (Bajo: 92-94).
+- D. Las posiciones de cultivos y yuyos se calculan en otros hilos (UE::Tasks, prioridad baja); en el
+  principal quedan los rayos al suelo (cada 10 m). Baldosas de 100 m. UN solo generador para toda la
+  provincia (`FieldDressing_Province`, con los mapas de zonas de las 9 regiones). Instancias simples (ISM)
+  en vez de jerárquicas (algo mejor medido; `ArgenTruck.CampoHISM 1` vuelve a las jerárquicas).
+- E. Calidad gráfica Bajo / Medio / Alto / Épico en `DA_FieldDressing.Qualities` (hasta dónde hay
+  cultivos y yuyos, cuántos yuyos, hasta dónde hay sombras). La elige la calidad de vegetación de Unreal;
+  `ArgenTruck.Calidad 0..3` cambia y guarda la calidad general (para el menú de Steam, más adelante).
+- Pendiente de revisar jugando: quedan tirones de ~45 ms en lugares fijos del recorrido de prueba; no los
+  causa ningún paso del generador (medido). El usuario los revisa jugando (puede ser la prueba).
+
+**Estaciones**:
+- Sin plantas encima: el generador no planta donde el rayo al suelo pega en un actor con la etiqueta
+  "NoPlants" (AGasStation la tiene; sirve para cualquier construcción futura).
+- Entrada pavimentada: franja de asfalto de 3,5 m (apron_depth) del frente del lote hacia la ruta.
+- Piso: `M_GS_Asphalt`, la textura de asfalto con granitos del pack (más clara, x1,6), con UV en planta
+  cada 4 m; bajo el techo de los surtidores sigue el hormigón.
+- Verde: canteros con pasto, arbolitos y arbustos en las dos esquinas del frente y a los costados.
+- Manchas y frenadas (`decal_tools.py`, materiales calculados sin texturas): en cada estación (AGasStation,
+  sorteadas por lugar) una o dos manchas por isla, una en ~1 de cada 3 cajones y una o dos frenadas en la
+  entrada; en las rutas (etapa nueva `decals` de setup_region) una frenada cada ~3 km de ruta principal,
+  manchas sueltas y en algunos cruces. Se dejan de dibujar de lejos.
+- Trampa: un material de decal en Unreal 5.8 se crea poniendo PRIMERO el modo (translúcido) y después el
+  tipo (decal); al revés, compila una vez opaco y avisa "Failed to compile".
+
+**Alambrados que faltaban** (encontrado al armar, 2026-10-20): en 6 de las 9 regiones la etapa `field` ponía
+0 paños de alambrado (también en armados anteriores: mvp_agua, fuel_buenos_aires), al azar. Causa: el
+terreno y las rutas recién cargados por World Partition seguían compilándose en segundo plano y todavía
+no tenían colisión, así que los rayos no encontraban el suelo. `SpawnFenceInstances` ahora espera a que
+termine toda compilación (`FAssetCompilingManager::FinishAllCompilation`), arma la física que falte y
+avisa cuántos postes quedaron sin suelo. Rehecho con la cola `alambrados`: las 9 regiones con alambrado
+(p. ej. RN 188: 21.426 paños, 0 postes sin suelo).
+- Medido otra vez CON alambrados (RN 188, Alto, misma tanda): 83-86 cuadros/s quieto y andando, contra
+  85 sin plantas; peor cuadro 16-34 ms (en esta tanda no aparecieron los de ~45 ms).
+
+## D-061 · Noche más clara y cielo estrellado
+**Fecha:** 2026-10-20 · **Estado:** vigente
+
+**Pedido del usuario:** la noche era demasiado oscura (a las 23:00 la pantalla quedaba casi negra) y
+quería ver muchas estrellas; "un poco más clara, tampoco tan clara".
+
+**Decisión:**
+- Noche más clara: luna 0,15 -> **0,3 lux** y exposición mínima (EV100) 1 -> **0** (la cámara puede aclarar
+  la noche el doble). De día no cambia nada (la exposición de día está muy por encima de esos límites;
+  revisado: 19:30 igual que antes). Los dos en el actor DayNightCycle (`MoonIntensity`, `MinExposureEV100`).
+- **Estrellas** (antes no había): componente `Stars` del `ADayNightCycle`, una esfera de 50 km de radio
+  (`/Engine/BasicShapes/Sphere` x 100.000) con `M_NightSky` (`World/Sky/`, lo crea `night_sky_tools.py`):
+  aditivo, sin luz, sin niebla. El material lleva la esfera a la cámara (World Position Offset = cámara -
+  objeto), así siempre queda "en el cielo"; caja de visibilidad x40 para que no se oculte en ningún lugar
+  de la provincia; se dibuja antes que otros translúcidos (lluvia, vidrios).
+- Estrellas calculadas, sin texturas: tres capas (muchas tenues, algunas medianas, pocas brillantes),
+  colores apenas azulados o cálidos, parpadeo leve, una Vía Láctea suave con más estrellas adentro, y se
+  apagan cerca del horizonte.
+- El reloj le pasa al material, por **Custom Primitive Data** (sin material dinámico, que podía quedar
+  guardado en el mapa): 0 = cuánto se ven, 1 = giro del cielo, 2..4 = eje del polo sur. Aparecen con el
+  sol a -4° y están todas a -14° (`StarsAppearSunDeg`, `StarsFullSunDeg`); las nubes del clima las tapan
+  (tapado y lluvia: nada; nublado: pocas). Brillo general: `StarBrightness` (actor) y `Gain` (material).
+- **Giro real**: una vuelta por día sideral (23 h 56 min) alrededor del polo sur celeste, que en Buenos
+  Aires está a 34,6° sobre el horizonte, al sur (mismos ejes que el sol).
+- Los mapas armados se actualizan sin regenerar: `setup_night_sky.py` (L_Proto_Depot y L_BuenosAires).
+  Al armar de cero lo hacen `setup_day_night.py` y la etapa `globals` de `setup_region.py`.
+
+**Revisado con capturas** (`capture_night.py`, en el editor, junto al camión en Junín, 19:30 / 20:30 /
+23:00 / 03:00): 19:30 igual que antes; 20:30 crepúsculo con las primeras estrellas; 23:00 cielo
+estrellado y la calle y las casas visibles (antes, casi negro). Primera versión descartada por las
+capturas: demasiadas estrellas, grandes y algunas cortadas en triángulos.
+- Límite conocido: las nubes volumétricas no tapan las estrellas una por una (el material no sabe dónde hay
+  nube); con cielo despejado y algunas nubes, se ven estrellas encima de ellas. Si molesta jugando: cielo
+  propio con "Is Sky" que pinte la atmósfera y las estrellas debajo de las nubes (más trabajo).
+- Pendiente: probarlo jugando (que las estrellas no titilen de más con el movimiento de la cámara).
+- **Ajuste tras la primera prueba del usuario** (2026-10-20, "las estrellas excelente"): de noche las nubes
+  se veían muy blancas -> `MoonCloudBrightness` 0,35 (la luna ilumina a las nubes al 35 %, con
+  `CloudScatteredLuminanceScale`): quedan grises apagadas y casi transparentes. Noche un 15 % más clara:
+  luna 0,3 -> 0,345 lux. Revisado con capturas (`v3_*`).
+
+## D-062 · Tránsito con IA propia sobre nuestro grafo de rutas
+**Fecha:** 2026-10-20 · **Estado:** vigente (aprobado por el usuario el 2026-10-20)
+
+**Decisión propuesta:** sistema de tránsito propio (no Mass Traffic de City Sample ni plugins de Fab):
+carriles sacados de `roads.json` por el pipeline (`build_lanes.py`), un subsistema que mueve los vehículos
+sin física (cinemáticos) solo alrededor del jugador, con IDM para seguir y frenar (incluido detrás del
+camión del jugador) y MOBIL + art. 42 de la Ley 24.449 para adelantar; velocidades del art. 51 en una Data
+Table; modelos ficticios hechos por código en Blender. Motivos, comparación de opciones, fuentes y etapas
+(T0 a T10) en [TRAFFIC.md](TRAFFIC.md).
+
+**Pedido del usuario al aprobar:** a futuro habrá **semáforos** (no como en la realidad, pero casi seguro en los
+cruces de rutas): la red se arma pensando en eso.
+
+**T0 — red de carriles (2026-10-20):**
+- `Tools/GeoPipeline/build_lanes.py` -> `lanes.json`: tramos (eje con altura de calzada, categoría del art. 51,
+  `maxspeed` de OSM, tramos sin adelantar: curvas < 450 m, puentes y 60 m de cada cruce), carriles (tramo +
+  sentido + desplazamiento; carril 0 = derecha), conectores (giro recto/derecha/izquierda/vuelta; la curva la
+  calcula el juego, Bézier entre las puntas: así el archivo pesa 7 MB y no 70) y cruces.
+- **Preparado para semáforos**: cada cruce tiene `control` (hoy `priority`; `signal` existe en el enum y en el
+  formato), sus **brazos de llegada** (rumbo, carriles, prioridad: tiene paso / cede / derecha del art. 41) y un
+  **grupo** = cruce físico (los 2 a 4 nodos de OSM de una autovía que cruza otra; el semáforo manejará el grupo).
+  `signal_candidate` = cruce a nivel de dos rutas con número distinto (RN 188: 5 grupos; RN 8: 50).
+- Prioridad: brazo de la calle más importante = tiene paso; los demás ceden; todos iguales = el de la derecha.
+  Rotondas: tiene paso el que ya está adentro.
+- Puntas sueltas: de calle importante (terciaria o más) = borde de la región (el tránsito entra y sale);
+  si no, calle sin salida (se permite la vuelta en U).
+- Red principal: de cualquier carril se llega a cualquier otro (contando el borde como "sale y vuelve a entrar");
+  el tránsito aparecerá solo ahí. RN 188: 90,9 % del largo (la ruta, 96 %); lo que queda afuera son calles de
+  OSM mal conectadas o de mano única sin salida.
+- Unreal: `UTrafficLaneGraph` (`Traffic/`, `Regions/<id>/Traffic/DA_TrafficLanes`, importado en C++ por
+  `UGeoImportLibrary::ImportTrafficLanes`), `ATrafficNetwork` (`TrafficNetwork_Province`, siempre cargado, con
+  las 9 redes), etapa `traffic` del armador, cola `transito.json` (9 regiones, 7,7 min, todo bien: ~22.000 km
+  de carril).
+- Dibujo de depuración `ArgenTruck.TransitoDebug 1` (+ `ArgenTruck.TransitoDebugRadio`): colores por tipo de
+  vía, rojo = no adelantar, conectores por prioridad, cartel en cada cruce ("SEMÁFORO (futuro)").
+- Revisado con capturas (`capture_traffic_lanes.py`): cruce RN 7 x 054-01 en Junín (autovía, 4 nodos, un
+  grupo), centro de Junín, la ruta en el campo: los carriles caen sobre las calzadas, uno por mano.
+- Pendiente para T3: unir las redes de regiones vecinas en los bordes (hoy cada región es una red aparte; la
+  RN 12, casi todo puentes entre bordes, queda en 10 % de red principal hasta entonces).
+
+**T1 — un vehículo por su carril (2026-10-20):**
+- `UTrafficSubsystem` (subsistema del mundo, solo jugando): agentes como datos simples (carril, distancia,
+  conector, velocidad, plan de los próximos 4 conectores) y un `ATrafficVehicle` por agente (en la T1, un cubo
+  del tamaño y color del tipo; choca, pero no simula física: lo pone el subsistema donde va).
+- Velocidad = máxima de `DT_SpeedLimits` (`SourceArt/Data/Traffic/DT_SpeedLimits.csv`, art. 51; fuentes y
+  supuestos en su README) para la categoría de la vía y el tipo de vehículo, o el cartel de OSM (a camiones y
+  micros no les sube la máxima), x el perfil del conductor (0,92 - 1,05, sorteado; supuesto de diseño), tope del
+  vehículo.
+- Curvas: mira 160 m adelante cada 10 m; radio = 30 m / ángulo girado en 30 m; velocidad de la curva =
+  raíz(aceleración de costado x radio) (auto 2,5 m/s², camión 1,5, moto 3,5); frena a tiempo con su frenada
+  normal (v² = v_curva² + 2·frenada·distancia). También baja antes de un tramo con menos máxima (entrar a un
+  pueblo). Aceleración: la parte "ruta libre" del modelo IDM.
+- En los cruces elige por dónde seguir: derecho 1, doblar 0,3, vuelta en U 0,02; x0,35 si baja a una calle menos
+  importante; x0,01 hacia carriles fuera de la red principal. En la T1 no frena en los cruces ni ve a nadie.
+- Fin del camino: en el borde de la región sale del mapa (se saca); en una calle sin salida frena y se saca.
+- Datos: `setup_traffic.py` (DT_SpeedLimits, DA_TV_TestCar/Truck/Moto, DA_Traffic -> TrafficNetwork).
+- Probado por script (`simulate_traffic.py`, Simulate en L_BuenosAires, 25 s): RN 188 rural auto 111, camión 80,
+  moto 104 km/h (cada uno con su perfil); Junín 38-42 en calles y 56-61 en avenidas; el auto puesto antes del
+  tramo con curvas bajó a 32 y volvió a 113; 16 de 16 siguen andando. TRAFFICSIM_RESULT OK.
+- Comandos: `ArgenTruck.TransitoAca [n] [tipo]`, `ArgenTruck.TransitoPrueba [n]`, `ArgenTruck.TransitoBorrar`,
+  `ArgenTruck.TransitoInfo`; con `ArgenTruck.TransitoDebug 1` cada uno muestra "velocidad / objetivo".
+
+**T2 — seguir y frenar (2026-10-20; T1 validada por el usuario):**
+- Modelo **IDM** (Intelligent Driver Model): aceleración = máx · [1 - (v/objetivo)⁴ - (distancia deseada / real)²],
+  distancia deseada = mínima quieto + v · tiempo de seguimiento + v·Δv / (2·raíz(máx·frenada normal)).
+  Por tipo (`DA_TV_*`, supuestos de diseño): auto 1,5 s y 3 m; camión 2 s y 4 m; moto 1,2 s y 2,5 m.
+- "El de adelante": cada cuadro se arma una lista de obstáculos (cajas giradas vistas desde arriba): los
+  vehículos del tránsito y **todos los Pawn** (camión del jugador, acoplado y su tren delantero, el chofer a pie,
+  semis estacionados), con el tamaño de sus partes. Cada vehículo recorre su camino planeado (carriles y
+  conectores) hasta 5 s de marcha + 30 m (40 a 200 m) buscando el primer punto donde su paragolpes delantero
+  tocaría un obstáculo (de a 2 m y después afinando a ~25 cm), con 30 cm de margen de costado. Lo que está a
+  más de 4 m de altura del camino (puentes) no cuenta. Otros del tránsito que cruzan o vienen de frente no
+  cuentan (los resuelven los cruces, T5); el jugador cuenta en cualquier posición.
+- Además de IDM, si una curva, una máxima menor o el fin del camino piden frenar en cierta distancia, se frena
+  lo necesario ((v² - V²)/2D): IDM solo frenaba muy suave cuando iba apenas pasado del objetivo, y un auto
+  entraba a una calle de 40 a 50 (lo encontró `simulate_traffic.py`).
+- Parado detrás de alguien cuenta el tiempo (`WaitTime`: para la bocina, T8, y para pasarlo, T6).
+- Probado por script (`simulate_traffic_follow.py`, Simulate en L_BuenosAires): un auto alcanza a un camión a 80
+  y lo sigue a 81 km/h a 45 m (nunca más cerca); con el 1114 del jugador y su acoplado parados en el carril de la
+  RN 188, un auto que venía a 110 se detiene a 2,8 m del acoplado y otro a 2,8 m del primero (captura
+  `fila_detras_del_camion.png`); cuando el camión se va, arrancan (80 y 65 km/h a los 12 s). `simulate_traffic.py`
+  sigue OK. TRAFFICSIM2_RESULT OK.
+
+**T3 — aparecer y desaparecer solos (2026-10-20; T2 validada por el usuario):**
+- Cantidad (supuestos de diseño en `setup_traffic.py` -> `DA_Traffic`, para ajustar jugando): vehículos por km de
+  carril a la hora pico según la vía (ruta 0,7, autovía 0,8, autopista 1, ruta en pueblo y avenida 1, calle 0,1:
+  un pueblo tiene cientos de km de calle), x la hora del reloj (24 valores: 0,08 a la madrugada, 1 de 8 a 19), x la
+  ruta (RN 8 y RN 9 x1,6, RN 7 x1,4, RN 12 x1,2, RN 188 x0,7: pedido del usuario, la RN 188 tranquila). Más
+  camiones en RN 8 (x1,8), RN 9 (x1,6), RN 7 (x1,5); en los pueblos otra mezcla (`WeightTown`: más motos, casi
+  sin semis). Tope: 70 vehículos.
+- Cada 0,25 s: los que quedaron a más de 2,3 km se van; si faltan, aparecen hasta 2, en un carril sorteado por su
+  peso (km de carril dentro de 1,8 km x vehículos por km), entre 500 m y 1,8 km, NUNCA a la vista (adelante de
+  la cámara, no más cerca de 1,3 km) ni a menos de 60 m de otro vehículo o del jugador. Si sobran (bajó la hora,
+  se pasó de un pueblo a la ruta), se va de a uno alguno que no se ve.
+- Los actores se reciclan (pila de hasta 120 ocultos y sin colisión): crear y destruir andando da tirones.
+- Rendimiento: el largo de las curvas de giro se calcula al cargar; la tabla de velocidades se copia a memoria;
+  cada vehículo mira curvas y máximas 5 veces por segundo (2,5 si está a más de 600 m del jugador) y los lejanos
+  buscan al de adelante cada 3 cuadros; sin avisos de superposición (moverlos cada cuadro los buscaba contra las
+  decenas de miles de plantas y alambrados). Con 70 vehículos en Junín, de 3,6 ms a 0,98 ms por cuadro.
+- Probado por script (`simulate_traffic_ring.py`, foco de prueba sin jugador, 10 de la mañana): ruta quieto 4 de
+  3,4 pedidos; andando 80 s a 90 km/h, 14 aparecieron (el más cerca a 540 m, ninguno a la vista); Junín 70 (tope)
+  de 91 pedidos, 0,98 ms; a las 3 de la mañana bajó de 70 a 12. TRAFFICSIM3_RESULT OK.
+- Medido jugando (`bench_field.sh`, RN 188 km 160, cerca de Junín: ~37 cerca y 55 en total), en la misma tanda: sin
+  tránsito 84 cuadros/s, con tránsito 77,5 quieto y 75 andando (~1 ms; el tránsito solo, 0,75 ms); sin las sombras
+  de los vehículos, casi igual (se dejan prendidas). Otra tanda: 73,5/66,7 contra 68,8/68,6.
+- Lejos (> 400 m) con instancias en vez de actores (lo previsto en el plan): no hizo falta por ahora; se revisa con
+  los modelos de Blender (T4), que pesan más que las cajas.
+- Hallazgo (no es del tránsito): entre regiones vecinas faltan tramos de calle en el mapa: la RN 188 de la región
+  Junín - Lincoln termina a 437 m de donde empieza la de Lincoln - límite, y la RN 7 a 2,8 km de la RN 7 oeste (las
+  mallas de ruta salen del mismo roads.json). Ahí el tránsito sale del mapa (en un borde de región). Pendiente:
+  revisar en el pipeline quién es dueño de esos tramos y rearmar.
+
+**Primer modelo de verdad: camioneta descargada (2026-10-20, pedido del usuario):**
+- El usuario bajó un STL (SketchUp) de una camioneta doble cabina conocida y pidió: sin logo, sin parrilla de la
+  marca, gris, al juego. Licencia del archivo: no vino; **pendiente de confirmar uso comercial** antes de publicar.
+- `Tools/Blender/import_traffic_model.py` (reutilizable; datos por modelo en `traffic_models.json`): el STL viene en
+  pulgadas, en 738 piezas sueltas. Borró: la parrilla entera con su emblema y letras (82 piezas), las letras de la
+  compuerta (12) y la marca al lado de la óptica (6), las de los guardabarros y esquinas (36), los logos del centro
+  de las 4 ruedas; los 4 barreros traían el nombre grabado: se cambiaron por barreros lisos. Parrilla nueva propia
+  (panel negro hundido y 4 barras). Revisado con renders de cerca (frente, compuerta): sin marcas a la vista.
+- Clases por reglas de cajas (vidrios, marcos, faros, ópticas, plásticos bajos); ruedas aparte (la izquierda, las
+  derechas espejadas en Unreal), giran según lo que avanza el vehículo (ángulo = distancia / radio).
+- STL sin normales suaves: se veía facetado; ahora suavizado por ángulo (35°) y FBX con normales.
+- Unreal: Nanite (257 mil triángulos), vidrios opacos y oscuros (Nanite no tiene transparencia), pintura por Custom
+  Primitive Data (gris oscuro, 0,11 lineal; cada vehículo podrá tener su color), colisión de una caja.
+  `UTrafficVehicleSpec` suma `bStretchMesh` (cajas de prueba sí, modelos no), `WheelMesh`, `WheelOffsets`, `WheelRadius`.
+- Capturas andando (`capture_traffic_model.py`): va por su carril a 111 km/h, gris, ópticas rojas, sin marcas. Las
+  ruedas se ven claras por el desenfoque de movimiento a esa velocidad (sus colores son negro y gris oscuro).
+- En `DA_Traffic` con peso 6 en ruta y 5 en pueblos (aparece seguido, para probar); las cajas de prueba siguen.
+
+**T5 — cruces (2026-10-21; T3 y la camioneta validadas por el usuario):**
+- Conflicto entre dos conectores del mismo cruce (`UTrafficLaneGraph::ConnectorsConflict`, guardado al calcularlo): sí si
+  sus curvas se cruzan, si pasan a menos de 2,5 m (dos giros a la izquierda de frente no se cruzan pero los autos se
+  tocarían) o si terminan en el mismo carril; los que salen del mismo carril, no (van en fila).
+- Cada cuadro se arma quién usa cada cruce: adentro (en el conector o "comprometido") o llegando (a menos de 200 m,
+  con su tiempo de llegada). A 60 m del cruce cada vehículo decide:
+  - si alguien que se pisa con su camino está adentro, espera; si llega alguien con prioridad en menos de 5 s, le cede
+    el paso. Prioridad: brazo de la vía más importante (de `lanes.json`); entre iguales, el que viene por la DERECHA
+    (art. 41: su rumbo es el mío + 90°); entre dos con paso, el que dobla a la izquierda cede al que viene de frente.
+    Los que ya están cediendo no cuentan como "con prioridad" (si no, se esperan entre ellos).
+  - el jugador (y todo lo de verdad) en el cruce o llegando en menos de 5 s: el que no tiene paso lo espera.
+  - ceder = una línea de pare en la punta de su carril (para el modelo IDM es "alguien parado ahí").
+  - "no bloquear el cruce": entra solo si es el primero de la fila y del otro lado hay lugar para todo su largo.
+  - libre: se compromete cuando ya no le daría para frenar cómodo, y queda anotado en el acto (dos que deciden en el
+    mismo cuadro se ven); si queda parado sin entrar más de 3 s, suelta el compromiso.
+  - si varios se esperan "al de la derecha" en ronda, pasa el que más esperó (más de 4 s).
+- Velocidad: el que cede llega a 25 km/h (para mirar); en cruces de pueblo sin semáforo, nadie a más de 30 (art. 51).
+- Al aparecer (cualquier forma), cada vehículo mira si tiene a alguien adelante y arranca a una velocidad con la que
+  puede frenar (antes aparecía a la velocidad de la calle detrás de uno parado y lo chocaba: lo encontró la prueba).
+  `SpawnAhead` (TransitoAca) no pone a nadie encima de otro o del jugador.
+- Prueba (`simulate_traffic_junction.py`): un cruce de 4 brazos del centro de Junín con autos por los cuatro lados
+  cada 3 s, 60 s sin reglas (`ArgenTruck.TransitoCruces 0`) y 60 s con reglas: sin reglas, en el 3-5 % del tiempo hay
+  autos pisándose; con reglas, 0 % en todas las corridas, ~9 cediendo el paso a la vez, el cruce sigue pasando autos
+  (30-42 en 60 s). En 2 de cada ~6 corridas quedan 2 a 5 trabados más de 30 s (un auto "adentro" que no sale): el
+  usuario pidió no seguir persiguiéndolo ahora; lo revisa jugando. `simulate_traffic.py`, `_follow` y `_ring` siguen OK.
+- Para depurar: `GetOverlapReport`, `GetStuckReport` (quién cede a quién y el estado del que bloquea).
+

@@ -138,6 +138,22 @@ void ATruckVehicle::BeginPlay()
 		DriverSeat->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepWorldTransform, CabBoneName);
 	}
 
+	// Partida nueva con acoplado propio: aparece enganchado y derecho detrás (al cuadro siguiente,
+	// cuando el acoplado ya creó su tren delantero). Si después se carga una partida, la carga lo
+	// desengancha y lo deja donde había quedado.
+	if (StartingTrailer)
+	{
+		GetWorldTimerManager().SetTimerForNextTick([this]()
+		{
+			ATrailerVehicle* Trailer = StartingTrailer;
+			if (Trailer && !CoupledTrailer.IsValid() && !Trailer->IsCoupled())
+			{
+				PlaceTrailerBehind(Trailer);
+				CoupleTrailer(Trailer);
+			}
+		});
+	}
+
 	// Los primeros segundos muestran si el camión se asienta bien sobre la suspensión.
 	if (CVarTruckDiagnostics.GetValueOnGameThread() != 0)
 	{
@@ -694,22 +710,20 @@ void ATruckVehicle::UpdateCoupling()
 		// "Tijera": demasiado doblado -> se suelta solo (a cualquier velocidad).
 		static const FTruckCouplingSpec DefaultCoupling;
 		const FTruckCouplingSpec& C = Spec ? Spec->Coupling : DefaultCoupling;
-		const float Articulation = FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Trailer->GetActorRotation().Yaw));
+		// Ángulo entre el camión y lo que va enganchado: el semi, o la LANZA del acoplado.
+		const float Articulation = FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Trailer->GetCouplingYaw()));
 		if (Articulation > C.JackknifeAngle)
 		{
-			UE_LOG(LogArgenTruck, Log, TEXT("Tijera: %.0f° > %.0f°, el semi se desengancha"), Articulation, C.JackknifeAngle);
-			UncoupleTrailer(true);
-			ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Jackknife", "¡Semi demasiado doblado: se desenganchó!"));
+			UE_LOG(LogArgenTruck, Log, TEXT("Tijera: %.0f° > %.0f°, se desengancha %s"), Articulation, C.JackknifeAngle, *GetNameSafe(Trailer));
+			const FText Kind = Trailer->GetKindName();
+			UncoupleTrailer(true, true);
+			ShowDriverMessage(FText::Format(NSLOCTEXT("TruckVehicle", "Jackknife", "¡Demasiado doblado: se desenganchó el {0}!"), Kind));
 			return;
 		}
 
 		if (IsPlayerControlled())
 		{
-			if (UChaosVehicleMovementComponent* TrailerMovement = Trailer->GetVehicleMovementComponent())
-			{
-				TrailerMovement->SetBrakeInput(BrakeInputValue);
-				TrailerMovement->SetHandbrakeInput(bHandbrakeHeld);
-			}
+			Trailer->SetBrakes(BrakeInputValue, bHandbrakeHeld);   // caja y, en el acoplado, el tren delantero
 		}
 	}
 }
@@ -729,14 +743,19 @@ ATrailerVehicle* ATruckVehicle::FindCouplingCandidate() const
 		{
 			continue;
 		}
-		// En planta, cerca; en altura, el perno rey a la altura de la quinta rueda o un poco más
-		// arriba; y los dos apuntando más o menos para el mismo lado.
+		// En planta, cerca; en altura, el perno rey (o el ojo de la lanza) a la altura del enganche
+		// del camión, o un poco más arriba; y los dos apuntando más o menos para el mismo lado.
 		// Ejemplo: perno rey 20 cm detrás y 8 cm arriba, semi girado 10° -> enganchable.
-		const FVector Kingpin = Trailer->GetKingpinPoint()->GetComponentLocation();
+		const USceneComponent* Point = Trailer->GetCouplingPoint();
+		if (!Point)
+		{
+			continue;
+		}
+		const FVector Kingpin = Point->GetComponentLocation();
 		const float Distance = FVector::Dist2D(Kingpin, FifthWheelLocation);
 		const float Height = Kingpin.Z - FifthWheelLocation.Z;
-		const float Angle = FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Trailer->GetActorRotation().Yaw));
-		if (Distance <= BestDistance && Height >= -10.f && Height <= C.CouplingHeightTolerance && Angle <= C.CouplingMaxAngle)
+		const float Angle = FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Trailer->GetCouplingYaw()));
+		if (Distance <= BestDistance && Height >= -C.CouplingHeightBelow && Height <= C.CouplingHeightTolerance && Angle <= C.CouplingMaxAngle)
 		{
 			Best = Trailer;
 			BestDistance = Distance;
@@ -757,14 +776,14 @@ void ATruckVehicle::ToggleCoupling()
 		const UJobSubsystem* Jobs = GetGameInstance() ? GetGameInstance()->GetSubsystem<UJobSubsystem>() : nullptr;
 		if (Jobs && !Jobs->CanCoupleTrailer(Candidate))
 		{
-			ShowDriverMessage(NSLOCTEXT("TruckVehicle", "NotYourTrailer", "Ese semi es de otro trabajo"));
+			ShowDriverMessage(FText::Format(NSLOCTEXT("TruckVehicle", "NotYourTrailer", "Ese {0} es de otro trabajo"), Candidate->GetKindName()));
 			return;
 		}
 		CoupleTrailer(Candidate);
 	}
 	else
 	{
-		ShowDriverMessage(NSLOCTEXT("TruckVehicle", "NoTrailer", "No hay semi en posición para enganchar"));
+		ShowDriverMessage(NSLOCTEXT("TruckVehicle", "NoTrailer", "No hay nada en posición para enganchar"));
 	}
 }
 
@@ -790,32 +809,43 @@ bool ATruckVehicle::CoupleTrailer(ATrailerVehicle* Trailer)
 		FifthWheel->GetComponentLocation() + FVector(0.f, 0.f, C.CoupledKingpinLift), JointRotation);
 	// Camión y semi SÍ chocan entre sí: doblándolo demasiado, el semi pega contra la cabina.
 	CouplingConstraint->SetDisableCollision(false);
-	CouplingConstraint->SetLinearXLimit(LCM_Locked, 0.f);
+	// X es la vertical: trabada en la quinta rueda; con lanza, juego para que la punta suba o baje.
+	if (C.HitchVerticalPlay > 0.f)
+	{
+		CouplingConstraint->SetLinearXLimit(LCM_Limited, C.HitchVerticalPlay);
+	}
+	else
+	{
+		CouplingConstraint->SetLinearXLimit(LCM_Locked, 0.f);
+	}
 	CouplingConstraint->SetLinearYLimit(LCM_Locked, 0.f);
 	CouplingConstraint->SetLinearZLimit(LCM_Locked, 0.f);
 	CouplingConstraint->SetAngularTwistLimit(ACM_Free, 0.f);
 	CouplingConstraint->SetAngularSwing1Limit(ACM_Limited, C.ArticulationMaxPitch);
 	CouplingConstraint->SetAngularSwing2Limit(ACM_Limited, C.ArticulationMaxRoll);
-	CouplingConstraint->SetConstrainedComponents(GetMesh(), NAME_None, Trailer->GetMesh(), NAME_None);
+	// Del lado del acoplado se une el TREN DELANTERO (la lanza), no la caja.
+	UPrimitiveComponent* TrailerBody = Trailer->GetCouplingMesh();
+	CouplingConstraint->SetConstrainedComponents(GetMesh(), NAME_None, TrailerBody, NAME_None);
 
-	// Del lado del semi, el punto de unión es su PERNO REY (no donde quedó el semi): la física
-	// lo lleva hasta la quinta rueda. Ejemplo: si el perno rey estaba 8 cm más alto, el semi baja.
-	const FTransform JointOnTrailer = FTransform(JointRotation, Trailer->GetKingpinPoint()->GetComponentLocation())
-		.GetRelativeTransform(Trailer->GetMesh()->GetComponentTransform());
+	// Del lado del semi, el punto de unión es su PERNO REY (o el ojo de la lanza), no donde quedó
+	// el semi: la física lo lleva hasta la quinta rueda. Ejemplo: si el perno rey estaba 8 cm más
+	// alto, el semi baja.
+	const FTransform JointOnTrailer = FTransform(JointRotation, Trailer->GetCouplingPoint()->GetComponentLocation())
+		.GetRelativeTransform(TrailerBody->GetComponentTransform());
 	CouplingConstraint->SetConstraintReferenceFrame(EConstraintFrame::Frame2, JointOnTrailer);
 
 	CoupledTrailer = Trailer;
-	Trailer->SetCoupled(true);
+	Trailer->SetCoupled(true, FifthWheel);
 	if (UJobSubsystem* Jobs = GetGameInstance() ? GetGameInstance()->GetSubsystem<UJobSubsystem>() : nullptr)
 	{
 		Jobs->OnTrailerCoupled(Trailer);  // si es el semi del trabajo: "Llevá la carga a ..."
 	}
-	ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Coupled", "Semi enganchado"));
+	ShowDriverMessage(FText::Format(NSLOCTEXT("TruckVehicle", "Coupled", "Enganchado el {0}"), Trailer->GetKindName()));
 	UE_LOG(LogArgenTruck, Log, TEXT("Enganchado %s"), *GetNameSafe(Trailer));
 	return true;
 }
 
-bool ATruckVehicle::UncoupleTrailer(bool bForce)
+bool ATruckVehicle::UncoupleTrailer(bool bForce, bool bQuiet)
 {
 	ATrailerVehicle* Trailer = CoupledTrailer.Get();
 	if (!Trailer)
@@ -840,7 +870,7 @@ bool ATruckVehicle::UncoupleTrailer(bool bForce)
 	Trailer->SetCoupled(false);
 	CoupledTrailer = nullptr;
 	UJobSubsystem* Jobs = GetGameInstance() ? GetGameInstance()->GetSubsystem<UJobSubsystem>() : nullptr;
-	if (Jobs && Jobs->OnTrailerUncoupled(Trailer))
+	if (Jobs && Jobs->OnTrailerUncoupled(Trailer) && !bQuiet)
 	{
 		// Ejemplo: "Carga entregada en Acopio del Sur. Falta cobrar".
 		ShowDriverMessage(FText::Format(NSLOCTEXT("TruckVehicle", "Delivered", "Carga entregada en {0}. Falta cobrar"),
@@ -848,7 +878,10 @@ bool ATruckVehicle::UncoupleTrailer(bool bForce)
 		UE_LOG(LogArgenTruck, Log, TEXT("Desenganchado %s (entregado)"), *GetNameSafe(Trailer));
 		return true;
 	}
-	ShowDriverMessage(NSLOCTEXT("TruckVehicle", "Uncoupled", "Semi desenganchado"));
+	if (!bQuiet)
+	{
+		ShowDriverMessage(FText::Format(NSLOCTEXT("TruckVehicle", "Uncoupled", "Desenganchado el {0}"), Trailer->GetKindName()));
+	}
 	UE_LOG(LogArgenTruck, Log, TEXT("Desenganchado %s"), *GetNameSafe(Trailer));
 	return true;
 }
@@ -937,13 +970,6 @@ void ATruckVehicle::ResetUpright()
 		Location.Z = GroundZ + 60.0;
 	}
 
-	// Lugar del perno rey en el semi (respecto del semi), antes de moverlo.
-	FVector KingpinLocal = FVector::ZeroVector;
-	if (Trailer && Trailer->GetKingpinPoint())
-	{
-		KingpinLocal = Trailer->GetActorTransform().InverseTransformPosition(Trailer->GetKingpinPoint()->GetComponentLocation());
-	}
-
 	auto Freeze = [](AActor* Actor)
 	{
 		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Actor->GetRootComponent()))
@@ -958,14 +984,22 @@ void ATruckVehicle::ResetUpright()
 	Freeze(this);
 	CabSuspension = FCabSuspension();   // la cabina, quieta (sin el bamboleo del vuelco)
 
-	// El semi, derecho detrás: su perno rey justo sobre la quinta rueda.
+	// El semi (o el acoplado, con su tren delantero), derecho detrás: su punto de enganche justo
+	// en la quinta rueda (o el perno).
 	if (Trailer)
 	{
-		const FVector Kingpin = FifthWheel ? FifthWheel->GetComponentLocation() : GetActorLocation();
-		const FVector TrailerLocation = Kingpin - Upright.RotateVector(KingpinLocal);
-		Trailer->SetActorLocationAndRotation(TrailerLocation, Upright, false, nullptr, ETeleportType::TeleportPhysics);
-		Freeze(Trailer);
+		PlaceTrailerBehind(Trailer);
 	}
 	UE_LOG(LogArgenTruck, Log, TEXT("Camión reacomodado en %s (rumbo %.0f°)%s"), *Location.ToCompactString(), Upright.Yaw,
-		Trailer ? TEXT(" con el semi") : TEXT(""));
+		Trailer ? TEXT(" con lo enganchado") : TEXT(""));
+}
+
+void ATruckVehicle::PlaceTrailerBehind(ATrailerVehicle* Trailer) const
+{
+	if (!Trailer)
+	{
+		return;
+	}
+	const FVector Hitch = FifthWheel ? FifthWheel->GetComponentLocation() : GetActorLocation();
+	Trailer->PlaceCouplingPointAt(Hitch, GetActorRotation().Yaw);
 }

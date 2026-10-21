@@ -275,9 +275,21 @@ public:
 	/**
 	 * Suelta el semi (si el camión va a menos de MaxUncoupleSpeedKmh, salvo bForce). Queda frenado
 	 * y en sus patas. bForce lo usa la "tijera" (se suelta solo, a cualquier velocidad).
+	 * bQuiet = sin mensaje en pantalla (p. ej. al cargar la partida).
 	 */
 	UFUNCTION(BlueprintCallable, Category="Truck|Coupling")
-	bool UncoupleTrailer(bool bForce = false);
+	bool UncoupleTrailer(bool bForce = false, bool bQuiet = false);
+
+	/**
+	 * Pone el semi/acoplado derecho detrás del camión, con su punto de enganche en el perno (o la
+	 * quinta rueda). No lo engancha. Ejemplo: al cargar la partida, antes de volver a engancharlo.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Truck|Coupling")
+	void PlaceTrailerBehind(ATrailerVehicle* Trailer) const;
+
+	/** El acoplado (o semi) propio del camión, si lo tiene (ver StartingTrailer). */
+	UFUNCTION(BlueprintPure, Category="Truck|Coupling")
+	ATrailerVehicle* GetStartingTrailer() const { return StartingTrailer; }
 
 	UFUNCTION(BlueprintPure, Category="Truck|Coupling")
 	ATrailerVehicle* GetCoupledTrailer() const { return CoupledTrailer.Get(); }
@@ -289,6 +301,14 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category="Truck")
 	void ResetUpright();
+
+	/**
+	 * Acoplado o semi propio de este camión (colocado en el mapa): al empezar una partida nueva
+	 * aparece enganchado y derecho detrás. La partida guarda dónde quedó. Ejemplo: el 1114 de
+	 * Junín con su acoplado (D-057).
+	 */
+	UPROPERTY(EditInstanceOnly, Category="Truck|Coupling")
+	TObjectPtr<ATrailerVehicle> StartingTrailer;
 
 	/** Semi que se puede enganchar ahora (quinta rueda cerca del perno rey), o nulo. Lo usa el HUD. */
 	UFUNCTION(BlueprintPure, Category="Truck|Coupling")

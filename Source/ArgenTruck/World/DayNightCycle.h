@@ -2,8 +2,9 @@
 // Reloj y calendario del juego: fecha (desde el 1 de enero de 2026), hora y estación, y el sol
 // en la posición REAL para esa fecha, hora y lugar (ecuaciones solares de NOAA, con latitud,
 // longitud y huso horario de Argentina). El cielo (SkyAtmosphere) se pinta solo según la altura
-// del sol: amanecer naranja, día azul, atardecer rojizo y noche oscura. Trae una luna y fija la
-// exposición para que la noche se vea de noche.
+// del sol: amanecer naranja, día azul, atardecer rojizo y noche oscura. Trae una luna, el CIELO
+// ESTRELLADO (una esfera con estrellas que giran con la hora alrededor del polo sur, D-061) y fija
+// la exposición para que la noche se vea de noche (pero no negra).
 // Hemisferio sur: el sol sale por el este, a mediodía está al NORTE (+Y en el mapa) y se pone
 // por el oeste; en enero sale ~5:40 y se pone ~20:10; en junio, ~8:00 y ~17:50.
 // Ejemplo: con TimeScale 10, un minuto real = 10 minutos de juego.
@@ -21,6 +22,7 @@ class ADirectionalLight;
 class AExponentialHeightFog;
 class UDirectionalLightComponent;
 class UPostProcessComponent;
+class UStaticMeshComponent;
 
 /** Estación del año (hemisferio sur). */
 UENUM(BlueprintType)
@@ -57,6 +59,14 @@ class ADayNightCycle : public AActor
 	/** Exposición de la cámara (en todo el mapa): límites para que la noche no se "aclare". */
 	UPROPERTY(VisibleAnywhere, Category="Components")
 	TObjectPtr<UPostProcessComponent> Exposure;
+
+	/**
+	 * Cielo estrellado (D-061): una esfera enorme que el material centra en la cámara, con las
+	 * estrellas calculadas (sin texturas). Malla y material los pone night_sky_tools.py
+	 * (/Engine/BasicShapes/Sphere + M_NightSky).
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UStaticMeshComponent> Stars;
 
 protected:
 	/** El sol del mapa (luz direccional con "Atmosphere Sun Light"). */
@@ -101,20 +111,26 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Reloj|Sol", meta=(ClampMin="0"))
 	float SunIntensity = 10.f;
 
-	/** Intensidad de la luna, lux. Ejemplo: 0,15 con un sol de 10 = de noche se ve, pero poco
-	 *  (0,08 era demasiado oscuro, pedido del usuario). */
+	/** Intensidad de la luna, lux. Ejemplo: 0,345 con un sol de 10 = de noche se ve la ruta y el
+	 *  campo, apagados (0,08, 0,15 y 0,3 eran oscuros, pedido del usuario; D-061). */
 	UPROPERTY(EditAnywhere, Category="Reloj|Luna", meta=(ClampMin="0"))
-	float MoonIntensity = 0.15f;
+	float MoonIntensity = 0.345f;
+
+	/** Cuánto ilumina la luna a las nubes (1 = igual que al suelo). Más bajo = nubes de noche más
+	 *  oscuras y transparentes. Ejemplo: 0,35 -> nubes grises apagadas, no blancas (D-061). */
+	UPROPERTY(EditAnywhere, Category="Reloj|Luna", meta=(ClampMin="0", ClampMax="1"))
+	float MoonCloudBrightness = 0.35f;
 
 	UPROPERTY(EditAnywhere, Category="Reloj|Luna")
 	FLinearColor MoonColor = FLinearColor(0.55f, 0.65f, 1.f);
 
 	/**
 	 * Exposición mínima y máxima (EV100). La mínima impide que la cámara "aclare" la noche.
-	 * Más alta = noches más oscuras.
+	 * Más alta = noches más oscuras. Ejemplo: 0 deja que la cámara aclare la noche el doble que
+	 * con 1 (D-061: con 1 la noche se veía casi negra).
 	 */
 	UPROPERTY(EditAnywhere, Category="Reloj|Exposición")
-	float MinExposureEV100 = 1.f;
+	float MinExposureEV100 = 0.f;
 
 	UPROPERTY(EditAnywhere, Category="Reloj|Exposición")
 	float MaxExposureEV100 = 16.f;
@@ -125,6 +141,18 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Reloj|Niebla", meta=(ClampMin="0", ClampMax="1"))
 	float NightFogFactor = 0.02f;
+
+	/** Brillo de las estrellas (1 = normal). Ejemplo: 2 = el doble de brillantes. */
+	UPROPERTY(EditAnywhere, Category="Reloj|Estrellas", meta=(ClampMin="0"))
+	float StarBrightness = 1.f;
+
+	/** Altura del sol (grados) a la que empiezan a verse las estrellas y a la que se ven todas.
+	 *  Ejemplo: -4 y -14 -> aparecen en el crepúsculo y están todas ~1 h después de la puesta. */
+	UPROPERTY(EditAnywhere, Category="Reloj|Estrellas")
+	float StarsAppearSunDeg = -4.f;
+
+	UPROPERTY(EditAnywhere, Category="Reloj|Estrellas")
+	float StarsFullSunDeg = -14.f;
 
 public:
 	ADayNightCycle();
@@ -217,6 +245,9 @@ private:
 	float SunElevation = 0.f;
 	float WeatherSunFactor = 1.f;
 	float WeatherGreyness = 0.f;
+
+	/** Estrellas: cuánto se ven (noche, nubes) y cómo está girado el cielo a esta hora. */
+	void UpdateStars(float SunElevationDeg);
 
 	/**
 	 * Sol según NOAA para una fecha y hora local: altura y azimut (grados; azimut 0 = norte,

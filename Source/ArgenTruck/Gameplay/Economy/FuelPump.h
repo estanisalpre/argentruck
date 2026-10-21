@@ -60,6 +60,9 @@ protected:
 public:
 	AFuelPump();
 
+	/** Precio del litro (lo muestra el cartel de la estación, AGasStation). */
+	int64 GetPricePerLiter() const { return PricePerLiter; }
+
 	virtual void Tick(float DeltaSeconds) override;
 
 	/**

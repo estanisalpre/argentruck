@@ -1,0 +1,79 @@
+{
+  "_comment": "D-060: un solo generador de plantas para la provincia (etapa field) y frenadas y manchas de aceite en las rutas (etapa decals), en las 9 regiones de L_BuenosAires.",
+  "name": "campo_y_manchas",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn9_escobar_san_nicolas",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    },
+    {
+      "region": "rn12_zarate_brazo_largo",
+      "pipeline": [],
+      "stages": [
+        "field",
+        "decals"
+      ]
+    }
+  ]
+}

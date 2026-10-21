@@ -21,9 +21,10 @@ class UArgenTruckSaveGame : public USaveGame
 public:
 	/** Versión del formato. 1 = plata, camión, jugador y trabajo (5.0); 2 = + gasoil (5.1);
 	 *  3 = + necesidades del chofer (5.2); 4 = + consumos con límite desde el último descanso;
-	 *  5 = + día y hora del reloj (5.4); 6 = + clima (Fase 6); 7 = + carta de porte (D-036). */
+	 *  5 = + día y hora del reloj (5.4); 6 = + clima (Fase 6); 7 = + carta de porte (D-036);
+	 *  8 = + acoplado propio del camión (D-057). */
 	UPROPERTY()
-	int32 Version = 7;
+	int32 Version = 8;
 
 	// --- Clima ---
 	/** false = archivo viejo: el clima se sortea como en una partida nueva. */
@@ -122,4 +123,16 @@ public:
 	/** Último número de carta de porte usado, para que no se repitan entre viajes. */
 	UPROPERTY()
 	int32 LastWaybillNumber = 0;
+
+	// --- Acoplado propio del camión (ATruckVehicle::StartingTrailer, D-057) ---
+	/** false = no tenía o archivo viejo: aparece enganchado detrás del camión. */
+	UPROPERTY()
+	bool bHasOwnTrailer = false;
+
+	/** Dónde quedó (si estaba suelto) y si iba enganchado. */
+	UPROPERTY()
+	FTransform OwnTrailerTransform;
+
+	UPROPERTY()
+	bool bOwnTrailerCoupled = false;
 };

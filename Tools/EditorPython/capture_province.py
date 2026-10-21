@@ -86,7 +86,7 @@ def step():
     f = st["frames"]
     d = st["d"]
     pc = unreal.GameplayStatics.get_player_controller(w, 0)
-    truck = find_all(w, "BP_TruckMule_C")[0]
+    truck = (find_all(w, "BP_Truck1114_C") or find_all(w, "BP_TruckMule_C"))[0]   # el 1114 (D-057) o la mula
     move = truck.get_editor_property("vehicle_movement_component")
     if not st["ready"]:
         if f < 150:

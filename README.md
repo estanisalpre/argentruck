@@ -42,12 +42,12 @@ serían unos 30 GB. En git están los datos (`SourceArt/Geo`) y los scripts. Des
 agregar los packs de Fab), con el editor cerrado, desde WSL:
 
 ```bash
-Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires_noroeste.json
+Tools/Scripts/build_queue.sh Tools/BuildQueue/buenos_aires.json
 ```
 
-El armador corre aparte, del lado de Windows, unos 45 a 60 minutos. Arma región por región y
+El armador corre aparte, del lado de Windows, cerca de 1 h 15 min. Arma región por región y
 etapa por etapa, retoma si se corta y al final prueba el mapa. Cómo va:
-`Saved/BuildQueue/buenos_aires_noroeste.log`; el resultado: `...report.md`.
+`Saved/BuildQueue/buenos_aires.log`; el resultado: `...report.md`.
 
 ## Documentación
 

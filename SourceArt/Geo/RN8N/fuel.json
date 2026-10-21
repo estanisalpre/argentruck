@@ -1,0 +1,134 @@
+{
+ "_comment": "Estaciones de servicio (build_fuel.py, D-059). x/y/z en metros del marco; unreal_yaw = giro del actor BP_GasStation_<variant>; lot = planta del lote.",
+ "source": "OpenStreetMap amenity=fuel (© colaboradores de OpenStreetMap, ODbL)",
+ "stations": [
+  {
+   "osm_id": "n4026627796",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "BHELL_V3",
+   "x": -88187.84,
+   "y": 339967.63,
+   "z": 82.9,
+   "unreal_yaw": 178.95,
+   "road": "RN8",
+   "lot": [
+    [
+     -88257.83,
+     339966.34
+    ],
+    [
+     -88117.85,
+     339968.92
+    ],
+    [
+     -88116.38,
+     339888.93
+    ],
+    [
+     -88256.35,
+     339886.35
+    ]
+   ],
+   "ground_drop_m": 0.79,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "n9039194719",
+   "name": "Dapsa",
+   "osm_brand": "Dapsa",
+   "variant": "CPF_V3",
+   "x": -104374.1,
+   "y": 344973.25,
+   "z": 85.02,
+   "unreal_yaw": -135.29,
+   "road": "RN8",
+   "lot": [
+    [
+     -104406.08,
+     345004.91
+    ],
+    [
+     -104342.12,
+     344941.59
+    ],
+    [
+     -104388.55,
+     344894.69
+    ],
+    [
+     -104452.51,
+     344958.0
+    ]
+   ],
+   "ground_drop_m": 1.24,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "w439249612",
+   "name": "",
+   "osm_brand": "Bandera Blanca",
+   "variant": "CPF_V3",
+   "x": -100217.47,
+   "y": 341064.85,
+   "z": 77.4,
+   "unreal_yaw": 172.81,
+   "road": "RN8",
+   "lot": [
+    [
+     -100262.12,
+     341059.21
+    ],
+    [
+     -100172.83,
+     341070.48
+    ],
+    [
+     -100164.56,
+     341005.0
+    ],
+    [
+     -100253.86,
+     340993.73
+    ]
+   ],
+   "ground_drop_m": 1.4,
+   "slide_m": 0.0
+  },
+  {
+   "osm_id": "w439804397",
+   "name": "YPF",
+   "osm_brand": "YPF",
+   "variant": "MAXION_V2",
+   "x": -102661.1,
+   "y": 343300.08,
+   "z": 82.02,
+   "unreal_yaw": -137.76,
+   "road": "Avenida Eva Perón",
+   "lot": [
+    [
+     -102701.83,
+     343337.05
+    ],
+    [
+     -102620.38,
+     343263.11
+    ],
+    [
+     -102664.75,
+     343214.24
+    ],
+    [
+     -102746.19,
+     343288.18
+    ]
+   ],
+   "ground_drop_m": 1.35,
+   "slide_m": -15.0
+  }
+ ],
+ "skipped": {
+  "pisa otra calle o ruta": 7,
+  "lejos de una ruta armada": 1
+ }
+}

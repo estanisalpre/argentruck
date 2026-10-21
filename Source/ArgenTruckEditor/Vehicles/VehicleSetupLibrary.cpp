@@ -7,6 +7,8 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Engine/Blueprint.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 
@@ -96,5 +98,33 @@ bool UVehicleSetupLibrary::RemoveBlueprintInterface(UBlueprint* Blueprint, UClas
 	// Sin conservar las funciones: los eventos de la interfaz se borran del grafo.
 	FBlueprintEditorUtils::RemoveInterface(Blueprint, Interface->GetClassPathName(), false);
 	FKismetEditorUtilities::CompileBlueprint(Blueprint);
+	return true;
+}
+
+int32 UVehicleSetupLibrary::RemoveAllStaticMeshSockets(UStaticMesh* Mesh)
+{
+	if (!Mesh)
+	{
+		return 0;
+	}
+	const int32 Count = Mesh->Sockets.Num();
+	Mesh->Modify();
+	Mesh->Sockets.Reset();
+	return Count;
+}
+
+bool UVehicleSetupLibrary::SetStaticMeshLODScreenSizes(UStaticMesh* Mesh, const TArray<float>& ScreenSizes)
+{
+	if (!Mesh)
+	{
+		return false;
+	}
+	Mesh->Modify();
+	Mesh->bAutoComputeLODScreenSize = false;
+	for (int32 LOD = 0; LOD < ScreenSizes.Num() && LOD < Mesh->GetNumSourceModels(); ++LOD)
+	{
+		Mesh->GetSourceModel(LOD).ScreenSize.Default = ScreenSizes[LOD];
+	}
+	Mesh->PostEditChange();
 	return true;
 }

@@ -14,6 +14,7 @@
 
 class UCountryMapData;
 class UFieldZoneMap;
+class UTrafficLaneGraph;
 class UMaterialInterface;
 class UStaticMesh;
 
@@ -230,4 +231,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
 	static TArray<UStaticMesh*> BuildTerrainMeshes(const FString& TerrainJsonFile, const FString& PackageFolder,
 		UMaterialInterface* Material, float HorizonCellM, float HorizonSpacingM, float HorizonDropM, TArray<FVector>& OutLocations);
+
+	/**
+	 * Llena la red de carriles del tránsito de una región (Fase 8, T0; D-062) desde lanes.json
+	 * (build_lanes.py): tramos, carriles, conectores y cruces, pasados a cm de Unreal. Devuelve false si
+	 * no pudo leerlo. Ejemplo: RN 188 -> 8.354 tramos, 16.644 carriles, 31.024 conectores.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static bool ImportTrafficLanes(const FString& LanesJsonFile, UTrafficLaneGraph* Target);
 };

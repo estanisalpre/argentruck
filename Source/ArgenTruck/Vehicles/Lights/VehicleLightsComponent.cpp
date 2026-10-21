@@ -73,10 +73,11 @@ void UVehicleLightsComponent::BuildLamps()
 		Lamp.Def = &Def;
 
 		// Vidrio: una caja del tamaño de la luz (la malla base mide 1 m) con su material propio.
-		if (Spec->LampMesh)
+		// Una luz puede traer su propia forma (Def.Mesh: p. ej. un faro redondo).
+		if (UStaticMesh* LensMesh = Def.Mesh ? Def.Mesh.Get() : Spec->LampMesh.Get())
 		{
 			UStaticMeshComponent* Lens = NewObject<UStaticMeshComponent>(GetOwner());
-			Lens->SetStaticMesh(Spec->LampMesh);
+			Lens->SetStaticMesh(LensMesh);
 			Lens->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Lens->SetCastShadow(false);
 			Lens->SetupAttachment(Root);

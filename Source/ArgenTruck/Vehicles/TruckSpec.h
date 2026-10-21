@@ -225,6 +225,18 @@ struct FTruckCouplingSpec
 	 */
 	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="cm"))
 	float CoupledKingpinLift = 0.f;
+
+	/** Cuánto más BAJO que el perno puede estar el punto del semi/acoplado para enganchar, cm. */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="cm", ClampMin="0"))
+	float CouplingHeightBelow = 10.f;
+
+	/**
+	 * Juego vertical del enganche, cm (0 = trabado, como la quinta rueda). Con lanza de acoplado
+	 * (D-057), la punta sube y baja con la altura del perno: la lanza se articula en el tren
+	 * delantero y no carga peso. Ejemplo: 40 = la punta puede quedar hasta 40 cm más arriba o abajo.
+	 */
+	UPROPERTY(EditAnywhere, Category="Enganche", meta=(Units="cm", ClampMin="0"))
+	float HitchVerticalPlay = 0.f;
 };
 
 /**
