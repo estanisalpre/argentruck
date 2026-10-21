@@ -28,3 +28,4 @@ SourceArt/Geo/**/roads.json filter=lfs diff=lfs merge=lfs -text
 SourceArt/Geo/**/country.json filter=lfs diff=lfs merge=lfs -text
 SourceArt/Geo/**/*.u16 filter=lfs diff=lfs merge=lfs -text
 SourceArt/Geo/**/towns_geom.json filter=lfs diff=lfs merge=lfs -text
+SourceArt/Geo/**/lanes.json filter=lfs diff=lfs merge=lfs -text

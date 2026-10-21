@@ -10,6 +10,7 @@ desarrollador senior de UE5 (C++ y Blueprints) y especialista en simulación de 
 - [docs/ROADMAP.md](docs/ROADMAP.md) — fase actual, qué está validado y qué sigue.
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones técnicas tomadas y por qué.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+- [docs/TRAFFIC.md](docs/TRAFFIC.md) — plan del tránsito con IA (Fase 8, D-062; pendiente de aprobación).
 
 ## Reglas de trabajo (no negociables)
 
@@ -88,6 +89,16 @@ Tools/GeoPipeline/run.sh build_terrain.py --region rn8_pilar_pergamino  # Reliev
 Tools/GeoPipeline/run.sh build_towns.py --region rn8_pilar_pergamino    # Manzanas y edificios (DESPUÉS de build_terrain)
 Tools/GeoPipeline/run.sh build_fields.py --region rn8_pilar_pergamino   # Alambrados + zonas del campo (DESPUÉS de build_towns; D-050)
 Tools/GeoPipeline/run.sh build_water.py --region rn8_pilar_pergamino    # Lagunas, lagos y ríos de OSM (DESPUÉS de build_terrain; D-051)
+Tools/GeoPipeline/run.sh build_lanes.py --region rn188_junin_lincoln   # Carriles del tránsito -> lanes.json (DESPUÉS de build_terrain/build_towns; D-062)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/transito.json             # Carriles del tránsito en las 9 regiones (build_lanes + etapa traffic)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_traffic.py --gui   # DT_SpeedLimits (art. 51), tipos de prueba DA_TV_Test*, DA_Traffic en la red del mapa (T1)
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic.py --gui-tick   # Prueba del tránsito sin jugar: velocidades en ruta, pueblo y curva -> TRAFFICSIM_RESULT
+Tools/Scripts/blender.sh Tools/Blender/import_traffic_model.py PICKUP_01 [--renders <carpeta>]   # Vehículo DESCARGADO (STL/OBJ/FBX) -> sin marcas, colores, ruedas aparte (datos en traffic_models.json)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_traffic_models.py --gui   # Modelos del tránsito a Unreal (Nanite, M_TV_*, colisión, DA_TV_<Id> en DA_Traffic)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_traffic_model.py --gui-tick   # Capturas de un modelo del tránsito andando (Saved/traffic_model_args.json = {"type": ...})
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_ring.py --gui-tick   # Aparecer/desaparecer: ruta, andando, pueblo, noche; nadie a la vista (T3)
+Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_traffic_follow.py --gui-tick   # Seguir y frenar: detrás de un camión lento y del camión del jugador parado (T2)
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_traffic_lanes.py --gui-tick   # Capturas de la red de carriles dibujada -> Saved/Screenshots/TrafficLanes
 Tools/GeoPipeline/run.sh build_fuel.py --region rn7_lujan_junin         # Estaciones de servicio de OSM -> fuel.json (ANTES de build_fields; D-059)
 Tools/Scripts/build_queue.sh Tools/BuildQueue/fuel_buenos_aires.json    # Pone las estaciones en L_BuenosAires (fuel + field de las 8 regiones)
 Tools/Scripts/build_queue.sh Tools/BuildQueue/campo_y_manchas.json      # Generador único del campo + frenadas y manchas en las rutas (D-060)
@@ -179,6 +190,10 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             ADayNightCycle (reloj y calendario: fecha, hora, sol real, luna, exposición),
                             AWeatherSystem + UWeatherSpec (DA_Weather) + FClimateMonth (DT_Climate_*, SMN),
                             UWeatherSoundComponent (lluvia y truenos sintetizados)
+  Traffic/                  Tránsito (Fase 8, D-062): UTrafficLaneGraph (red de carriles de una región, DA_TrafficLanes),
+                            ATrafficNetwork (TrafficNetwork_Province: todas las redes + dibujo ArgenTruck.TransitoDebug),
+                            UTrafficSubsystem (el cerebro: mueve los vehículos), ATrafficVehicle (lo que se ve),
+                            TrafficTypes.h (DT_SpeedLimits, DA_TV_*, DA_Traffic)
   UI/                       AArgenTruckHUD (HUD provisional en Canvas, con contador de FPS; la tabla con la carta de
                             porte en ArgenTruckHUD_Clipboard.cpp)
 Source/ArgenTruckEditor/    Módulo SOLO de editor: UVehicleSetupLibrary (lo que Python no puede:
@@ -317,7 +332,8 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
   `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD),
-  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.Campo 0/1` (apaga las plantas, para medir),
+  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
+  `ArgenTruck.TransitoPrueba 20`, `ArgenTruck.TransitoBorrar`, `ArgenTruck.TransitoInfo` (vehículos de prueba del tránsito), `ArgenTruck.Campo 0/1` (apaga las plantas, para medir),
   `ArgenTruck.CampoHISM`, `ArgenTruck.CampoHilos`, `ArgenTruck.CampoPorCuadro` (pruebas del generador), `ArgenTruck.MostrarTeclas 1`
   (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
 - **Escala de luz no física** (sol de 10 lux): luces de vehículos con intensidad real se
@@ -379,6 +395,12 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - **Valores del reloj al material sin material dinámico**: `SetCustomPrimitiveData*` en el componente y en el
   material parámetros con "Use Custom Primitive Data" (así lo hacen las estrellas, D-061). Un material
   dinámico creado en `OnConstruction` puede quedar referenciado en el mapa al guardarlo (evitado, no probado).
+- **Actores que se dibujan en el editor desde un script**: con `editor_python.sh --gui-tick` el `Tick` de un actor
+  (aun con `ShouldTickIfViewportsOnly`) no corre; para capturas, una función BlueprintCallable que dibuje con
+  duración (ver `ATrafficNetwork::DrawDebugAt`). Jugando, el `Tick` anda normal.
+- **Modelos descargados (D-062)**: STL/SketchUp no traen colores ni normales suaves; `import_traffic_model.py` borra
+  logos y letras (piezas sueltas por cajas en `traffic_models.json`; texto grabado: se reemplaza la pieza), suaviza por
+  ángulo y exporta normales. Vidrios opacos (Nanite no tiene transparencias). Licencia comercial SIEMPRE antes de usarlo.
 - **Decals (D-060)**: en Unreal 5.8, crear el material poniendo primero el modo translúcido y después el tipo decal.
 - **Blender → FBX**: el color exportado es el "Base Color" del nodo Principled BSDF, no
   `Material.diffuse_color` (ese es solo de la vista).
@@ -461,6 +483,13 @@ prueba en L_Proto_Depot. En L_BuenosAires (D-059): 84 en sus lugares reales de O
 ciudad no entran), modelos variados; pendiente de probar jugando.
 Noche más clara (luna 0,345 lux, nubes de noche apagadas, exposición mínima 0) y cielo estrellado que gira con la hora (D-061); revisado con
 capturas, pendiente de probar jugando.
+Fase 8 — tránsito con IA propia (D-062, plan en docs/TRAFFIC.md, aprobado 2026-10-20) en `fase-8/transito`: T0 (red de
+carriles de las 9 regiones, con cruces preparados para semáforos) revisada por el usuario. T1 (un vehículo sigue su carril a la
+velocidad del art. 51, frena antes de las curvas, elige en los cruces) validada por el usuario. T2 (sigue al de adelante con IDM y
+se detiene detrás del camión del jugador) validada por el usuario. T3 (aparece y desaparece solo alrededor del jugador, por vía,
+hora y ruta; nunca a la vista) probada por script (`simulate_traffic_ring.py` OK) y medida (~1 ms, 5-7 cuadros/s); pendiente
+de probar jugando. Primer modelo de verdad: camioneta PICKUP_01 (STL descargado por el usuario, sin marcas, gris; licencia
+PENDIENTE de confirmar), pendiente de probar jugando. Hallazgo: huecos sin calle entre regiones (RN 188 a 437 m de la RN 188 oeste, RN 7 a 2,8 km): ver D-062.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
 estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,
 con minimercado transitable y sockets para surtidores y caja; scripts revisados con planos, pendiente
