@@ -8,6 +8,7 @@
 #include "Core/ArgenTruckPlayerController.h"
 #include "Core/MapTravelSubsystem.h"
 #include "Core/NewGameSpec.h"
+#include "World/Garage/GarageTypes.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
@@ -252,7 +253,7 @@ void UFrontEndComponent::ToggleMenu()
 
 void UFrontEndComponent::GoDriving()
 {
-	if (State != EFrontEndState::Menu || bFadingOut)
+	if (State != EFrontEndState::Menu || bFadingOut || !CanContinue())
 	{
 		return;
 	}
@@ -273,10 +274,47 @@ const UNewGameSpec* UFrontEndComponent::GetNewGameSpec() const
 	return Style ? Style->NewGame.Get() : nullptr;
 }
 
-bool UFrontEndComponent::HasSaveToReplace(int32 CityIndex) const
+const UGarageCatalog* UFrontEndComponent::GetGarageCatalog() const
 {
 	const UNewGameSpec* Spec = GetNewGameSpec();
-	return Spec && Spec->Cities.IsValidIndex(CityIndex) && USaveGameSubsystem::HasSaveForMap(UMapTravelSubsystem::GetMapPath(Spec->Cities[CityIndex].MapIndex));
+	return Spec ? Spec->Garages.Get() : nullptr;
+}
+
+TArray<const FGarageSite*> UFrontEndComponent::GetStartSites() const
+{
+	TArray<const FGarageSite*> Out;
+	const UNewGameSpec* Spec = GetNewGameSpec();
+	if (const UGarageCatalog* Catalog = GetGarageCatalog())
+	{
+		for (const FGarageSite& Site : Catalog->Sites)
+		{
+			if (Site.Province == Spec->StartProvince)
+			{
+				Out.Add(&Site);
+			}
+		}
+	}
+	// Por nombre, sin importar tildes ni mayúsculas. Ejemplo: Agustín Roca, Arrecifes, Bayauca...
+	Out.Sort([](const FGarageSite& A, const FGarageSite& B) { return A.Town.Compare(B.Town, ESearchCase::IgnoreCase) < 0; });
+	return Out;
+}
+
+bool UFrontEndComponent::HasSaveToReplace(FName GarageId) const
+{
+	const UGarageCatalog* Catalog = GetGarageCatalog();
+	const FGarageSite* Site = Catalog ? Catalog->Find(GarageId) : nullptr;
+	return Site && USaveGameSubsystem::HasSaveForMap(UMapTravelSubsystem::GetMapPath(Site->MapIndex));
+}
+
+bool UFrontEndComponent::CanContinue() const
+{
+	if (bHasDriven)
+	{
+		return true;   // ESC jugando: siempre se puede volver
+	}
+	const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const USaveGameSubsystem* Saves = GI ? GI->GetSubsystem<USaveGameSubsystem>() : nullptr;
+	return Saves && Saves->HasGame();
 }
 
 void UFrontEndComponent::OpenNewGame()
@@ -295,18 +333,20 @@ void UFrontEndComponent::CancelNewGame()
 	}
 }
 
-bool UFrontEndComponent::ConfirmNewGame(const FString& CompanyName, int32 CityIndex)
+bool UFrontEndComponent::ConfirmNewGame(const FString& CompanyName, FName GarageId)
 {
 	const UNewGameSpec* Spec = GetNewGameSpec();
+	const UGarageCatalog* Catalog = GetGarageCatalog();
+	const FGarageSite* Site = Catalog ? Catalog->Find(GarageId) : nullptr;
 	const FString Name = CompanyName.TrimStartAndEnd();
-	if (State != EFrontEndState::NewGame || bFadingOut || !Spec || Name.IsEmpty() || !Spec->Cities.IsValidIndex(CityIndex)
-		|| !Spec->Cities[CityIndex].bAvailable || UMapTravelSubsystem::GetMapPath(Spec->Cities[CityIndex].MapIndex).IsEmpty())
+	if (State != EFrontEndState::NewGame || bFadingOut || !Spec || Name.IsEmpty() || !Site || !Catalog->Layout
+		|| UMapTravelSubsystem::GetMapPath(Site->MapIndex).IsEmpty())
 	{
 		return false;
 	}
 	// Se anota y recién se aplica al terminar la cinemática (la partida actual sigue intacta hasta ese momento).
 	NewCompanyName = Name.Left(Spec->CompanyNameMaxChars);
-	NewCityIndex = CityIndex;
+	NewGarageId = GarageId;
 	GoTo(EFrontEndState::Intro, 1.2f);
 	return true;
 }
@@ -337,22 +377,27 @@ void UFrontEndComponent::FinishIntro()
 	UGameInstance* GI = GetWorld()->GetGameInstance();
 	USaveGameSubsystem* Saves = GI ? GI->GetSubsystem<USaveGameSubsystem>() : nullptr;
 	UMapTravelSubsystem* Travel = GI ? GI->GetSubsystem<UMapTravelSubsystem>() : nullptr;
-	if (bIntroFinished || !Spec || !Saves || !Travel || !Spec->Cities.IsValidIndex(NewCityIndex))
+	const UGarageCatalog* Catalog = GetGarageCatalog();
+	const FGarageSite* Site = Catalog ? Catalog->Find(NewGarageId) : nullptr;
+	if (bIntroFinished || !Spec || !Saves || !Travel || !Site || !Catalog->Layout)
 	{
 		return;
 	}
 	bIntroFinished = true;
 	// La partida nueva: la anterior pasa a Respaldos y se abre el mapa de la ciudad (con la pantalla de carga). Al
-	// llegar, el guardado pone la plata, el camión de 650.000 km y la empresa. Ejemplo: Junín -> L_BuenosAires.
-	const FStartCity& City = Spec->Cities[NewCityIndex];
+	// llegar, el guardado pone la plata, el galpón, el camión de 650.000 km y la empresa, y ubica en el galpón el camión
+	// (playón), el acoplado (adentro) y el chofer (los lugares de DA_GarageLayout llevados al mundo).
 	FNewGameRequest Request;
 	Request.CompanyName = NewCompanyName;
-	Request.StartCityId = City.Id;
+	Request.HomeGarageId = Site->Id;
 	Request.StartMoney = Spec->StartMoney;
 	Request.OdometerKm = Spec->TruckOdometerKm;
-	Saves->StartNewGame(Request, UMapTravelSubsystem::GetMapPath(City.MapIndex));
+	Request.TruckTransform = Catalog->Layout->TruckSpot * Site->Transform;
+	Request.TrailerTransform = Catalog->Layout->TrailerSpot * Site->Transform;
+	Request.PlayerTransform = Catalog->Layout->PlayerSpot * Site->Transform;
+	Saves->StartNewGame(Request, UMapTravelSubsystem::GetMapPath(Site->MapIndex));
 	bHasDriven = false;
-	Travel->TravelTo(GetWorld(), City.MapIndex, City.StartTag.IsEmpty() ? FString() : FString::Printf(TEXT("?Inicio=%s"), *City.StartTag));
+	Travel->TravelTo(GetWorld(), Site->MapIndex);
 }
 
 void UFrontEndComponent::QuitGame()
@@ -544,13 +589,17 @@ void UFrontEndComponent::UpdateLoading(float DeltaTime)
 	const float FieldFraction = 1.f - static_cast<float>(Pending) / MaxPending;
 	const float MinSeconds = Style ? Style->MinLoadingSeconds : 5.f;
 	const float TimeFraction = FMath::Clamp(StateTime / FMath::Max(MinSeconds, 0.1f), 0.f, 1.f);
+	// Partida nueva: el camión, el acoplado y el chofer todavía se están ubicando en el galpón.
+	const USaveGameSubsystem* Saves = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<USaveGameSubsystem>() : nullptr;
+	const bool bPlacing = Saves && Saves->IsPlacingNewGame();
 	const float NewProgress = 0.3f * (bWorld ? 1.f : 0.f) + 0.25f * TrafficFill + 0.25f * FieldFraction + 0.2f * TimeFraction;
 	Progress = FMath::Max(Progress, NewProgress);
-	StatusText = !bWorld ? LOCTEXT("LoadWorld", "Cargando el mapa...")
+	StatusText = bPlacing ? LOCTEXT("LoadGarage", "Abriendo tu galpón...")
+		: !bWorld ? LOCTEXT("LoadWorld", "Cargando el mapa...")
 		: TrafficFill < 0.95f ? LOCTEXT("LoadTraffic", "Llenando las rutas de tránsito...")
 		: Pending > 0 ? LOCTEXT("LoadField", "Sembrando el campo...")
 		: LOCTEXT("LoadTrip", "Preparando el viaje...");
-	const bool bDone = bWorld && TrafficFill >= 0.95f && Pending == 0 && TimeFraction >= 1.f;
+	const bool bDone = bWorld && !bPlacing && TrafficFill >= 0.95f && Pending == 0 && TimeFraction >= 1.f;
 	if (bDone || StateTime > MaxScreenSeconds)
 	{
 		Progress = 1.f;
@@ -626,7 +675,7 @@ FText UFrontEndComponent::GetPlaceText() const
 	{
 		return FText::Format(LOCTEXT("MenuPlace", "Tu camión: {0}, km {1}"), FText::FromString(Route), FText::AsNumber(Km));
 	}
-	return LOCTEXT("MenuPlaceNone", "Seguir donde quedaste");
+	return CanContinue() ? LOCTEXT("MenuPlaceNone", "Seguir donde quedaste") : LOCTEXT("MenuNoSave", "No hay partida guardada");
 }
 
 #undef LOCTEXT_NAMESPACE

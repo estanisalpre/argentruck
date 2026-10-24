@@ -49,6 +49,9 @@ UI/                        AArgenTruckHUD (HUD en Canvas: del jugador con ícono
                            fundidos, pausa), SFrontEndWidget (Slate), AMenuCameraRig (cámara del menú), UMenuStyle
                            (DA_MenuStyle) + FLoadingTipRow (DT_LoadingTips) (D-064); Nueva partida y cinemática en
                            SFrontEndWidget_NewGame.cpp, datos en UNewGameSpec (Core/NewGameSpec.h, DA_NewGame) (D-069)
+World/Garage/              AGarage (galpón de un pueblo con su cartel de venta y la compra con F), UGarageLayout (DA_GarageLayout:
+                           cómo es un galpón), UGarageCatalog (DA_Garages: los 96 galpones) (D-071); Gameplay/Economy/GarageSubsystem:
+                           cuáles son del jugador (se guardan en la partida)
 World/City/                UCityCatalog (DA_CityCatalog: modelo -> malla), UCityLightsSpec (DA_CityLights), ACityProps
                            (casas/faroles/árboles de una celda, en instancias con color propio), UStreetLightSubsystem
                            (faroles de noche: hora a MPC_City y focos en los más cercanos) (D-065)

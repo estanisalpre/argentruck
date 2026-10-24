@@ -55,9 +55,8 @@ public:
 	/**
 	 * Viaja al mapa número Index (desde 1) de la lista. Con menú: fundido y pantalla de carga; sin menú (pruebas), directo.
 	 * Devuelve false si no existe. Ejemplo: TravelTo(World, 2) -> mapa de prueba, junto a la manzana.
-	 * ExtraOptions se suma a las del mapa. Ejemplo: "?Inicio=Garage_Junin" (Nueva partida, D-069).
 	 */
-	bool TravelTo(UWorld* World, int32 Index, const FString& ExtraOptions = FString());
+	bool TravelTo(UWorld* World, int32 Index);
 
 	/** Ruta del mapa número Index (desde 1), o vacío. Ejemplo: 1 -> "/Game/ArgenTruck/Maps/Provinces/L_BuenosAires". */
 	static FString GetMapPath(int32 Index);

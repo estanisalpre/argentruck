@@ -1137,6 +1137,62 @@ bool UGeoImportLibrary::ImportFieldZones(const FString& ZonesPngFile, const FStr
 	return true;
 }
 
+int32 UGeoImportLibrary::RemoveInstancesInBoxes(UObject* WorldContextObject, const FString& FolderPrefix, const TArray<FTransform>& Boxes,
+	FVector2D HalfExtent)
+{
+	UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	if (!World || Boxes.IsEmpty())
+	{
+		return 0;
+	}
+	// ¿El punto (mundo) cae adentro de algún rectángulo? Se pasa al marco de cada uno (sin mirar la altura).
+	auto Inside = [&Boxes, HalfExtent](const FVector& P)
+	{
+		for (const FTransform& Box : Boxes)
+		{
+			const FVector L = Box.InverseTransformPositionNoScale(P);
+			if (FMath::Abs(L.X) <= HalfExtent.X && FMath::Abs(L.Y) <= HalfExtent.Y)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	int32 Removed = 0;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		if (!It->GetFolderPath().ToString().StartsWith(FolderPrefix))
+		{
+			continue;
+		}
+		TInlineComponentArray<UInstancedStaticMeshComponent*> Isms(*It);
+		for (UInstancedStaticMeshComponent* Ism : Isms)
+		{
+			const UStaticMesh* Mesh = Ism->GetStaticMesh();
+			const double Length = Mesh ? Mesh->GetBoundingBox().Max.X : 0.0;   // un paño va de su origen hacia su +X
+			TArray<int32> Out;
+			for (int32 I = 0; I < Ism->GetInstanceCount(); ++I)
+			{
+				FTransform T;
+				Ism->GetInstanceTransform(I, T, true);
+				const FVector End = T.TransformPosition(FVector(Length, 0.0, 0.0));
+				if (Inside(T.GetLocation()) || Inside(End) || Inside((T.GetLocation() + End) * 0.5))
+				{
+					Out.Add(I);
+				}
+			}
+			if (Out.Num())
+			{
+				It->Modify();
+				Ism->Modify();
+				Ism->RemoveInstances(Out);
+				Removed += Out.Num();
+			}
+		}
+	}
+	return Removed;
+}
+
 int32 UGeoImportLibrary::SpawnFenceInstances(UObject* WorldContextObject, const FString& FencesJsonFile, UStaticMesh* PanelMesh,
 	UStaticMesh* PostMesh, float PanelLengthM, float CellSizeM, float CullDistanceM, const FString& FolderPath)
 {

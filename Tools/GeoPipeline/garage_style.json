@@ -1,0 +1,26 @@
+{
+  "_doc": "GALPONES (D-071): uno en cada pueblo o ciudad, donde arranca el jugador (el suyo) o que se compra (el resto). Medidas del lugar en metros, en el marco del galpón: +y = el frente (hacia la calle), x = a lo ancho; el centro del galpón es (0, 0). Igual que el lugar de prueba de setup_galpon.py (galpón de 30 x 24 m, playón de 70 x 65 m, portón de 14 m al frente).",
+  "footprint": {"x_min": -50.0, "x_max": 50.0, "y_min": -38.0, "y_max": 50.0},
+  "gate_y": 45.0,
+  "street_gap_m": 6.0,
+  "_clear_doc": "Distancias mínimas del lugar (todo el pasto de alrededor) a: rutas (como las manzanas, D-067), manzanas, calzadas, agua, estaciones de servicio y otros galpones. max_ground_range_m: el suelo del lugar no puede variar más que esto (el playón es plano).",
+  "route_clear_m": 200.0,
+  "block_clear_m": 6.0,
+  "road_clear_m": 0.5,
+  "water_clear_m": 15.0,
+  "fuel_clear_m": 40.0,
+  "max_ground_range_m": 1.5,
+  "_search_doc": "Se buscan calles (no rutas) hasta el radio del pueblo + search_extra_m, cada sample_step_m. De los pick_among lugares más cerca del centro se sortea uno (con la semilla del nombre del pueblo: siempre el mismo).",
+  "search_extra_m": 1500.0,
+  "sample_step_m": 15.0,
+  "pick_among": 6,
+  "street_classes": ["residential", "living_street", "tertiary", "tertiary_link", "unclassified", "secondary", "secondary_link", "service"],
+  "_price_doc": "Precio (pesos) según los habitantes del pueblo (towns.json): hasta 'max_population' -> 'price'. Cada galpón comprado suma 'slots' lugares de camión.",
+  "prices": [
+    {"max_population": 5000, "price": 15000000},
+    {"max_population": 30000, "price": 25000000},
+    {"max_population": 100000, "price": 40000000},
+    {"max_population": 1000000000, "price": 60000000}
+  ],
+  "slots": 3
+}

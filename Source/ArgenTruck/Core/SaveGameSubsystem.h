@@ -11,13 +11,19 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "SaveGameSubsystem.generated.h"
 
-/** Lo que eligió el jugador en "Nueva partida" (D-069). Ejemplo: "Transportes Don Pedro", Junín, $0, 650.000 km. */
+/**
+ * Lo que eligió el jugador en "Nueva partida" (D-069, D-071). Ejemplo: "Transportes Don Pedro", galpón de Junín,
+ * $2.000.000, 650.000 km; y dónde quedan el camión (en el playón), el acoplado (adentro) y el chofer (cm, mundo).
+ */
 struct FNewGameRequest
 {
 	FString CompanyName;
-	FName StartCityId;
+	FName HomeGarageId;
 	int64 StartMoney = 0;
 	double OdometerKm = 0.0;
+	FTransform TruckTransform;
+	FTransform TrailerTransform;
+	FTransform PlayerTransform;
 };
 
 UCLASS()
@@ -68,6 +74,15 @@ public:
 	/** Empresa de la partida actual (vacío = partida de antes de "Nueva partida"). */
 	const FString& GetCompanyName() const { return CompanyName; }
 
+	/**
+	 * ¿Hay una partida en juego? (se cargó una guardada o se empezó una nueva). Sin partida, el menú no deja "Continuar":
+	 * solo "Nueva partida".
+	 */
+	bool HasGame() const { return bHasGame; }
+
+	/** ¿Se está ubicando la partida nueva en su galpón? (la pantalla de carga espera a que termine) */
+	bool IsPlacingNewGame() const { return PlaceTimer.IsValid(); }
+
 	/** Segundos de juego del último guardado (-1 = nunca). Para el aviso del HUD. */
 	double GetLastSaveTime() const { return LastSaveTime; }
 
@@ -82,15 +97,27 @@ private:
 	/** Igual, con el nombre corto del mapa. Ejemplo: "L_BuenosAires" -> "Partida_L_BuenosAires". */
 	static FString GetSlotNameForMap(const FString& MapName);
 
-	/** Partida nueva al llegar al mapa: plata, trabajos, kilómetros del camión y empresa; y la guarda. */
+	/**
+	 * Partida nueva al llegar al mapa: plata, trabajos, galpón de arranque, kilómetros del camión y empresa. El chofer
+	 * va al galpón (quieto en el aire) y, cuando el mapa de alrededor terminó de cargar, TryPlaceNewGame pone el camión
+	 * en el playón, el acoplado adentro y el chofer parado, y guarda.
+	 */
 	void ApplyNewGame(UWorld* World, class AArgenTruckPlayerController* PC);
+
+	/** Cada 0,25 s hasta que el suelo del galpón está cargado (o 60 s). */
+	void TryPlaceNewGame(TWeakObjectPtr<UWorld> World);
+
+	/** Lo que falta ubicar de la partida nueva y desde cuándo se espera. */
+	FNewGameRequest Placing;
+	float PlacingWaited = 0.f;
+	FTimerHandle PlaceTimer;
 
 	/** Partida nueva pedida (de StartNewGame), esperando que se abra el mapa. */
 	TOptional<FNewGameRequest> PendingNewGame;
 
-	/** Empresa y ciudad de origen de la partida actual. */
+	/** Empresa de la partida actual y si hay partida (ver HasGame). */
 	FString CompanyName;
-	FName StartCityId;
+	bool bHasGame = false;
 
 	double LastSaveTime = -1.0;
 

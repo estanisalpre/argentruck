@@ -80,6 +80,10 @@ Tools/Scripts/capture_hud.sh               # Capturas del HUD con Play real (a p
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_menu.py --gui   # Menú (D-064): DT_LoadingTips.csv, imágenes de carga, DA_MenuStyle (licencias) en el controlador
 uv run --with pillow Tools/UI/make_cursors.py   # Cursores propios -> Content/Slate/Cursors/*.png
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_new_game.py   # DA_NewGame (ciudades, camión 650.000 km, plata, cinemática) en DA_MenuStyle (D-069)
+Tools/GeoPipeline/run.sh build_garages.py --region rn188_junin_lincoln   # Un galpón en cada pueblo -> garages.json (lo llama build_city.py; D-071)
+Tools/Scripts/build_queue.sh Tools/BuildQueue/galpones.json   # Etapa garages: pone los galpones (AGarage + DA_Garages) en las 8 regiones, sin rehacer ciudad ni campo (~9 min)
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_galpon.py --gui   # Galpón del usuario (D-070): mallas, materiales y lugar de ejemplo en L_Proto_Depot
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_garages.py --gui   # DA_GarageLayout (copia del ejemplo) + DA_Garages vacío (D-071)
 Tools/Scripts/capture_newgame.sh           # Prueba de Nueva partida con Play real (menú -> formulario -> cinemática -> Junín); respalda la partida -> Saved/Screenshots/NewGame
 Tools/Scripts/capture_menu.sh              # Capturas del menú con Play real (inicial, menú, carga, manejando, pausa) -> Saved/Screenshots/Menu; respalda la partida
 Tools/Scripts/blender.sh Tools/Blender/inspect_models.py <carpeta> <salida>   # Revisa modelos DESCARGADOS: tamaño, materiales, texturas + foto de cada uno
@@ -199,7 +203,7 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             UZoomCameraModifier (zoom de la rueda en cualquier cámara),
                             USaveGameSubsystem + UArgenTruckSaveGame (partida en Saved/SaveGames/Partida.sav; Nueva
                             partida: StartNewGame/ApplyNewGame, respaldo en SaveGames/Respaldos/, D-069),
-                            UNewGameSpec (DA_NewGame: ciudades de origen, camión de arranque, cinemática)
+                            UNewGameSpec (DA_NewGame: camión de arranque, plata, cinemática)
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona, linterna con E)
   Interaction/              IInteractable, UInteractionComponent (F)
   Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi; o ACOPLADO con
@@ -227,6 +231,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             ATrafficNetwork (TrafficNetwork_Province: todas las redes + dibujo ArgenTruck.TransitoDebug),
                             UTrafficSubsystem (el cerebro: mueve los vehículos), ATrafficVehicle (lo que se ve),
                             TrafficTypes.h (DT_SpeedLimits, DA_TV_*, DA_Traffic)
+  World/Garage/             Galpones (D-071): AGarage (uno por pueblo: galpón, playón, cartel SE VENDE, compra con F), UGarageLayout
+                            (DA_GarageLayout), UGarageCatalog (DA_Garages); Gameplay/Economy/GarageSubsystem (los del jugador)
   World/City/               Ciudad (D-065): ACityProps (casas, faroles y árboles en instancias), UStreetLightSubsystem
                             (faroles de noche), UCityCatalog/UCityLightsSpec (DA_CityCatalog, DA_CityLights)
   UI/                       AArgenTruckHUD (HUD en Canvas con DOS modos: del jugador, moderno con íconos, en
@@ -343,7 +349,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   las lagunas; usa terrain_dry.u16) → `build_fuel.py` (estaciones, D-059) → `build_fields.py` (saca
   alambrados y plantas de los lotes) → `build_city.py` (TODOS los pueblos con el sistema nuevo, D-066/D-067: corrige el
   campo adentro y escribe towns_geom_nocity.json; si se vuelve a correr build_fields, correr build_city después) →
-  `build_roadside.py` (banquina) → etapas de Unreal (la ciudad: etapa `city`, después de `towns`; la última, `fuel`).
+  `build_roadside.py` (banquina) → `build_garages.py` (un galpón por pueblo, lo llama build_city.py al final; D-071) → etapas de Unreal (la ciudad: etapa `city`, después de `towns`; los galpones: etapa `garages`; la última, `fuel`).
 - **Armador que "ya hizo" una cola**: retoma desde `Saved/BuildQueue/<cola>.state.json`; para repetirla, borrar ese archivo.
 - **Materiales del campo y la ciudad**: todo lo que dibuja el generador del campo o una ciudad va en INSTANCIAS: el
   material tiene que estar marcado y guardado para instancias (`field_tools.ensure_instanced`); si no, gris.
@@ -562,9 +568,12 @@ de probar jugando.
 Menú principal (D-064, parte A): el juego abre con pantalla inicial (licencias) y menú con el camión de fondo; ESC (F10 en
 el editor) lo abre en pausa; primera salida con pantalla de carga (imágenes, datos curiosos). Revisado con capturas, pendiente
 de probar jugando. Siguen: Partidas guardadas (B) y Configuración (C).
-Nueva partida (D-069, rama `fase-8/nueva-partida`): botón en el menú, empresa, ciudad de origen (solo Junín por ahora),
-"Camión 619" usado de 650.000 km, cinemática provisoria de 10 s y arranque en Junín; la partida anterior queda en
-Saved/SaveGames/Respaldos. Probada por script (`capture_newgame.sh`), pendiente de probar jugando; el galpón lo hace el usuario.
+Nueva partida (D-069/D-071, rama `fase-8/nueva-partida`): botón en el menú, empresa, ciudad de origen = cualquiera de Buenos
+Aires (96 galpones, uno por pueblo, ver D-071), "Camión 619" usado de 650.000 km, $2.000.000, cinemática provisoria de 10 s y
+arranque en el galpón (chofer parado, camión en el playón, acoplado suelto adentro); la partida anterior queda en
+Saved/SaveGames/Respaldos. Los otros galpones tienen cartel SE VENDE (F para comprar, +3 lugares de camión, menú "Garages";
+no se venden). "Continuar" = la última partida guardada (apagado sin partida). Probada por script (`capture_newgame.sh`),
+pendiente de probar jugando.
 Ciudad de prueba (D-065): manzana y plaza en L_Proto_Depot con cordón, veredas argentinas de 5 colores, casas descargadas
 pintadas, faroles (19:30 a 6:30), luz en ventanas de noche y árboles con colisión; `ArgenTruck.Mapa 2` / `1` para ir y volver. Revisada con capturas, pendiente
 de probar jugando; licencia de los modelos PENDIENTE. **Junín entero** con este sistema en L_BuenosAires (D-066, cola

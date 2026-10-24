@@ -2,8 +2,8 @@
 // PANTALLA DE NUEVA PARTIDA Y CINEMÁTICA (D-069), con Slate (ver SFrontEndWidget.h).
 //   Nueva partida: a la izquierda, sobre el camión de fondo, un formulario:
 //     1. Nombre de la empresa (se escribe; obligatorio). Ejemplo: "Transportes Don Pedro".
-//     2. Ciudad de origen: la lista de DA_NewGame; las que todavía no están listas dicen "Próximamente". Ahí está el
-//        garage de regalo.
+//     2. Ciudad de origen: las de Buenos Aires con galpón (DA_Garages), con buscador. Ese galpón es el regalo: ahí se
+//        arranca (D-071).
 //     3. Tu camión: el de arranque (nombre, descripción, kilómetros: usado).
 //     Abajo: "Volver" y "Continuar" (apagado hasta que haya un nombre). Si ya hay partida, avisa que queda de respaldo.
 //   Cinemática: pantalla negra con el texto de DA_NewGame ("Aquí va el video") y una barra; Espacio la saltea.
@@ -11,6 +11,7 @@
 
 #include "UI/Menu/SFrontEndWidget.h"
 #include "Core/NewGameSpec.h"
+#include "World/Garage/GarageTypes.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "UI/Menu/FrontEndComponent.h"
@@ -58,8 +59,74 @@ bool SFrontEndWidget::CanConfirmNewGame() const
 {
 	const UFrontEndComponent* O = Owner.Get();
 	const UNewGameSpec* Spec = O ? O->GetNewGameSpec() : nullptr;
-	return Spec && Spec->Cities.IsValidIndex(SelectedCity) && Spec->Cities[SelectedCity].bAvailable
-		&& !CompanyText.ToString().TrimStartAndEnd().IsEmpty();
+	return Spec && !SelectedGarage.IsNone() && !CompanyText.ToString().TrimStartAndEnd().IsEmpty();
+}
+
+void SFrontEndWidget::RebuildCityList()
+{
+	const UFrontEndComponent* O = Owner.Get();
+	if (!O || !CityList.IsValid())
+	{
+		return;
+	}
+	// Las ciudades de Buenos Aires con galpón, filtradas por lo escrito en "Buscar". Ejemplo: "per" -> Pergamino.
+	CityList->ClearChildren();
+	const FString Filter = CityFilter.ToString().TrimStartAndEnd();
+	int32 Shown = 0;
+	for (const FGarageSite* Site : O->GetStartSites())
+	{
+		if (!Filter.IsEmpty() && !Site->Town.Contains(Filter, ESearchCase::IgnoreCase))
+		{
+			continue;
+		}
+		const FName Id = Site->Id;
+		++Shown;
+		CityList->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+		[
+			SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SNew(SButton)
+				.ButtonStyle(&CityButton)
+				.Cursor(EMouseCursor::Hand)
+				.OnClicked_Lambda([this, Id]() { SelectedGarage = Id; return FReply::Handled(); })
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text(FText::FromString(Site->Town)).Font(NgFont("Bold", 16)).ColorAndOpacity(TextColor())
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text(FText::FromString(Site->Province)).Font(NgFont("Regular", 11)).ColorAndOpacity(TextDim())
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(STextBlock).Font(NgFont("Bold", 11)).ColorAndOpacity(Accent())
+						.Text_Lambda([this, Id]() { return SelectedGarage == Id ? LOCTEXT("CityChosen", "ELEGIDA") : FText::GetEmpty(); })
+					]
+				]
+			]
+			// Borde celeste en la elegida (no tapa el mouse).
+			+ SOverlay::Slot()
+			[
+				SNew(SBorder)
+				.BorderImage(&CityOutline)
+				.Visibility_Lambda([this, Id]() { return SelectedGarage == Id ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			]
+		];
+	}
+	if (Shown == 0)
+	{
+		CityList->AddSlot().AutoHeight().Padding(4.f, 6.f)
+		[
+			SNew(STextBlock).Text(LOCTEXT("NoCity", "No hay ninguna ciudad con ese nombre.")).Font(NgFont("Regular", 13)).ColorAndOpacity(TextDim())
+		];
+	}
 }
 
 TSharedRef<SWidget> SFrontEndWidget::BuildFieldLabel(const FText& Label)
@@ -89,58 +156,12 @@ TSharedRef<SWidget> SFrontEndWidget::BuildNewGame()
 	TextBoxStyle.SetPadding(FMargin(16.f, 12.f));
 	CityOutline = FSlateRoundedBoxBrush(FLinearColor::Transparent, 10.f, Accent(), 1.5f);
 
-	// Ciudad marcada al empezar: la primera que se pueda elegir. Ejemplo: Junín.
-	SelectedCity = Spec->Cities.IndexOfByPredicate([](const FStartCity& City) { return City.bAvailable; });
-
-	// Lista de ciudades: un botón por ciudad (las no disponibles, apagadas y con "PRÓXIMAMENTE").
-	TSharedRef<SVerticalBox> Cities = SNew(SVerticalBox);
-	for (int32 I = 0; I < Spec->Cities.Num(); ++I)
-	{
-		const FStartCity& City = Spec->Cities[I];
-		Cities->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-		[
-			SNew(SOverlay)
-			+ SOverlay::Slot()
-			[
-				SNew(SButton)
-				.ButtonStyle(&CityButton)
-				.Cursor(City.bAvailable ? EMouseCursor::Hand : EMouseCursor::Default)
-				.IsEnabled(City.bAvailable)
-				.OnClicked_Lambda([this, I]() { SelectedCity = I; return FReply::Handled(); })
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							SNew(STextBlock).Text(City.Name).Font(NgFont("Bold", 16))
-							.ColorAndOpacity(City.bAvailable ? TextColor() : TextDim())
-						]
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							SNew(STextBlock).Text(City.Province).Font(NgFont("Regular", 11)).ColorAndOpacity(TextDim())
-						]
-					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-					[
-						City.bAvailable
-						? StaticCastSharedRef<SWidget>(SNew(STextBlock).Font(NgFont("Bold", 11)).ColorAndOpacity(Accent())
-							.Text_Lambda([this, I]() { return SelectedCity == I ? LOCTEXT("CityChosen", "ELEGIDA") : FText::GetEmpty(); }))
-						: StaticCastSharedRef<SWidget>(SNew(STextBlock).Text(LOCTEXT("CitySoon", "PRÓXIMAMENTE")).Font(NgFont("Bold", 11))
-							.ColorAndOpacity(TextDim()))
-					]
-				]
-			]
-			// Borde celeste en la elegida (no tapa el mouse).
-			+ SOverlay::Slot()
-			[
-				SNew(SBorder)
-				.BorderImage(&CityOutline)
-				.Visibility_Lambda([this, I]() { return SelectedCity == I ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			]
-		];
-	}
+	// Ciudad marcada al empezar: la de DA_NewGame (Junín) o la primera de la lista.
+	const TArray<const FGarageSite*> Sites = O->GetStartSites();
+	const FGarageSite* const* Default = Sites.FindByPredicate([Spec](const FGarageSite* S) { return S->Town == Spec->DefaultTown; });
+	SelectedGarage = Default ? (*Default)->Id : (Sites.Num() ? Sites[0]->Id : NAME_None);
+	CityList = SNew(SVerticalBox);
+	RebuildCityList();
 
 	const FText TruckKm = FText::Format(LOCTEXT("TruckKm", "{0} km  ·  Usado"), FText::FromString(Thousands(Spec->TruckOdometerKm)));
 	return SNew(SOverlay)
@@ -198,13 +219,29 @@ TSharedRef<SWidget> SFrontEndWidget::BuildNewGame()
 								UFrontEndComponent* C = Owner.Get();
 								if (Commit == ETextCommit::OnEnter && C && CanConfirmNewGame())
 								{
-									C->ConfirmNewGame(CompanyText.ToString(), SelectedCity);
+									C->ConfirmNewGame(CompanyText.ToString(), SelectedGarage);
 								}
 							})
 						]
 						// 2. Ciudad de origen.
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 8.f)[BuildFieldLabel(LOCTEXT("NgCity", "CIUDAD DE ORIGEN  ·  GARAGE DE REGALO"))]
-						+ SVerticalBox::Slot().AutoHeight()[Cities]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 8.f)[BuildFieldLabel(LOCTEXT("NgCity", "CIUDAD DE ORIGEN  ·  GALPÓN DE REGALO"))]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+						[
+							SNew(SEditableTextBox)
+							.Style(&TextBoxStyle)
+							.Font(NgFont("Regular", 14))
+							.HintText(LOCTEXT("NgCitySearch", "Buscar ciudad..."))
+							.OnTextChanged_Lambda([this](const FText& NewText) { CityFilter = NewText; RebuildCityList(); })
+						]
+						// Lista con su propia barra (son casi cien ciudades).
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SBox).MaxDesiredHeight(300.f)
+							[
+								SNew(SScrollBox)
+								+ SScrollBox::Slot()[CityList.ToSharedRef()]
+							]
+						]
 						// 3. El camión.
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 20.f, 0.f, 8.f)[BuildFieldLabel(LOCTEXT("NgTruck", "TU CAMIÓN"))]
 						+ SVerticalBox::Slot().AutoHeight()
@@ -236,7 +273,7 @@ TSharedRef<SWidget> SFrontEndWidget::BuildNewGame()
 					.Visibility_Lambda([this, Weak]()
 					{
 						const UFrontEndComponent* C = Weak.Get();
-						return C && C->HasSaveToReplace(SelectedCity) ? EVisibility::Visible : EVisibility::Collapsed;
+						return C && C->HasSaveToReplace(SelectedGarage) ? EVisibility::Visible : EVisibility::Collapsed;
 					})
 				]
 				// Volver / Continuar.
@@ -264,7 +301,7 @@ TSharedRef<SWidget> SFrontEndWidget::BuildNewGame()
 						{
 							if (UFrontEndComponent* C = Weak.Get())
 							{
-								C->ConfirmNewGame(CompanyText.ToString(), SelectedCity);
+								C->ConfirmNewGame(CompanyText.ToString(), SelectedGarage);
 							}
 							return FReply::Handled();
 						})

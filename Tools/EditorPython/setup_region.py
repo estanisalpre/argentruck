@@ -19,7 +19,7 @@
      o en una calle principal del centro de un pueblo; el jugador al lado.
 Qué región: la de REGION_CFG_NAME (por defecto la RN 8). Para otra, un script corto que la fije
 y ejecute este (ver setup_region_rn188.py).
-POR ETAPAS (D-053): STAGE = "terrain" | "roads" | "towns" | "water" | "field" | "globals" | "fuel" | "decals" | "traffic" | "all"
+POR ETAPAS (D-053): STAGE = "terrain" | "roads" | "towns" | "city" | "water" | "field" | "globals" | "fuel" | "garages" | "decals" | "traffic" | "all"
 ("fuel", D-059: las estaciones de servicio de fuel.json, de Tools/GeoPipeline/build_fuel.py)
 ("decals", D-060: frenadas y manchas de aceite sobre las rutas, pocas; decal_tools.road_decals)
 ("traffic", D-062: red de carriles del tránsito, de lanes.json -> DA_TrafficLanes + TrafficNetwork_Province)
@@ -68,7 +68,7 @@ GLOBAL = "Province" if FRAME else "Region"                  # GeoReference y jug
 # ¿Esta región pone el camión y el jugador? Sin marco, siempre; con marco, la "start_region".
 OWNS_START = (not FRAME) or FRAME.get("start_region") == REGION
 STAGE = globals().get("STAGE", "all")
-STAGES = ("terrain", "roads", "towns", "city", "water", "field", "globals", "fuel", "decals", "traffic")
+STAGES = ("terrain", "roads", "towns", "city", "water", "field", "globals", "fuel", "garages", "decals", "traffic")
 if STAGE != "all" and STAGE not in STAGES:
     raise SystemExit(f"STAGE desconocida: {STAGE}")
 
@@ -112,11 +112,13 @@ STAGE_ACTORS = {"terrain": (("SM_Terrain_", "SM_Horizon_"), "Terrain"), "roads":
                 "towns": (("SM_Town_", "Houses_"), "Towns"), "water": (("SM_Water_",), "Water"),
                 "field": (("Fences_", "FieldDressing_"), "Field"), "globals": (("Km_",), "KmPosts"),
                 "fuel": (("GasStation_",), "Fuel"), "decals": (("Decal_",), "Decals"),
-                "traffic": (("TrafficNetwork_",), "Traffic"), "city": (("SM_City_", "CityProps_"), "City")}
+                "traffic": (("TrafficNetwork_",), "Traffic"), "city": (("SM_City_", "CityProps_"), "City"),
+                "garages": (("Garage_",), "Garages")}
 STAGE_PKGS = {"terrain": "Terrain", "roads": "Roads", "towns": "Towns", "water": "Water", "city": "City"}
 # Lo que una etapa necesita cargado además de lo suyo. Ejemplo: los alambrados se apoyan en el
 # suelo con un rayo -> "field" carga el terreno de detalle y las rutas de la región.
-STAGE_NEEDS = {"field": ("SM_Terrain_", "SM_Road_")}
+# "garages" también carga los alambrados (Fences_): se les sacan los paños que caen adentro de cada galpón.
+STAGE_NEEDS = {"field": ("SM_Terrain_", "SM_Road_"), "garages": ("Fences_",)}
 # Demarcación común (Manual DNV): trazos 3 m / 9 m; doble amarilla en curvas de radio < 450 m y
 # en puentes, 100 m antes y después; sin pintura a 15 m de los cruces.
 MARKING = {"dash_m": 3.0, "gap_m": 9.0, "paint_height_m": 0.015, "no_passing_radius_m": 450.0,
@@ -690,6 +692,61 @@ def stage_fuel():
     return n
 
 
+def stage_garages():
+    """Un galpón en cada pueblo (D-071): un AGarage por lugar de garages.json (build_garages.py), con su disposición
+    (DA_GarageLayout), y se suman al catálogo DA_Garages (nombre, pueblo, provincia, precio, lugar en el mundo).
+    También saca del campo los alambrados que quedaron adentro de cada lugar (si el campo se armó antes)."""
+    path = os.path.join(GEO_DIR, "garages.json")
+    if not os.path.isfile(path):
+        unreal.log("REGION galpones: no hay garages.json (correr build_city.py o build_garages.py)")
+        return 0
+    with open(path, encoding="utf-8") as fh:
+        sites = json.load(fh)["garages"]
+    layout = eal.load_asset("/Game/ArgenTruck/Data/World/DA_GarageLayout")
+    catalog = eal.load_asset("/Game/ArgenTruck/Data/World/DA_Garages")
+    if layout is None or catalog is None:
+        fail("faltan DA_GarageLayout / DA_Garages (correr setup_garages.py)")
+    kept = [s for s in catalog.get_editor_property("sites") if str(s.get_editor_property("region")) != REGION]
+    boxes = []
+    for g in sites:
+        loc = unreal.Vector(g["x"] * 100.0, -g["y"] * 100.0, g["z"] * 100.0)
+        rot = unreal.Rotator(0.0, 0.0, g["unreal_yaw"])
+        a = spawn(unreal.Garage, g["id"], f"{GEN}/Garages", loc, rot)
+        a.set_editor_property("garage_id", g["id"])
+        a.set_editor_property("town_name", g["town"])
+        a.set_editor_property("price", g["price"])
+        a.set_editor_property("slots", g["slots"])
+        a.set_editor_property("layout", layout)
+        a.set_editor_property("driveway_length_m", g["driveway_m"])
+        a.set_editor_property("driveway_drop_m", g["driveway_drop_m"])
+        site = unreal.GarageSite()
+        site.set_editor_property("id", g["id"])
+        site.set_editor_property("town", g["town"])
+        site.set_editor_property("province", g["province"])
+        site.set_editor_property("region", REGION)
+        site.set_editor_property("map_index", 1)
+        site.set_editor_property("price", g["price"])
+        site.set_editor_property("slots", g["slots"])
+        site.set_editor_property("transform", unreal.Transform(loc, rot, unreal.Vector(1, 1, 1)))
+        kept.append(site)
+        boxes.append(unreal.Transform(unreal.Vector(loc.x, loc.y, 0.0), rot, unreal.Vector(1, 1, 1)))
+    catalog.modify()
+    catalog.set_editor_property("sites", kept)
+    eal.save_loaded_asset(catalog, only_if_is_dirty=False)
+    # Alambrados del campo adentro del lugar (50 x 44 m desde el centro del lugar, que va de y -38 a 50 m).
+    removed = 0
+    if boxes:
+        shifted = []
+        for g, b in zip(sites, boxes):
+            r = math.radians(g["unreal_yaw"])
+            c = unreal.Vector(b.translation.x - math.sin(r) * 600.0, b.translation.y + math.cos(r) * 600.0, 0.0)   # centro del lugar: +6 m hacia el frente
+            shifted.append(unreal.Transform(c, b.rotation.rotator(), unreal.Vector(1, 1, 1)))
+        removed = unreal.GeoImportLibrary.remove_instances_in_boxes(unreal.EditorLevelLibrary.get_editor_world(), f"{GEN}/Field",
+                                                                    shifted, unreal.Vector2D(5200.0, 4600.0))
+    unreal.log(f"REGION galpones: {len(sites)} en {REGION}, {removed} paños/postes de alambrado sacados de adentro")
+    return len(sites)
+
+
 def stage_traffic():
     """Red de carriles del tránsito (Fase 8, T0; D-062): importa lanes.json (build_lanes.py) a
     Regions/<id>/Traffic/DA_TrafficLanes y la suma al actor de la red del mapa (TrafficNetwork_Province,
@@ -771,6 +828,8 @@ if want("globals"):
     stage_start()
 if want("fuel"):
     result["estaciones de servicio"] = stage_fuel()
+if want("garages"):
+    result["galpones"] = stage_garages()
 if want("decals"):
     result["frenadas y manchas"] = stage_decals()
 if want("traffic"):

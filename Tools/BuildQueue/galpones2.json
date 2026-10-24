@@ -1,0 +1,25 @@
+{
+  "_comment": "D-071: un galpón en cada pueblo (garages.json de build_garages.py) y la etapa garages del mapa; no rehace la ciudad ni el campo. build_garages corrige también los alambrados y zonas del campo de adentro de cada lugar.",
+  "name": "galpones2",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [
+        "build_garages"
+      ],
+      "stages": [
+        "garages"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [
+        "build_garages"
+      ],
+      "stages": [
+        "garages"
+      ]
+    }
+  ]
+}

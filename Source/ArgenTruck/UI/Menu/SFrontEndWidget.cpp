@@ -4,6 +4,7 @@
 #include "UI/Menu/SFrontEndWidget.h"
 #include "UI/Menu/FrontEndComponent.h"
 #include "UI/Menu/MenuStyle.h"
+#include "Gameplay/Economy/GarageSubsystem.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/Texture2D.h"
@@ -237,8 +238,7 @@ TSharedRef<SWidget> SFrontEndWidget::BuildSectionPanel()
 		.WidgetIndex_Lambda([this]() { return FMath::Max(Section, 0); })
 		+ SWidgetSwitcher::Slot()[BuildComingSoon(LOCTEXT("BankTitle", "Banco"),
 			LOCTEXT("BankBody", "Acá vas a pedir préstamos para comprar tu primer camión o agrandar la flota, y seguir las cuotas, los intereses y los movimientos de tu cuenta."))]
-		+ SWidgetSwitcher::Slot()[BuildComingSoon(LOCTEXT("GarageTitle", "Garages"),
-			LOCTEXT("GarageBody", "Acá vas a comprar y mejorar garages en distintas ciudades, para guardar tus camiones y contratar choferes."))]
+		+ SWidgetSwitcher::Slot()[BuildGaragesPage()]
 		+ SWidgetSwitcher::Slot()[BuildComingSoon(LOCTEXT("TrucksTitle", "Camiones"),
 			LOCTEXT("TrucksBody", "Acá vas a administrar tus camiones: estado, kilómetros, mantenimiento, configuración y venta."))]
 		+ SWidgetSwitcher::Slot()[BuildComingSoon(LOCTEXT("TrailersTitle", "Semis y acoplados"),
@@ -269,7 +269,7 @@ TSharedRef<SWidget> SFrontEndWidget::BuildMenu()
 			+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(60.f)[Shade(&WhiteBrush, 0.24f)]]
 			+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(50.f)[Shade(&WhiteBrush, 0.1f)]]
 		]
-		// Columna: logo, "Ir a pasear", secciones, salir.
+		// Columna: logo, "Continuar", secciones, salir.
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(56.f, 60.f, 0.f, 44.f)
 		[
 			SNew(SBox).WidthOverride(380.f)
@@ -283,16 +283,18 @@ TSharedRef<SWidget> SFrontEndWidget::BuildMenu()
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 44.f, 0.f, 10.f)
 				[
+					// "Continuar": la partida guardada. Sin partida, apagado (solo se puede empezar una nueva).
 					SNew(SButton)
 					.ButtonStyle(&PrimaryButton)
 					.Cursor(EMouseCursor::Hand)
 					.HAlign(HAlign_Left)
+					.IsEnabled_Lambda([Weak]() { const UFrontEndComponent* C = Weak.Get(); return C && C->CanContinue(); })
 					.OnClicked_Lambda([Weak]() { if (UFrontEndComponent* C = Weak.Get()) { C->GoDriving(); } return FReply::Handled(); })
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(STextBlock).Text(LOCTEXT("Drive", "Ir a pasear")).Font(Font("Bold", 22)).ColorAndOpacity(FLinearColor(0.02f, 0.03f, 0.05f))
+							SNew(STextBlock).Text(LOCTEXT("Continue", "Continuar")).Font(Font("Bold", 22)).ColorAndOpacity(FLinearColor(0.02f, 0.03f, 0.05f))
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
@@ -504,6 +506,12 @@ void SFrontEndWidget::Tick(const FGeometry& AllottedGeometry, const double InCur
 	};
 	Assign(ImageBrushA, O->GetLoadingImage(-1));
 	Assign(ImageBrushB, O->GetLoadingImage(0));
+	// Garages: se rearma la lista cuando el jugador compró uno o empezó otra partida.
+	if (const UGarageSubsystem* Garages = UGarageSubsystem::Get(O); Garages && Garages->GetVersion() != GarageListVersion)
+	{
+		GarageListVersion = Garages->GetVersion();
+		RebuildGarageList();
+	}
 }
 
 FReply SFrontEndWidget::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)

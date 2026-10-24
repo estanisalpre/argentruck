@@ -3,7 +3,7 @@
 // (sin Blueprints). Lee todo de UFrontEndComponent (estado, barra, imágenes, datos curiosos) y le avisa los
 // botones. Diseñado a 1080 px de alto: Slate lo escala solo a otras resoluciones.
 //   Pantalla inicial: título, subtítulo, licencias y barra de carga.
-//   Menú: a la izquierda el logo, "Ir a pasear" y las secciones; a la derecha, el panel de la sección elegida;
+//   Menú: a la izquierda el logo, "Continuar" y las secciones; a la derecha, el panel de la sección elegida;
 //     abajo a la derecha, la plata, la fecha y dónde está el camión.
 //   Nueva partida (D-069): a la izquierda el nombre de la empresa, la ciudad de origen y el camión de arranque; el
 //     camión de fondo. Cinemática: pantalla negra con el texto de DA_NewGame y una barra (hasta que haya video).
@@ -19,6 +19,7 @@
 
 class UFrontEndComponent;
 class SEditableTextBox;
+class SVerticalBox;
 class SWidgetSwitcher;
 
 class SFrontEndWidget : public SCompoundWidget
@@ -64,7 +65,18 @@ private:
 	// Nueva partida: lo que va escribiendo/eligiendo el jugador.
 	TSharedPtr<SEditableTextBox> NameBox;
 	FText CompanyText;
-	int32 SelectedCity = INDEX_NONE;
+	FName SelectedGarage;              // galpón de la ciudad elegida. Ejemplo: "Garage_Junin"
+	TSharedPtr<SVerticalBox> CityList;
+	FText CityFilter;                  // lo escrito en "Buscar ciudad"
+
+	/** Rearma la lista de ciudades con el filtro de "Buscar ciudad". */
+	void RebuildCityList();
+
+	/** Menú "Garages" (D-071): los galpones del jugador; se rearma cuando cambian. */
+	TSharedPtr<SVerticalBox> GarageList;
+	int32 GarageListVersion = -1;
+	void RebuildGarageList();
+	TSharedRef<SWidget> BuildGaragesPage();
 
 	TSharedRef<SWidget> BuildSplash();
 	TSharedRef<SWidget> BuildMenu();

@@ -1,0 +1,73 @@
+{
+ "_doc": "Galpones de la región (build_garages.py, D-071). x, y, z en metros de la región; unreal_yaw = giro del actor (su +Y local mira a la calle).",
+ "garages": [
+  {
+   "id": "Garage_Colón",
+   "town": "Colón",
+   "province": "Buenos Aires",
+   "population": 23206,
+   "x": -101640.38,
+   "y": 344908.73,
+   "z": 89.11,
+   "ground_min_z": 88.67,
+   "unreal_yaw": -135.87,
+   "street": "Calle 25",
+   "driveway_m": 6.5,
+   "driveway_drop_m": 0.26,
+   "price": 25000000,
+   "slots": 3,
+   "distance_to_center_m": 1172.9
+  },
+  {
+   "id": "Garage_MarianoHAlfonzo",
+   "town": "Mariano H. Alfonzo",
+   "province": "Buenos Aires",
+   "population": 993,
+   "x": -77229.34,
+   "y": 342174.73,
+   "z": 80.27,
+   "ground_min_z": 79.63,
+   "unreal_yaw": 178.65,
+   "street": "Las Rosas",
+   "driveway_m": 6.5,
+   "driveway_drop_m": -0.32,
+   "price": 15000000,
+   "slots": 3,
+   "distance_to_center_m": 84.6
+  },
+  {
+   "id": "Garage_Pinzón",
+   "town": "Pinzón",
+   "province": "Buenos Aires",
+   "population": 393,
+   "x": -67613.83,
+   "y": 333533.8,
+   "z": 79.08,
+   "ground_min_z": 78.73,
+   "unreal_yaw": 157.53,
+   "street": "residential",
+   "driveway_m": 6.5,
+   "driveway_drop_m": -0.23,
+   "price": 15000000,
+   "slots": 3,
+   "distance_to_center_m": 225.3
+  },
+  {
+   "id": "Garage_ElArbolito",
+   "town": "El Arbolito",
+   "province": "Buenos Aires",
+   "population": 200,
+   "x": -87308.29,
+   "y": 342013.98,
+   "z": 82.92,
+   "ground_min_z": 82.78,
+   "unreal_yaw": -0.58,
+   "street": "Calle 12",
+   "driveway_m": 6.5,
+   "driveway_drop_m": -0.02,
+   "price": 15000000,
+   "slots": 3,
+   "distance_to_center_m": 148.8
+  }
+ ]
+}

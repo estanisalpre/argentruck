@@ -4,14 +4,16 @@
 //   1. PANTALLA INICIAL (al abrir el juego): título, licencias y una barra que carga lo que de verdad hace falta
 //      antes del menú: la partida, el mapa alrededor del camión (World Partition), los sombreadores y las
 //      imágenes de la pantalla de carga.
-//   2. MENÚ: el camión de fondo (la cámara gira alrededor, el juego en pausa) y las secciones: Ir a pasear,
+//   2. MENÚ: el camión de fondo (la cámara gira alrededor, el juego en pausa) y las secciones: Continuar,
 //      Banco, Garages, Camiones, Semis y acoplados, Partidas guardadas, Repeticiones, Configuración y Salir.
 //   3. PANTALLA DE CARGA (la primera vez que se va a pasear): imágenes que pasan, barra, datos curiosos de
 //      rutas argentinas y consejos. Mientras tanto: el mapa alrededor del jugador, el tránsito y el campo.
-//   3b. NUEVA PARTIDA (D-069, botón del menú): nombre de la empresa, ciudad de origen (garage de regalo) y el camión
-//      de arranque. "Continuar" -> CINEMÁTICA (por ahora un texto durante DA_NewGame.IntroSeconds; Espacio la
-//      saltea) -> se abre el mapa de esa ciudad con la partida nueva (la anterior queda en Respaldos) y su carga.
-//   4. JUGANDO. ESC (en el editor: F10, porque ESC corta Play) abre el menú con el juego en pausa; "Ir a pasear"
+//   3b. NUEVA PARTIDA (D-069, botón del menú): nombre de la empresa, ciudad de origen (cualquier ciudad de Buenos Aires
+//      con galpón: es el regalo, D-071) y el camión de arranque. "Continuar" -> CINEMÁTICA (por ahora un texto durante
+//      DA_NewGame.IntroSeconds; Espacio la saltea) -> se abre el mapa con la partida nueva (la anterior queda en
+//      Respaldos) y su carga; se aparece parado en el galpón, con el camión en el playón y el acoplado adentro.
+//   El botón grande es "Continuar" (la partida guardada; sin partida guardada no se puede: solo Nueva partida).
+//   4. JUGANDO. ESC (en el editor: F10, porque ESC corta Play) abre el menú con el juego en pausa; "Continuar"
 //      vuelve al mismo lugar. Todo con fundidos.
 // "Salir del juego" guarda antes. Con ArgenTruck.Menu 0 no aparece nada (para las pruebas por script).
 // Lo que se ve está en SFrontEndWidget; los datos (imágenes, consejos, licencias, colores) en DA_MenuStyle.
@@ -26,6 +28,8 @@ class AMenuCameraRig;
 class SFrontEndWidget;
 class UMenuStyle;
 class UNewGameSpec;
+class UGarageCatalog;
+struct FGarageSite;
 class UTexture2D;
 struct FLoadingTipRow;
 struct FStreamableHandle;
@@ -73,9 +77,13 @@ public:
 	EFrontEndState GetState() const { return State; }
 
 	// --- Lo que piden los botones (SFrontEndWidget); también por script para las pruebas -------------
-	/** "Ir a pasear". */
+	/** "Continuar": a manejar con la partida guardada (sin partida, no hace nada). */
 	UFUNCTION(BlueprintCallable, Category="Menú")
 	void GoDriving();
+
+	/** ¿Se puede "Continuar"? (hay partida guardada o recién empezada) */
+	UFUNCTION(BlueprintPure, Category="Menú")
+	bool CanContinue() const;
 
 	/** "Salir del juego" (guarda antes). */
 	UFUNCTION(BlueprintCallable, Category="Menú")
@@ -98,11 +106,11 @@ public:
 	void CancelNewGame();
 
 	/**
-	 * "Continuar" de Nueva partida: guarda lo elegido y pasa a la cinemática. Devuelve false si falta el nombre o la
-	 * ciudad no se puede elegir. Ejemplo: ConfirmNewGame("Transportes Don Pedro", 0) -> Junín.
+	 * "Continuar" de Nueva partida: guarda lo elegido y pasa a la cinemática. Devuelve false si falta el nombre o el
+	 * galpón no existe. Ejemplo: ConfirmNewGame("Transportes Don Pedro", "Garage_Junin").
 	 */
 	UFUNCTION(BlueprintCallable, Category="Menú")
-	bool ConfirmNewGame(const FString& CompanyName, int32 CityIndex);
+	bool ConfirmNewGame(const FString& CompanyName, FName GarageId);
 
 	/** Saltea la cinemática (Espacio, Enter o ESC). */
 	UFUNCTION(BlueprintCallable, Category="Menú")
@@ -121,8 +129,14 @@ public:
 	/** Datos de Nueva partida (DA_NewGame) o nulo. */
 	const UNewGameSpec* GetNewGameSpec() const;
 
+	/** Todos los galpones (DA_Garages) o nulo. */
+	const UGarageCatalog* GetGarageCatalog() const;
+
+	/** Galpones de las ciudades que se pueden elegir al empezar (las de la provincia de arranque), por nombre. */
+	TArray<const FGarageSite*> GetStartSites() const;
+
 	/** ¿Hay una partida guardada que "Nueva partida" va a reemplazar? (se avisa que queda de respaldo) */
-	bool HasSaveToReplace(int32 CityIndex) const;
+	bool HasSaveToReplace(FName GarageId) const;
 
 	/** Imagen de la pantalla de carga que se ve ahora y la anterior (para el fundido entre las dos). */
 	UTexture2D* GetLoadingImage(int32 Offset) const;
@@ -184,12 +198,12 @@ private:
 	float StateTime = 0.f;          // segundos en la pantalla actual (reloj real)
 	float Progress = 0.f;
 	FText StatusText;
-	bool bHasDriven = false;        // ya salió a pasear alguna vez (ESC + "Ir a pasear" = seguir sin carga)
+	bool bHasDriven = false;        // ya salió a pasear alguna vez (ESC + "Continuar" = seguir sin carga)
 	bool bTraveling = false;        // pantalla de carga de un viaje a otro mapa (se abre al terminar de verse)
 
 	// Nueva partida: lo elegido, hasta que termina la cinemática.
 	FString NewCompanyName;
-	int32 NewCityIndex = INDEX_NONE;
+	FName NewGarageId;
 	bool bIntroFinished = false;
 
 	// Pantalla de carga.

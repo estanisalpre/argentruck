@@ -1,12 +1,12 @@
 // NewGameSpec.h
-// DATOS DE LA "NUEVA PARTIDA" (D-069), fuera del código (regla 6). Los lee la pantalla de Nueva partida del menú:
-//   - las ciudades de origen (dónde está el garage de regalo). Hoy solo Junín se puede elegir; el resto se ve como
-//     "Próximamente" hasta que el mapa las tenga listas;
+// DATOS DE LA "NUEVA PARTIDA" (D-069, D-071), fuera del código (regla 6). Los lee la pantalla de Nueva partida del menú:
+//   - las ciudades de origen: las de StartProvince que tienen galpón en DA_Garages (el galpón es el regalo: ahí se
+//     arranca, con el camión en el playón y el acoplado adentro);
 //   - el camión con el que se empieza (nombre, descripción y kilómetros: usado, 650.000 km);
-//   - la plata inicial;
+//   - la plata inicial ($2.000.000: el galpón y el camión ya están; alcanza para gasoil y salir a buscar trabajo);
 //   - la cinemática: por ahora un texto ("Aquí va el video") durante IntroSeconds.
 // Ejemplo: el jugador escribe "Transportes Don Pedro", elige Junín y aprieta Continuar -> 10 s de cinemática ->
-// aparece en Junín con el camión de 650.000 km y la partida guardada con el nombre de su empresa.
+// aparece parado en el galpón de Junín, con el camión de 650.000 km en el playón y $2.000.000.
 // Lo arma Tools/EditorPython/setup_new_game.py (DA_NewGame, y lo pone en DA_MenuStyle).
 
 #pragma once
@@ -15,39 +15,7 @@
 #include "Engine/DataAsset.h"
 #include "NewGameSpec.generated.h"
 
-/** Una ciudad donde se puede empezar (con su garage de regalo). */
-USTRUCT(BlueprintType)
-struct FStartCity
-{
-	GENERATED_BODY()
-
-	/** Identificador que se guarda en la partida. Ejemplo: "Junin". */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudad")
-	FName Id;
-
-	/** Nombre que se ve. Ejemplo: "Junín". */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudad")
-	FText Name;
-
-	/** Provincia. Ejemplo: "Buenos Aires". */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudad")
-	FText Province;
-
-	/** false = se ve en la lista como "Próximamente" y no se puede elegir. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudad")
-	bool bAvailable = false;
-
-	/** Mapa donde está (número de la lista de ArgenTruck.Mapa en DefaultGame.ini). Ejemplo: 1 = L_BuenosAires. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudad", meta=(ClampMin="1"))
-	int32 MapIndex = 1;
-
-	/**
-	 * PlayerStart donde aparece el chofer (su etiqueta). Vacío = el arranque normal del mapa (en L_BuenosAires, en
-	 * Junín). Cuando esté el galpón, su PlayerStart. Ejemplo: "Garage_Junin".
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudad")
-	FString StartTag;
-};
+class UGarageCatalog;
 
 UCLASS(BlueprintType)
 class ARGENTRUCK_API UNewGameSpec : public UDataAsset
@@ -55,9 +23,17 @@ class ARGENTRUCK_API UNewGameSpec : public UDataAsset
 	GENERATED_BODY()
 
 public:
-	/** Ciudades de origen, en el orden en que se ven. La primera que se pueda elegir viene marcada. */
+	/** Todos los galpones del mapa (DA_Garages): las ciudades de origen son las que tienen uno. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudades")
-	TArray<FStartCity> Cities;
+	TObjectPtr<UGarageCatalog> Garages;
+
+	/** Provincia de las ciudades que se pueden elegir. Ejemplo: "Buenos Aires". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudades")
+	FString StartProvince = TEXT("Buenos Aires");
+
+	/** Ciudad marcada al abrir la pantalla (si tiene galpón). Ejemplo: "Junín". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ciudades")
+	FString DefaultTown = TEXT("Junín");
 
 	/** Largo máximo del nombre de la empresa (letras). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Empresa", meta=(ClampMin="8"))

@@ -2766,14 +2766,11 @@ empieza siempre en Junín.
 - El menú muestra la empresa arriba de la plata (abajo a la derecha).
 
 **Datos** (regla 6): `DA_NewGame` (`UNewGameSpec`, `Core/NewGameSpec.h`), armado por `setup_new_game.py` y referenciado
-desde `DA_MenuStyle.NewGame` (sin él no aparece el botón). Ciudades (Id, nombre, provincia, si se puede elegir, número
-de mapa de `ArgenTruck.Mapa`, PlayerStart), largo del nombre, camión (nombre, descripción, km), plata inicial ($0, como
-una partida sin guardar), duración y texto de la cinemática.
-
-**Junín**: la ciudad tiene el PlayerStart vacío = el arranque normal de L_BuenosAires, que ya está en Junín (D-047). Cuando
-esté el galpón (lo hace el usuario con otro agente), se pone su PlayerStart (p. ej. `Garage_Junin`) en `CITIES` de
-`setup_new_game.py`. OJO: el camión hoy no se mueve al PlayerStart (es un actor puesto en el mapa); para que aparezca
-dentro del galpón habrá que ubicarlo también (en el armado del mapa o al aplicar la partida nueva).
+desde `DA_MenuStyle.NewGame` (sin él no aparece el botón). Largo del nombre, camión (nombre, descripción, km), plata
+inicial, duración y texto de la cinemática y, desde D-071, el catálogo de galpones (las ciudades) y la ciudad marcada al
+abrir. **Cambios de D-071**: la plata inicial pasó a $2.000.000; la lista de ciudades son los galpones de Buenos Aires;
+el botón grande del menú es "Continuar" (la partida guardada) y sin partida guardada está apagado; el chofer, el camión y
+el acoplado aparecen en el galpón (ver D-071).
 
 **Sin marca** (regla 7; y la pantalla inicial dice "las marcas y vehículos del juego son ficticios"): el camión se
 llama "Camión 619", sin el nombre del fabricante. El que se ve de fondo sigue siendo el 1114 (D-057) hasta que haya
@@ -2787,3 +2784,68 @@ jugando.
 **Pendiente / siguiente**: el video (cuando lo tenga el usuario: reproducirlo con Media Framework en la pantalla
 `Intro`); el galpón en Junín; el nombre de la empresa en la lona del acoplado (`OwnerText`, D-068) y en la carta de
 porte (D-036); la lista de partidas guardadas (D-064 parte B) para volver a una de las de Respaldos.
+
+
+## D-070 · El galpón (sede) del jugador: modelo del usuario, de ejemplo en el mapa de prueba
+
+**Fecha**: 2026-10-24 · Hecho por el usuario con otra sesión: `Tools/Blender/make_galpon.py` (galpón de 30 x 24 m con arco,
+oficina roja, frente abierto de 22 m; camión destrozado, acoplado sobre tambores, tambor y cubierta) y
+`Tools/EditorPython/setup_galpon.py` (material `M_Abandoned` calculado, mallas con colisión por cajas, y el lugar de
+ejemplo —playón de 70 x 65 m con alambrado, cubiertas, tambores y matas— en L_Proto_Depot, "ArgenTruck.Mapa 2"). Las mallas
+quedan en `Content/ArgenTruck/World/Places/Galpon/`. D-071 lo usa como el galpón de cada pueblo.
+
+## D-071 · Un galpón en cada pueblo: arranque, compra y menú "Garages"
+
+**Fecha**: 2026-10-24 · **Rama**: `fase-8/nueva-partida` · **Pedido del usuario**: poner el galpón (D-070) en cada ciudad,
+bien conectado a una calle, sin regenerar nada más y desde el script de generación de ciudades; que la lista de ciudades de
+"Nueva partida" sean todas las de Buenos Aires con galpón; que se arranque en el galpón elegido (chofer parado, camión en el
+playón, acoplado SIN enganchar adentro del galpón); que los demás galpones tengan un cartel de venta, se puedan comprar (suma
+lugar para 3 camiones, se ve en "Garages" del menú) y que el propio no se pueda vender; que "Continuar" vaya siempre a la
+última partida guardada y sin partida guardada no se pueda; y $2.000.000 de arranque.
+
+**Dónde va cada galpón** (`Tools/GeoPipeline/build_garages.py`, medidas y precios en `garage_style.json`; lo llama
+`build_city.py` al final): para cada pueblo de `city.json` se recorren las calles (no las rutas) cada 15 m, de los dos lados,
+y en cada punto se prueba el lugar de 100 x 88 m con el portón a 6 m del borde de la calzada y el frente mirando a la calle.
+Se descarta si pisa la ciudad (afuera: como los galpones de camiones), una manzana, una calzada, agua, una estación de
+servicio u otro galpón, si queda a menos de 200 m de una ruta (D-067) o si el suelo varía más de 1,5 m. Si en un pueblo chico no
+queda lugar afuera, se acepta la orilla de la ciudad (sin manzanas). De los 6 lugares más cerca del centro se sortea uno
+(semilla = nombre: siempre el mismo). Salida: `SourceArt/Geo/<región>/garages.json` (x, y, z, giro, calle, precio) y
+`preview_garages.png`; el campo no planta ni pone alambrados adentro (`patch_fields`, como la ciudad). Precio según los
+habitantes ($15 M hasta 5.000, $25 M hasta 30.000, $40 M hasta 100.000, $60 M más). Resultado: **96 galpones, uno por pueblo de
+las 8 regiones con ciudad** (94 en Buenos Aires y 2 de Santa Fe por el límite; Junín $60 M, Lincoln $25 M). RN 12 no tiene
+pueblos.
+
+**En Unreal**: etapa `garages` de `setup_region.py` (cola `Tools/BuildQueue/galpones.json`, ~9 min: solo galpones, sin rehacer
+ciudad ni campo): un `AGarage` por lugar (`World/Garage/Garage.h`) en `Regions/<id>/Garages`, el catálogo `DA_Garages`
+(`UGarageCatalog`: Id, pueblo, provincia, precio, lugar en el mundo) y la limpieza de los alambrados del campo que ya
+estaban adentro (`GeoImportLibrary::RemoveInstancesInBoxes`). Todos los galpones comparten `DA_GarageLayout`
+(`setup_garages.py`, copia del lugar de ejemplo de D-070: partes como instancias —galpón, pisos, alambrado, cubiertas, tambores,
+camión destrozado, matas—, manchas de aceite, la entrada de tierra hasta la calle, el cartel y dónde se ubica cada cosa al
+empezar). El Id lleva el nombre del pueblo con tilde ("Garage_Junín").
+
+**Partida nueva** (`USaveGameSubsystem::ApplyNewGame`/`TryPlaceNewGame`): se pone la plata ($2.000.000), los trabajos de cero y
+los galpones propios ({el elegido}); el chofer va al galpón en el aire; cuando el mapa de alrededor cargó y el galpón está en el
+mundo, el camión va al playón (26 m del centro, paralelo al frente), el acoplado SUELTO adentro del galpón y el chofer parado
+al lado mirando al camión (cada uno apoyado en el suelo con un rayo); se guarda. La pantalla de carga espera a que termine
+("Abriendo tu galpón...").
+
+**Comprar** (`UGarageSubsystem`, `AGarage`): el cartel "SE VENDE / precio / Galpón · 3 camiones" está afuera del alambrado, al
+lado del portón, de frente a la calle. Mirando la chapa: "Comprar el galpón de Lincoln ($ 25.000.000)" y F. Sin plata: "Te
+faltan $...". Con plata: se descuenta, desaparece el cartel, aparece en "Garages" y se guarda enseguida. No hay vender y se
+pueden comprar todos. La partida (versión 10) guarda `HomeGarageId` y `OwnedGarages`.
+
+**Menú**: "Continuar" (antes "Ir a pasear") carga la partida guardada y está apagado sin partida guardada o recién empezada;
+"Garages" lista los galpones del jugador (el de arranque dice GALPÓN INICIAL) con el lugar para camiones; Nueva partida lista las
+ciudades de Buenos Aires con buscador.
+
+**Prueba**: `Tools/Scripts/capture_newgame.sh` (Play real, respaldando la partida): menú -> Nueva partida -> Junín -> cinemática ->
+carga -> jugando (plata $2.000.000, camión 650.000 km a 26 m del galpón, acoplado a 4,5 m sin enganchar, chofer a 32 m) ->
+Garages -> viaje a Lincoln -> cartel -> comprar: sin plata no deja, con plata sí (quedan $7.000.000 de $32 M - $25 M) y el
+galpón pasa a ser propio. Capturas en `Saved/Screenshots/NewGame/` (revisadas: formulario, cartel de frente, cartel que
+desaparece, sección Garages). Pendiente de probar jugando.
+
+**Pendiente / no hecho todavía**: los "3 camiones más" son solo el número (todavía no hay flota ni camiones para comprar ni
+guardar dentro: llega con el sistema de camiones); el nombre de la empresa en el cartel o el galpón; luz y puerta del galpón; los 2 galpones
+de Santa Fe no aparecen en la lista (la provincia de arranque es Buenos Aires); el estado de los galpones no se muestra en el
+mapa M. Un pueblo con el galpón a más de 1 km del centro (Junín: 1,8 km, sobre Nihuil): el sorteo prefiere los más cercanos al
+centro que cumplan todo, y en Junín la ciudad es enorme.

@@ -438,7 +438,11 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    **Nueva partida** (D-069, comienzo de la historia): nombre de la empresa, ciudad de origen con garage de regalo (por
    ahora solo Junín), "Camión 619" usado de 650.000 km, cinemática provisoria de 10 s ("Aquí va el video") y arranque en
    Junín con la partida nueva (la anterior queda en Respaldos). Probada por script (`capture_newgame.sh`), pendiente de
-   probar jugando. Siguen: el video, el galpón de Junín y el nombre de la empresa en la lona y la carta de porte.
+   probar jugando. Siguen: el video y el nombre de la empresa en la lona y la carta de porte.
+   **Galpones** (D-070/D-071): un galpón en cada uno de los 96 pueblos (build_garages.py, desde build_city.py; etapa `garages`),
+   ciudad de origen = cualquiera de Buenos Aires, se arranca en el galpón (chofer parado, camión en el playón, acoplado suelto
+   adentro) con $2.000.000, cartel SE VENDE con precio y compra con F (+3 lugares de camión, menú "Garages"; no se venden),
+   "Continuar" siempre a la última partida y apagado sin partida. Probado por script, pendiente de probar jugando.
    Ciudad de prueba (D-065): en L_Proto_Depot hay una manzana y una plaza con cordón, veredas de baldosas argentinas
    (5 colores, cada casa la suya), casas y edificios descargados pintados de colores, faroles que se prenden a las 19:30, luz en las ventanas de
    noche y árboles con colisión. Se llega con `ArgenTruck.Mapa 2` y se vuelve con `1`. Revisada con capturas, pendiente de probar jugando.

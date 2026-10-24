@@ -21,6 +21,13 @@
 #include "Vehicles/TrailerVehicle.h"
 #include "Vehicles/TruckVehicle.h"
 #include "Core/WorldGround.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Gameplay/Economy/GarageSubsystem.h"
+#include "TimerManager.h"
+#include "WheeledVehiclePawn.h"
+#include "World/Garage/Garage.h"
+#include "WorldPartition/WorldPartitionSubsystem.h"
 #include "HAL/FileManager.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -106,34 +113,116 @@ void USaveGameSubsystem::StartNewGame(const FNewGameRequest& Request, const FStr
 	}
 	PendingNewGame = Request;
 	bSavingAllowed = false;   // hasta abrir el mapa nuevo (BeginWorld lo vuelve a habilitar)
-	UE_LOG(LogArgenTruck, Log, TEXT("Nueva partida: empresa \"%s\", ciudad %s, en %s"), *Request.CompanyName, *Request.StartCityId.ToString(), *MapPath);
+	UE_LOG(LogArgenTruck, Log, TEXT("Nueva partida: empresa \"%s\", galpón %s, en %s"), *Request.CompanyName, *Request.HomeGarageId.ToString(), *MapPath);
 }
 
 void USaveGameSubsystem::ApplyNewGame(UWorld* World, AArgenTruckPlayerController* PC)
 {
-	const FNewGameRequest Request = PendingNewGame.GetValue();
+	Placing = PendingNewGame.GetValue();
 	PendingNewGame.Reset();
 	UGameInstance* GI = GetGameInstance();
-	// La plata y los trabajos viven en la GameInstance (siguen de la partida anterior): se ponen de cero.
+	// La plata, los trabajos y los galpones viven en la GameInstance (siguen de la partida anterior): de cero.
 	if (UWalletSubsystem* Wallet = GI->GetSubsystem<UWalletSubsystem>())
 	{
-		Wallet->SetMoney(Request.StartMoney);
+		Wallet->SetMoney(Placing.StartMoney);
 	}
 	if (UJobSubsystem* Jobs = GI->GetSubsystem<UJobSubsystem>())
 	{
 		Jobs->ResetForNewGame();
 	}
-	// El camión y el chofer quedan donde los pone el mapa (el arranque de la ciudad); el camión, usado.
+	if (UGarageSubsystem* Garages = GI->GetSubsystem<UGarageSubsystem>())
+	{
+		Garages->ResetForNewGame(Placing.HomeGarageId);
+	}
 	if (ATruckVehicle* Truck = FindPlayerTruck(World, PC))
 	{
-		Truck->SetOdometerKm(Request.OdometerKm);
+		Truck->SetOdometerKm(Placing.OdometerKm);
 	}
-	CompanyName = Request.CompanyName;
-	StartCityId = Request.StartCityId;
-	// Se guarda ya: así la empresa queda en la partida aunque se cierre el juego enseguida.
+	CompanyName = Placing.CompanyName;
+	bHasGame = true;
+	// El chofer va ya al galpón (así el mapa empieza a cargar ahí), quieto en el aire hasta que haya suelo.
+	if (ACharacter* Driver = Cast<ACharacter>(PC->GetPawn()))
+	{
+		Driver->TeleportTo(Placing.PlayerTransform.GetLocation() + FVector(0.f, 0.f, 300.f), Placing.PlayerTransform.Rotator(), false, true);
+		Driver->GetCharacterMovement()->DisableMovement();
+	}
+	PlacingWaited = 0.f;
+	World->GetTimerManager().SetTimer(PlaceTimer, FTimerDelegate::CreateUObject(this, &USaveGameSubsystem::TryPlaceNewGame,
+		TWeakObjectPtr<UWorld>(World)), 0.25f, true);
+	UE_LOG(LogArgenTruck, Log, TEXT("Partida nueva empezada: \"%s\" en %s, $%lld (esperando el suelo del galpón)"), *CompanyName,
+		*Placing.HomeGarageId.ToString(), Placing.StartMoney);
+}
+
+void USaveGameSubsystem::TryPlaceNewGame(TWeakObjectPtr<UWorld> WeakWorld)
+{
+	UWorld* World = WeakWorld.Get();
+	AArgenTruckPlayerController* PC = World ? Cast<AArgenTruckPlayerController>(World->GetFirstPlayerController()) : nullptr;
+	if (!World || !PC)
+	{
+		return;
+	}
+	PlacingWaited += 0.25f;
+	// Listo cuando el mapa alrededor terminó de cargar y el galpón está en el mundo (su piso tiene colisión).
+	bool bGarageLoaded = false;
+	for (TActorIterator<AGarage> It(World); It && !bGarageLoaded; ++It)
+	{
+		bGarageLoaded = It->GarageId == Placing.HomeGarageId;
+	}
+	const UWorldPartitionSubsystem* WP = World->GetSubsystem<UWorldPartitionSubsystem>();
+	const bool bStreamed = !WP || WP->IsStreamingCompleted();
+	if (!(bStreamed && bGarageLoaded) && PlacingWaited < 60.f)
+	{
+		return;
+	}
+	World->GetTimerManager().ClearTimer(PlaceTimer);
+	if (!bGarageLoaded)
+	{
+		UE_LOG(LogArgenTruck, Warning, TEXT("Partida nueva: el galpón %s no apareció en 60 s; se ubica igual"), *Placing.HomeGarageId.ToString());
+	}
+	// Alto del suelo en un punto (el piso del playón o del galpón; el techo no choca). Ejemplo: 7.430 cm.
+	auto Ground = [World](const FVector& At)
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(NewGamePlace), false);
+		for (TActorIterator<AWheeledVehiclePawn> It(World); It; ++It)
+		{
+			Params.AddIgnoredActor(*It);
+		}
+		const bool bHit = World->LineTraceSingleByObjectType(Hit, At + FVector(0.f, 0.f, 2000.f), At - FVector(0.f, 0.f, 5000.f),
+			FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+		return bHit ? Hit.ImpactPoint.Z : At.Z;
+	};
+	auto OnGround = [&Ground](const FTransform& T, float Lift)
+	{
+		FVector At = T.GetLocation();
+		At.Z = Ground(At) + Lift;
+		return FTransform(T.GetRotation(), At);
+	};
+	// 1. El camión en el playón, con el acoplado SUELTO adentro del galpón (como LoadGame con un acoplado suelto).
+	if (ATruckVehicle* Truck = FindPlayerTruck(World, PC))
+	{
+		if (Truck->GetCoupledTrailer())
+		{
+			Truck->UncoupleTrailer(true, true);
+		}
+		Truck->SetActorTransform(OnGround(Placing.TruckTransform, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+		if (ATrailerVehicle* Own = Truck->GetStartingTrailer())
+		{
+			Own->TeleportWithDolly(OnGround(Placing.TrailerTransform, 60.f));
+		}
+	}
+	// 2. El chofer parado al lado, mirando al camión; ya puede caminar.
+	if (ACharacter* Driver = Cast<ACharacter>(PC->GetPawn()))
+	{
+		const float Half = Driver->GetCapsuleComponent() ? Driver->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+		const FTransform Stand = OnGround(Placing.PlayerTransform, Half + 5.f);
+		Driver->TeleportTo(Stand.GetLocation(), Stand.Rotator(), false, true);
+		Driver->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		PC->SetControlRotation(Stand.Rotator());
+	}
 	RememberPlayer(PC);
 	SaveGame(World, PC);
-	UE_LOG(LogArgenTruck, Log, TEXT("Partida nueva empezada: \"%s\" en %s, $%lld"), *CompanyName, *StartCityId.ToString(), Request.StartMoney);
+	UE_LOG(LogArgenTruck, Log, TEXT("Partida nueva: camión, acoplado y chofer en el galpón %s (%.1f s)"), *Placing.HomeGarageId.ToString(), PlacingWaited);
 }
 
 void USaveGameSubsystem::BeginWorld(bool bAllowSaving)
@@ -168,7 +257,11 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 	UArgenTruckSaveGame* Save = Cast<UArgenTruckSaveGame>(UGameplayStatics::CreateSaveGameObject(UArgenTruckSaveGame::StaticClass()));
 	const UGameInstance* GI = GetGameInstance();
 	Save->CompanyName = CompanyName;
-	Save->StartCityId = StartCityId;
+	if (const UGarageSubsystem* Garages = GI->GetSubsystem<UGarageSubsystem>())
+	{
+		Save->HomeGarageId = Garages->GetHomeGarage();
+		Save->OwnedGarages = Garages->GetOwnedGarages();
+	}
 
 	if (const UWalletSubsystem* Wallet = GI->GetSubsystem<UWalletSubsystem>())
 	{
@@ -278,7 +371,11 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	{
 		UE_LOG(LogArgenTruck, Log, TEXT("No hay partida guardada: se empieza de cero"));
 		CompanyName.Reset();
-		StartCityId = NAME_None;
+		bHasGame = false;
+		if (UGarageSubsystem* Garages = GetGameInstance()->GetSubsystem<UGarageSubsystem>())
+		{
+			Garages->ResetForNewGame(NAME_None);
+		}
 		return false;
 	}
 	const UArgenTruckSaveGame* Save = Cast<UArgenTruckSaveGame>(UGameplayStatics::LoadGameFromSlot(GetSlotName(World), 0));
@@ -289,7 +386,11 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 	}
 	UGameInstance* GI = GetGameInstance();
 	CompanyName = Save->CompanyName;
-	StartCityId = Save->StartCityId;
+	bHasGame = true;
+	if (UGarageSubsystem* Garages = GI->GetSubsystem<UGarageSubsystem>())
+	{
+		Garages->Restore(Save->OwnedGarages, Save->HomeGarageId);
+	}
 
 	// 0. Reloj.
 	if (ADayNightCycle* Clock = ADayNightCycle::Get(World); Clock && Save->ClockDay > 0)

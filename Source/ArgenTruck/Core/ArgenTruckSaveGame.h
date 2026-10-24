@@ -22,18 +22,22 @@ public:
 	/** Versión del formato. 1 = plata, camión, jugador y trabajo (5.0); 2 = + gasoil (5.1);
 	 *  3 = + necesidades del chofer (5.2); 4 = + consumos con límite desde el último descanso;
 	 *  5 = + día y hora del reloj (5.4); 6 = + clima (Fase 6); 7 = + carta de porte (D-036);
-	 *  8 = + acoplado propio del camión (D-057); 9 = + empresa, ciudad de origen y kilómetros del camión (D-069). */
+	 *  8 = + acoplado propio del camión (D-057); 9 = + empresa, ciudad de origen y kilómetros del camión (D-069);
+	 *  10 = + galpones del jugador (D-071). */
 	UPROPERTY()
-	int32 Version = 9;
+	int32 Version = 10;
 
 	// --- Empresa (Nueva partida, D-069) ---
 	/** Nombre de la empresa del jugador (vacío = partida de antes de "Nueva partida"). Ejemplo: "Transportes Don Pedro". */
 	UPROPERTY()
 	FString CompanyName;
 
-	/** Ciudad de origen (Id de DA_NewGame), donde está su garage. Ejemplo: "Junin". */
+	/** Galpón de arranque (el de la ciudad de origen, de regalo) y todos los del jugador (D-071). Ejemplo: "Garage_Junin". */
 	UPROPERTY()
-	FName StartCityId;
+	FName HomeGarageId;
+
+	UPROPERTY()
+	TArray<FName> OwnedGarages;
 
 	// --- Clima ---
 	/** false = archivo viejo: el clima se sortea como en una partida nueva. */

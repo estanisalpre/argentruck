@@ -219,6 +219,16 @@ public:
 		UStaticMesh* PostMesh, float PanelLengthM, float CellSizeM, float CullDistanceM, const FString& FolderPath);
 
 	/**
+	 * Saca las instancias (p. ej. paños y postes de alambrado) que caen adentro de unos rectángulos, en los actores de las
+	 * carpetas que empiezan con FolderPrefix (D-071: el lugar de cada galpón). Cada rectángulo es un transform (centro y
+	 * giro) con medio tamaño HalfExtent (cm, en X e Y del rectángulo). Se mira el comienzo, el medio y el final de cada
+	 * paño (va a lo largo de su X). Devuelve cuántas sacó. Ejemplo: 12 galpones -> 340 paños y postes menos.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo", meta=(WorldContext="WorldContextObject"))
+	static int32 RemoveInstancesInBoxes(UObject* WorldContextObject, const FString& FolderPrefix, const TArray<FTransform>& Boxes,
+		FVector2D HalfExtent);
+
+	/**
 	 * Mallas de AGUA de water.json (build_water.py, D-051): lagunas y lagos (polígonos ya
 	 * triangulados, planos a su altura) y ríos, arroyos y canales (cintas de su ancho que siguen
 	 * el relieve), en celdas de CellSizeM. Dos materiales: lagos y ríos (pack WaterMaterials).

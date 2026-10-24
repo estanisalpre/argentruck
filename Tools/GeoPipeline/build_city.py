@@ -14,6 +14,7 @@ Se corre DESPUÉS de build_fields.py (corrige lo que dejó el campo adentro de l
      fieldzones.png -> zona 4 (pueblo), fieldmask.png -> 0, fences.json sin los alambrados de adentro.
   4. towns_geom_nocity.json: lo de build_towns.py SIN esta ciudad (las manzanas grises y las cajas de casas viejas); la
      etapa "towns" de Unreal lo usa si existe.
+  5. UN GALPÓN EN CADA PUEBLO (build_garages.py, D-071): garages.json (lo arma la etapa "garages").
 Salida: SourceArt/Geo/<región>/city.json (lo arma la etapa "city" de setup_region.py) + preview_city_<ciudad>.png.
 Ejemplo: Tools/GeoPipeline/run.sh build_city.py --region rn188_junin_lincoln            (todos los pueblos de la región)
          Tools/GeoPipeline/run.sh build_city.py --region rn188_junin_lincoln --town Junín (solo Junín)
@@ -37,6 +38,7 @@ from shapely.ops import polygonize, unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)   # run.sh corre con -I (sin la carpeta del script)
+import build_garages as bg  # noqa: E402
 import build_towns as bt  # noqa: E402
 import city_blocks as cb  # noqa: E402
 
@@ -270,6 +272,8 @@ def main():
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     out["town"] = args.town or cfg["id"]
     preview(out, all_blocks, city, os.path.join(out_dir, f"preview_city_{args.town or 'region'}.png"))
+    # 5. Un galpón en cada pueblo (D-071), con las manzanas recién armadas.
+    bg.write_garages(cfg, out_dir, roads, towns, out, routes, ground, halfw, is_route, patch_fields)
     log(f"CITY_RESULT OK: {cfg['id']} {len(out['towns'])} pueblos, {len(all_blocks)} manzanas, {len(out['props'])} casas, "
         f"{len(out['lamps'])} faroles, {len(out['trees'])} árboles -> {out_dir}/city.json")
 
