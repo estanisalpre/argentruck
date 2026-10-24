@@ -15,6 +15,8 @@
 class UCountryMapData;
 class UFieldZoneMap;
 class UTrafficLaneGraph;
+class UCityCatalog;
+class UCityLightsSpec;
 class UMaterialInterface;
 class UStaticMesh;
 
@@ -199,6 +201,14 @@ public:
 	static bool ImportFieldZones(const FString& ZonesPngFile, const FString& MetaJsonFile, UFieldZoneMap* Target);
 
 	/**
+	 * Pone en un mapa de zonas los tramos de BANQUINA de roadside.json (build_roadside.py, D-067): la línea del medio de
+	 * la franja de pasto a cada lado del asfalto de las rutas, pasada a cm de Unreal. Devuelve cuántos tramos.
+	 * Ejemplo: RN 188 -> ~40.000 tramos; el generador del campo planta ahí el pasto corto y el alto.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static int32 ImportRoadside(const FString& RoadsideJsonFile, UFieldZoneMap* Target);
+
+	/**
 	 * Pone los ALAMBRADOS de fences.json (build_fields.py): cada tramo se parte en paños iguales
 	 * de casi PanelLengthM (la malla del paño mide eso, con su poste al principio) apoyados en el
 	 * suelo (rayo hacia abajo), y un poste al final. Un actor por celda con las instancias.
@@ -239,4 +249,24 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
 	static bool ImportTrafficLanes(const FString& LanesJsonFile, UTrafficLaneGraph* Target);
+
+	/**
+	 * Arma el PISO de las manzanas de city.json (city_blocks.py, D-065) en mallas por celda de CellSizeM: calle, cordón
+	 * (arriba y su cara), las 5 veredas, el fondo de los lotes, el pasto de las plazas y las cazuelas de los árboles.
+	 * GroupMaterials: un material por grupo, en el orden de "groups" del JSON (street, curb, sidewalk_0..4, lot, park, pit).
+	 * Las baldosas quedan paralelas al cordón (UV en metros, girada con "uv_angle"). Con colisión (se camina y se maneja).
+	 * Ejemplo: la manzana de prueba -> 1 malla con 10 materiales.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo")
+	static TArray<UStaticMesh*> BuildCityMeshes(const FString& CityJsonFile, const FString& PackageFolder,
+		const TArray<UMaterialInterface*>& GroupMaterials, float CellSizeM, TArray<FVector>& OutLocations);
+
+	/**
+	 * Pone lo que va ARRIBA de las manzanas de city.json (D-065): casas, edificios y muros (con su color de pared en los
+	 * datos de cada instancia), faroles (con su retraso) y árboles, como instancias de las mallas de Catalog, en un
+	 * ACityProps por celda. Devuelve cuántas instancias puso. Ejemplo: manzana de prueba -> 36 + 24 + 40.
+	 */
+	UFUNCTION(BlueprintCallable, Category="ArgenTruck|Geo", meta=(WorldContext="WorldContextObject"))
+	static int32 SpawnCityProps(UObject* WorldContextObject, const FString& CityJsonFile, UCityCatalog* Catalog,
+		UCityLightsSpec* LightsSpec, float CellSizeM, const FString& FolderPath);
 };

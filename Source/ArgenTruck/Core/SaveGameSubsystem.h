@@ -35,6 +35,12 @@ public:
 	 */
 	void RememberPlayer(const class AArgenTruckPlayerController* PC);
 
+	/**
+	 * Empieza un mapa nuevo: se olvida lo anotado del mapa anterior (el subsistema dura todo el juego, también al
+	 * viajar con ArgenTruck.Mapa). bAllowSaving = false: este mapa no guarda (el de prueba de la ciudad).
+	 */
+	void BeginWorld(bool bAllowSaving);
+
 	/** ¿Ya está el jugador con su personaje? (la carga espera a esto) */
 	static bool IsPlayerReady(UWorld* World);
 
@@ -62,4 +68,7 @@ private:
 
 	/** No se guarda hasta haber intentado cargar: si no, se pisaría la partida con el mapa recién abierto. */
 	bool bLoadAttempted = false;
+
+	/** Este mapa guarda (false con "?SinPartida"). */
+	bool bSavingAllowed = true;
 };

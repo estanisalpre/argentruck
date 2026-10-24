@@ -67,6 +67,9 @@ Tools/Scripts/blender.sh Tools/Blender/make_truck_1114.py [--renders <carpeta>] 
 Tools/Scripts/blender.sh Tools/Blender/make_acoplado.py [--renders <carpeta>]     # Acoplado 3 ejes (caja + tren delantero)
 Tools/Scripts/rebuild_1114.sh [--reset]    # Arma en Unreal el 1114 + acoplado, luces, vidrio, contratos y lo pone en los mapas
 Tools/Scripts/editor_python.sh Tools/EditorPython/simulate_acoplado.py --gui-tick   # Prueba sin jugar: enganchado, doblar, cargado
+Tools/Scripts/blender.sh Tools/Blender/make_acoplado_cerealero.py [--renders <carpeta>]   # Acoplado cerealero 4 ejes (D-068) desde carroceria.fbx + wheels_trailer.fbx
+Tools/Scripts/rebuild_acoplado_cerealero.sh [--reset]   # Lo arma en Unreal (pintura por unidad, nombre en la lona, luces) + playón de 11 colores en L_Proto_Depot
+Tools/Scripts/editor_python.sh Tools/EditorPython/capture_trailer_showroom.py --gui-tick   # Capturas del playón (Simulate) + revisa tren delantero y colores
 Tools/Scripts/editor_python.sh Tools/EditorPython/apply_truck_spec.py   # Tras editar los ejes de un DA_Truck_*
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_jobs.py --gui    # Reimporta DT_Contracts.csv, lugares de los semis y tablero
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_service_station.py --gui   # Rehace la estación de servicio
@@ -77,6 +80,25 @@ Tools/Scripts/capture_hud.sh               # Capturas del HUD con Play real (a p
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_menu.py --gui   # Menú (D-064): DT_LoadingTips.csv, imágenes de carga, DA_MenuStyle (licencias) en el controlador
 uv run --with pillow Tools/UI/make_cursors.py   # Cursores propios -> Content/Slate/Cursors/*.png
 Tools/Scripts/capture_menu.sh              # Capturas del menú con Play real (inicial, menú, carga, manejando, pausa) -> Saved/Screenshots/Menu; respalda la partida
+Tools/Scripts/blender.sh Tools/Blender/inspect_models.py <carpeta> <salida>   # Revisa modelos DESCARGADOS: tamaño, materiales, texturas + foto de cada uno
+Tools/Scripts/blender.sh Tools/Blender/make_city_models.py [--only <Id>] [--views <carpeta>]   # Ciudad (D-065): modelos a tamaño real, paredes para pintar -> SourceArt/City + catalog.json
+~/.local/bin/uv run --with numpy --with pillow Tools/Textures/make_sidewalk.py   # Vereda de 64 panes -> SourceArt/City/Sidewalk
+Tools/GeoPipeline/run.sh build_city_test.py   # Manzana + plaza de prueba (city_blocks.py, city_style.json) -> SourceArt/Geo/_CityTest/city.json
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_city.py --gui   # Ciudad en Unreal: materiales, mallas, DA_CityCatalog/DA_CityLights y la manzana en L_Proto_Depot
+Tools/Scripts/capture_city.sh              # Capturas de la manzana de prueba (día, tarde, noche) + faroles prendidos -> Saved/Screenshots/City
+Tools/Scripts/test_map_travel.sh           # Prueba de ArgenTruck.Mapa 2 con el menú (aparece en el PlayerStart "Ciudad")
+Tools/GeoPipeline/run.sh build_city_test.py --grid 15   # Prueba de CARGA: 225 manzanas -> SourceArt/Geo/_CityLoad/city.json
+echo '{"target": "load"}' > Saved/city_args.json && Tools/Scripts/editor_python.sh Tools/EditorPython/setup_city.py --gui   # -> L_Proto_CityLoad (ArgenTruck.Mapa 3)
+Tools/Scripts/bench_city.sh "etiqueta"     # Cuadros/s de la ciudad de carga (8 vistas, día y noche) -> Saved/Bench/city.csv; SHOTS=true para fotos
+Tools/GeoPipeline/run.sh build_city.py --region rn188_junin_lincoln --town Junín   # CIUDAD con el sistema nuevo (D-066), DESPUÉS de build_fields
+Tools/Scripts/build_queue.sh Tools/BuildQueue/junin.json   # Junín en L_BuenosAires: RN 188 towns (sin Junín) + city + field (~5 min)
+Tools/Scripts/bench_junin.sh "etiqueta"    # Cuadros/s de Junín en la provincia (respalda la partida); SHOTS=true para fotos
+Tools/GeoPipeline/run.sh build_city.py --region <id>        # TODOS los pueblos de la región (D-067; nada a 200 m de las rutas)
+Tools/GeoPipeline/run.sh build_roadside.py --region <id>    # Banquina de 3 m de las rutas -> roadside.json (después de build_city)
+Tools/Scripts/blender.sh Tools/Blender/make_field_crops.py [--renders <carpeta>]   # Cultivos del usuario (maíz, trigo, sembrado, arado) + pasto de banquina
+Tools/Scripts/build_queue.sh Tools/BuildQueue/provincia_ciudades.json   # Todas las regiones: towns + city + field (~1 h); junin_campo.json = solo el campo de la RN 188
+Tools/Scripts/capture_rural.sh [RN188] [etiqueta]   # Fotos y cuadros/s: ruta, banquina, lotes desde 30 m, entrada a la ciudad, autovía desde arriba
+Tools/Scripts/editor_python.sh Tools/EditorPython/reimport_roadside.py   # Vuelve a cargar las banquinas (roadside.json) en los mapas de zonas, sin rearmar
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_night_sky.py --gui   # Cielo estrellado (M_NightSky) en L_Proto_Depot y L_BuenosAires, sin regenerar (D-061)
 Tools/Scripts/editor_python.sh Tools/EditorPython/capture_night.py --gui-tick   # Capturas de la noche en L_BuenosAires (horizonte y cielo) -> Saved/Screenshots/Night
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_weather.py --gui     # DA_Weather + DT_Climate_Pampa + M_Rain, MPC_Weather, M_ScreenRainDrops + clima en el mapa
@@ -177,7 +199,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona, linterna con E)
   Interaction/              IInteractable, UInteractionComponent (F)
   Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi; o ACOPLADO con
-                            ATrailerDolly = tren delantero con plato y lanza, D-057),
+                            ATrailerDolly = tren delantero con plato y lanza, D-057; colores por unidad de
+                            DT_TrailerPaints/FTrailerPaint y nombre del dueño en la lona, D-068),
                             UTruckMovementComponent (aplica el Spec de cualquier vehículo),
                             UVehicleSpec -> UTruckSpec / UTrailerSpec (Data Assets DA_Truck_* / DA_Trailer_*),
                             UTruckAnimInstance (ruedas/cabina/volante sin AnimBP), FCabSuspension,
@@ -200,6 +223,8 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
                             ATrafficNetwork (TrafficNetwork_Province: todas las redes + dibujo ArgenTruck.TransitoDebug),
                             UTrafficSubsystem (el cerebro: mueve los vehículos), ATrafficVehicle (lo que se ve),
                             TrafficTypes.h (DT_SpeedLimits, DA_TV_*, DA_Traffic)
+  World/City/               Ciudad (D-065): ACityProps (casas, faroles y árboles en instancias), UStreetLightSubsystem
+                            (faroles de noche), UCityCatalog/UCityLightsSpec (DA_CityCatalog, DA_CityLights)
   UI/                       AArgenTruckHUD (HUD en Canvas con DOS modos: del jugador, moderno con íconos, en
                             ArgenTruckHUD_Player.cpp + UHudStyle/DA_HUDStyle, F1; y de desarrollo, ArgenTruck.HudDev 1; la tabla con la carta de
                             porte en ArgenTruckHUD_Clipboard.cpp)
@@ -242,6 +267,22 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 
 ## Trampas conocidas
 
+- **Colores por unidad en mallas CON ESQUELETO (D-068)**: el Custom Primitive Data no llegó al material de una
+  SkeletalMesh (los datos estaban y se veía el color de fábrica): usar materiales dinámicos jugando. Y cambiar por
+  Python el material de una ranura de una SkeletalMesh (`materials`) no queda guardado: ponerlo desde el BP/C++
+  (`ATrailerVehicle::PaintMaterials`). Revisar SIEMPRE con una foto: los colores del FBX pueden parecerse a los buscados.
+- **Materiales de INSTANCIAS por script (D-065)**: marcar `used_with_instanced_static_meshes` (y `used_with_nanite`)
+  ANTES de guardar el material; si no, el editor lo marca recién al usarlo, no se guarda y jugando se ve el material gris
+  por defecto, sin error en el log ("needed to set usage flag" en Display). Colores de vértice de Blender: exportar en
+  **sRGB** (`colors_type="SRGB"`); en lineal se ven oscuros.
+- **Material Parameter Collection por script**: NO rehacer la lista de parámetros de un MPC que ya existe (cada parámetro
+  tiene un identificador y los materiales lo guardan): solo agregar los que faltan. Si no, al abrir el editor de nuevo:
+  "CollectionParameter has invalid parameter None" y el material sale gris (le pasó a MPC_City, D-065).
+- **Copiar un MAPA por script**: `duplicate_asset` de un mapa y abrirlo enseguida tira el editor ("Old world ... not cleaned
+  up by garbage collection"). Abrir el original y `EditorLoadingAndSavingUtils.save_map(world, <ruta nueva>)` ("Guardar
+  como"); ver setup_city.py.
+- **Python no crea actores en el mundo de Play**: para una cámara de capturas, ponerla en el mapa del editor ANTES de
+  Play (no transitoria, con una etiqueta) y buscarla en el mundo de juego (ver `capture_city.py`).
 - **Pruebas con Play real y el menú (D-064)**: el juego arranca en la pantalla inicial y el menú (en pausa). Todo
   script nuevo que use Play tiene que ejecutar `ArgenTruck.Menu 0` en el mundo del editor ANTES de
   `editor_request_begin_play` (ver `capture_hud.py`); si no, el juego queda en el menú y la prueba no avanza. En PIE, ESC
@@ -291,7 +332,12 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
 - **Orden del pipeline**: `build_roads.py` → `build_terrain.py` (agrega alturas a roads.json; se
   niega a correr dos veces sobre el mismo) → `build_towns.py` → `build_water.py` (hunde el suelo bajo
   las lagunas; usa terrain_dry.u16) → `build_fuel.py` (estaciones, D-059) → `build_fields.py` (saca
-  alambrados y plantas de los lotes) → etapas de Unreal (la última, `fuel`).
+  alambrados y plantas de los lotes) → `build_city.py` (TODOS los pueblos con el sistema nuevo, D-066/D-067: corrige el
+  campo adentro y escribe towns_geom_nocity.json; si se vuelve a correr build_fields, correr build_city después) →
+  `build_roadside.py` (banquina) → etapas de Unreal (la ciudad: etapa `city`, después de `towns`; la última, `fuel`).
+- **Armador que "ya hizo" una cola**: retoma desde `Saved/BuildQueue/<cola>.state.json`; para repetirla, borrar ese archivo.
+- **Materiales del campo y la ciudad**: todo lo que dibuja el generador del campo o una ciudad va en INSTANCIAS: el
+  material tiene que estar marcado y guardado para instancias (`field_tools.ensure_instanced`); si no, gris.
 - **La partida del usuario NO se borra**: antes de una prueba con Play, copiar
   `Saved/SaveGames/Partida_L_BuenosAires.sav` a `Saved/SaveBackup/` y restaurarla después (la
   prueba la pisa al salir). El usuario sigue donde dejó el camión (D-052).
@@ -343,7 +389,7 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   `ArgenTruck.Clima Tormenta` (Soleado/Nublado/Tapado/Lluvia/Tormenta; `suave` = con transición),
   `ArgenTruck.ClimaInfo` (sol y probabilidades por mes al log), `ArgenTruck.Rayo 2` (relámpago a 2 km),
   `ArgenTruck.GotasPantalla 0/1` (gotas de lluvia en la pantalla), `ArgenTruck.FPS 0/1` (contador de cuadros/s del HUD),
-  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.HudDev 1` (HUD de desarrollo; F1 muestra/oculta el del jugador), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoCruces 0/1` (reglas de los cruces), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
+  `ArgenTruck.Calidad 0..3` (Bajo/Medio/Alto/Épico, se guarda), `ArgenTruck.HudDev 1` (HUD de desarrollo; F1 muestra/oculta el del jugador), `ArgenTruck.Mapa 2` / `1` (mapa de prueba de la ciudad / volver a la provincia, D-065), `ArgenTruck.TransitoDebug 1` / `ArgenTruck.TransitoDebugRadio 500` (dibuja los carriles del tránsito), `ArgenTruck.Transito 0/1` (tránsito automático), `ArgenTruck.TransitoCruces 0/1` (reglas de los cruces), `ArgenTruck.TransitoLog 1`, `ArgenTruck.TransitoSombras 0`, `ArgenTruck.TransitoAca 3 [Truck]`,
   `ArgenTruck.TransitoPrueba 20`, `ArgenTruck.TransitoBorrar`, `ArgenTruck.TransitoInfo` (vehículos de prueba del tránsito), `ArgenTruck.Campo 0/1` (apaga las plantas, para medir),
   `ArgenTruck.CampoHISM`, `ArgenTruck.CampoHilos`, `ArgenTruck.CampoPorCuadro` (pruebas del generador), `ArgenTruck.MostrarTeclas 1`
   (nombre de cada tecla apretada, para teclas que cambian con el teclado como ´ y +).
@@ -507,6 +553,17 @@ de probar jugando.
 Menú principal (D-064, parte A): el juego abre con pantalla inicial (licencias) y menú con el camión de fondo; ESC (F10 en
 el editor) lo abre en pausa; primera salida con pantalla de carga (imágenes, datos curiosos). Revisado con capturas, pendiente
 de probar jugando. Siguen: Partidas guardadas (B) y Configuración (C).
+Ciudad de prueba (D-065): manzana y plaza en L_Proto_Depot con cordón, veredas argentinas de 5 colores, casas descargadas
+pintadas, faroles (19:30 a 6:30), luz en ventanas de noche y árboles con colisión; `ArgenTruck.Mapa 2` / `1` para ir y volver. Revisada con capturas, pendiente
+de probar jugando; licencia de los modelos PENDIENTE. **Junín entero** con este sistema en L_BuenosAires (D-066, cola
+`junin`; sin campo adentro de la ciudad): medido ~70 cuadros/s. **Toda la provincia** (D-067): todos los pueblos con el sistema
+nuevo, nada a 200 m de las rutas, calles con el asfalto de las rutas, banquina de 3 m con pasto corto y alto, cultivos del
+usuario (maíz, trigo, sembrado, arado) y lotes vacíos de color, montes con los árboles de la ciudad (cola `provincia_ciudades`);
+pendiente de probar jugando.
+Acoplado cerealero de 4 ejes y 16 cubiertas (D-068) desde la carrocería y las ruedas del usuario: 11 combinaciones de
+colores (DT_TrailerPaints, por unidad, se ven jugando) y "TRANSPORTE ARGENTRUCK" en los costados y atrás de la lona; playón
+con los 11 en L_Proto_Depot (ArgenTruck.Mapa 2). Revisado con capturas, pendiente de probar jugando y de engancharlo al 1114
+(licencia de los modelos PENDIENTE).
 Hallazgo: huecos sin calle entre regiones (RN 188 a 437 m de la RN 188 oeste, RN 7 a 2,8 km): ver D-062.
 Después, Fase 8 (estaciones, hoteles, empresas y trabajos sobre el mapa real). Adelantado (D-056):
 estaciones de servicio de 3 marcas ficticias (CPF, Maxion, Bhell) x 3 modelos, por código en Blender,

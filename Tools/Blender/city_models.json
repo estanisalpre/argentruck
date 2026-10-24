@@ -1,0 +1,39 @@
+{
+ "_doc": "Modelos DESCARGADOS de la ciudad (D-065). Lo lee make_city_models.py. height_m = alto real que se le da (escala pareja); front = de qué lado (visto desde ARRIBA en Blender, tal como llega) está la fachada: -y, +y, -x, +x; paint = qué se pinta del color de la casa (auto = paredes verticales claras; colored = paredes ya pintadas de un color, se repintan; o nombres de materiales); tint false = nunca se repinta (p. ej. el hospital, blanco); windows = material de los vidrios (de noche se prenden en la mitad de las casas), none = sin ventanas, sin nada = se buscan solas (vidrio oscuro, o gris celeste en los de paleta); weight = cuántas veces sale (más = más común); kind = house (1-2 pisos), building (3+ pisos), special (uno por pueblo como mucho), lamp, tree, wall. Fuente y licencia: PENDIENTES de confirmar por el usuario (Saved/Previews/Buildings/city).",
+ "source_dir": "Saved/Previews/Buildings/city",
+ "models": [
+  {"id": "CITY_HOUSE", "file": "houses/city_house.fbx", "kind": "house", "height_m": 7.0, "front": "-y", "paint": ["White"], "weight": 3},
+  {"id": "HOUSE_2", "file": "houses/house_2.obj", "kind": "house", "height_m": 6.5, "front": "-y", "paint": "auto", "weight": 2},
+  {"id": "HOUSE_3", "file": "houses/house_3.obj", "kind": "house", "height_m": 7.5, "front": "-y", "paint": "auto", "weight": 2},
+  {"id": "HOUSE_4", "file": "houses/house_4.fbx", "kind": "house", "height_m": 8.0, "front": "-y", "paint": ["White"], "weight": 3},
+  {"id": "BAR", "file": "houses/bar.obj", "kind": "house", "height_m": 7.0, "front": "+y", "paint": "auto", "weight": 1},
+  {"id": "BUILDING_10", "file": "houses/building_10.fbx", "kind": "house", "height_m": 7.0, "front": "-y", "paint": "colored", "weight": 3, "windows": "none"},
+  {"id": "BUILDING_6", "file": "houses/building_6.fbx", "kind": "building", "height_m": 10.0, "front": "-y", "paint": "colored", "weight": 2, "windows": "none"},
+  {"id": "BUILDING_2", "file": "houses/building_2.fbx", "kind": "building", "height_m": 13.0, "front": "-y", "paint": "colored", "weight": 1, "windows": "none"},
+  {"id": "BUILDING_3", "file": "houses/building_3.fbx", "kind": "building", "height_m": 13.0, "front": "-y", "paint": "colored", "weight": 1, "windows": "none"},
+  {"id": "BUILDING_8", "file": "houses/building_8.fbx", "kind": "building", "height_m": 13.0, "front": "-y", "paint": "colored", "weight": 1, "windows": "none"},
+  {"id": "BUILDING_9", "file": "houses/building_9.fbx", "kind": "building", "height_m": 13.0, "front": "-y", "paint": "colored", "weight": 1, "windows": "none"},
+  {"id": "BIG_BUILDING", "file": "houses/big_building.fbx", "kind": "building", "height_m": 13.0, "front": "-y", "paint": ["BrickRed", "LightYellow"], "weight": 1, "windows": ["DarkGrey"]},
+  {"id": "BUILDING_5", "file": "houses/building_5.fbx", "kind": "building", "height_m": 15.0, "front": "-y", "paint": ["LightBlue", "WhiteBlue"], "weight": 1, "windows": ["DarkGrey"]},
+  {"id": "BUILDING_7", "file": "houses/building_7.fbx", "kind": "building", "height_m": 12.0, "front": "-y", "paint": ["LightYellow", "Beige"], "weight": 1, "windows": ["DarkGrey"]},
+  {"id": "LARGE_BUILDING", "file": "houses/large_building.fbx", "kind": "building", "height_m": 12.0, "front": "-y", "paint": ["LightYellow", "Beige"], "weight": 1, "windows": ["DarkGrey"]},
+  {"id": "BUILDING_11", "file": "houses/building_11.fbx", "kind": "building", "height_m": 17.0, "front": "-y", "paint": ["LightBlue", "GreyBlue"], "weight": 1, "windows": ["DarkGrey"]},
+  {"id": "APARTMENT", "file": "houses/apartment.obj", "kind": "building", "height_m": 18.0, "front": "-y", "paint": "auto", "weight": 1},
+  {"id": "HOUSE_5", "file": "houses/house_5.fbx", "kind": "building", "height_m": 11.7, "front": "-y", "paint": ["wall7", "wall5"], "weight": 1, "windows": ["mirror"]},
+  {"id": "HOUSE_6", "file": "houses/house_6.fbx", "kind": "building", "height_m": 16.9, "front": "-y", "paint": ["Meat"], "weight": 1, "windows": ["mirror"]},
+  {"id": "SKYSCRAPER", "file": "houses/skyscraper.obj", "kind": "building", "height_m": 30.0, "front": "-y", "paint": ["_defaultMat", "border"], "weight": 0.4, "windows": ["window"]},
+  {"id": "HOSPITAL", "file": "hospital.obj", "kind": "special", "height_m": 16.0, "front": "-y", "paint": "auto", "weight": 1},
+  {"id": "STREETLIGHT", "file": "decoration/streetlight.fbx", "kind": "lamp", "height_m": 8.0, "front": "-y", "paint": [], "windows": "none"},
+  {"id": "BRICK_WALL", "file": "decoration/brick_wall.obj", "kind": "wall", "height_m": 2.2, "front": "-y", "paint": "auto", "windows": "none"},
+  {"id": "PARK_FENCE", "file": "decoration/park_fence.fbx", "kind": "wall", "height_m": 1.8, "front": "-y", "paint": [], "windows": "none"}
+ ],
+ "_doc_trees": "Árboles (D-065). split = cada objeto del archivo es un árbol (sale <Id>_1, <Id>_2...); height_m = alto del MÁS alto (los demás, en proporción). Con textura (hojas recortadas): se exportan sus texturas. Sin textura: tronco marrón y copa con 'leaf' (colores de vértice). use = sidewalk (veredas) / park (plazas); weight = cuántas veces sale.",
+ "trees": [
+  {"id": "TREE_CITY", "file": "decoration/tree/city_tree.fbx", "height_m": 8.0, "use": "sidewalk", "weight": 3},
+  {"id": "TREE_NORMAL", "file": "decoration/tree/three_city_tree.fbx", "split": true, "height_m": 7.5, "use": "sidewalk", "weight": 3},
+  {"id": "TREE_DEAD", "file": "decoration/tree/city_dead_tree.fbx", "split": true, "height_m": 7.0, "use": "sidewalk", "weight": 1},
+  {"id": "TREE_POPLAR", "file": "decoration/tree/tree_3.OBJ", "height_m": 14.0, "use": "sidewalk", "weight": 0.6, "leaf": "#4E7A2C", "trunk": "#5A4632"},
+  {"id": "TREE_PINE", "file": "decoration/tree/tree_2.obj", "split": true, "height_m": 10.0, "use": "park", "weight": 2, "leaf": "#2F5A2A", "trunk": "#4F3A28"},
+  {"id": "TREE_GROUP", "file": "decoration/tree/group_tree.fbx", "height_m": 6.0, "use": "park", "weight": 1}
+ ]
+}

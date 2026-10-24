@@ -21,6 +21,12 @@ ArgenTruck.HudDev 1 - HUD de desarrollo (el de antes: todo en texto y con las te
 ESC - Abre el menú (juego en pausa) y vuelve a jugar. En el editor ESC corta Play: usar F10
 ArgenTruck.Menu 0 - Antes de Play: arranca directo jugando, sin pantalla inicial ni menú (para pruebas); 1 lo vuelve a poner
 
+# Mapas (D-065)
+ArgenTruck.Mapa 2 - Va al mapa de prueba, al lado de la manzana de la ciudad (ese mapa no guarda partida)
+ArgenTruck.Mapa 1 - Vuelve a la provincia, donde quedó el camión (se guarda al salir de cada mapa)
+ArgenTruck.Mapa 3 - Prueba de carga: una ciudad de 15 x 15 manzanas (7.768 casas, 2.700 faroles, 4.135 árboles)
+ArgenTruck.Mapa - Sin número: muestra la lista de mapas en el log
+
 # Rendimiento
 ArgenTruck.FPS 0 - Oculta el contador de cuadros por segundo de abajo a la derecha (1 lo vuelve a mostrar)
   "58 FPS   17,2 ms   peor 31 ms": promedio del último medio segundo y el cuadro más lento (los tirones)

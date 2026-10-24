@@ -68,7 +68,7 @@ GLOBAL = "Province" if FRAME else "Region"                  # GeoReference y jug
 # ¿Esta región pone el camión y el jugador? Sin marco, siempre; con marco, la "start_region".
 OWNS_START = (not FRAME) or FRAME.get("start_region") == REGION
 STAGE = globals().get("STAGE", "all")
-STAGES = ("terrain", "roads", "towns", "water", "field", "globals", "fuel", "decals", "traffic")
+STAGES = ("terrain", "roads", "towns", "city", "water", "field", "globals", "fuel", "decals", "traffic")
 if STAGE != "all" and STAGE not in STAGES:
     raise SystemExit(f"STAGE desconocida: {STAGE}")
 
@@ -112,8 +112,8 @@ STAGE_ACTORS = {"terrain": (("SM_Terrain_", "SM_Horizon_"), "Terrain"), "roads":
                 "towns": (("SM_Town_", "Houses_"), "Towns"), "water": (("SM_Water_",), "Water"),
                 "field": (("Fences_", "FieldDressing_"), "Field"), "globals": (("Km_",), "KmPosts"),
                 "fuel": (("GasStation_",), "Fuel"), "decals": (("Decal_",), "Decals"),
-                "traffic": (("TrafficNetwork_",), "Traffic")}
-STAGE_PKGS = {"terrain": "Terrain", "roads": "Roads", "towns": "Towns", "water": "Water"}
+                "traffic": (("TrafficNetwork_",), "Traffic"), "city": (("SM_City_", "CityProps_"), "City")}
+STAGE_PKGS = {"terrain": "Terrain", "roads": "Roads", "towns": "Towns", "water": "Water", "city": "City"}
 # Lo que una etapa necesita cargado además de lo suyo. Ejemplo: los alambrados se apoyan en el
 # suelo con un rayo -> "field" carga el terreno de detalle y las rutas de la región.
 STAGE_NEEDS = {"field": ("SM_Terrain_", "SM_Road_")}
@@ -403,7 +403,11 @@ def stage_roads():
 # --- 4b. Pueblos y ciudades: manzanas, edificios de OSM y casas generadas (D-045) --------------
 def stage_towns():
     """Manzanas, edificios y casas. Devuelve cuántas casas."""
+    # Sin las ciudades armadas con el sistema nuevo (build_city.py, D-066): esas las pone la etapa "city".
     towns_json = os.path.join(GEO_DIR, "towns_geom.json")
+    if os.path.isfile(os.path.join(GEO_DIR, "towns_geom_nocity.json")):
+        towns_json = os.path.join(GEO_DIR, "towns_geom_nocity.json")
+        unreal.log("REGION pueblos: sin la ciudad nueva (towns_geom_nocity.json)")
     town_meshes, town_locations = unreal.GeoImportLibrary.build_town_meshes(towns_json, TOWNS_PKG, sidewalk, wall, roof, CELL_M)
     for mesh, loc in zip(town_meshes, town_locations):
         actor = actors.spawn_actor_from_object(mesh, loc)
@@ -416,6 +420,48 @@ def stage_towns():
     eal.save_directory(TOWNS_PKG, only_if_is_dirty=False)
     unreal.log(f"REGION pueblos: {len(town_meshes)} mallas de manzanas y edificios, {houses} casas generadas")
     return houses
+
+
+# --- 4b'. Ciudad con el sistema nuevo (build_city.py, D-066): cordón, veredas, casas de colores, faroles y árboles -----
+CITY_PKG = f"{REGION_PKG}/City_{STAMP}"
+CITY_MESH_CELL_M = 1000.0      # piso de la ciudad: mallas de 1 km
+CITY_PROPS_CELL_M = 400.0      # casas, faroles y árboles: actores de 400 m (se cargan por partes con World Partition)
+
+
+def stage_city():
+    """La ciudad de city.json, si la región tiene una. Devuelve cuántas instancias puso (0 = sin ciudad).
+    También vuelve a importar la máscara y las zonas del campo (build_city.py las corrigió: en la ciudad no se planta)."""
+    city_json = os.path.join(GEO_DIR, "city.json")
+    if not os.path.isfile(city_json):
+        unreal.log("REGION ciudad: sin city.json (correr build_city.py)")
+        return 0
+    field_tools.prepare_region(REGION, GEO_DIR)
+    city_mats = "/Game/ArgenTruck/World/City/Materials"
+    by_group = {"street": eal.load_asset(f"{MAT_DIR}/MI_Region_Asphalt"), "curb": eal.load_asset(f"{MAT_DIR}/MI_Region_Concrete"),
+                "lot": eal.load_asset(f"{MAT_DIR}/MI_Region_Grass"), "park": eal.load_asset(f"{MAT_DIR}/MI_Region_Grass"),
+                "pit": eal.load_asset(f"{MAT_DIR}/MI_Region_Dirt")}
+    for i in range(5):
+        by_group[f"sidewalk_{i}"] = eal.load_asset(f"{city_mats}/MI_CitySidewalk_{i}")
+    with open(city_json, encoding="utf-8") as f:
+        groups = json.load(f)["groups"]
+    missing = [g for g in groups if by_group.get(g) is None]
+    catalog = eal.load_asset("/Game/ArgenTruck/Data/City/DA_CityCatalog")
+    lights = eal.load_asset("/Game/ArgenTruck/Data/City/DA_CityLights")
+    if missing or catalog is None or lights is None:
+        fail(f"ciudad: faltan materiales {missing} o DA_CityCatalog/DA_CityLights (correr setup_city.py)")
+    meshes, locations = unreal.GeoImportLibrary.build_city_meshes(city_json, CITY_PKG, [by_group[g] for g in groups], CITY_MESH_CELL_M)
+    for mesh, loc in zip(meshes, locations):
+        actor = actors.spawn_actor_from_object(mesh, loc)
+        actor.set_actor_label(mesh.get_name())
+        actor.set_folder_path(f"{GEN}/City")
+        actor.tags = ["NoPlants"]            # el campo no planta sobre la ciudad (D-060)
+        actor.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
+        actor.static_mesh_component.set_editor_property("visible_in_ray_tracing", False)
+    count = unreal.GeoImportLibrary.spawn_city_props(unreal.EditorLevelLibrary.get_editor_world(), city_json, catalog, lights,
+                                                     CITY_PROPS_CELL_M, f"{GEN}/City/Props")
+    eal.save_directory(CITY_PKG, only_if_is_dirty=False)
+    unreal.log(f"REGION ciudad: {len(meshes)} mallas de piso, {count} casas, faroles y árboles")
+    return count
 
 
 # --- 4c. Agua: lagunas, lagos, ríos y arroyos (build_water.py, D-051) ------------------------
@@ -709,6 +755,8 @@ if want("roads"):
     result["mallas de ruta"] = stage_roads()
 if want("towns"):
     result["casas"] = stage_towns()
+if want("city"):
+    result["instancias de ciudad"] = stage_city()
 if want("water"):
     result["mallas de agua"] = stage_water()
 if want("globals"):

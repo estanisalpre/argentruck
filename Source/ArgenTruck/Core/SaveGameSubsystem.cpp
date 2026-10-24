@@ -72,8 +72,19 @@ namespace
 	}
 }
 
+void USaveGameSubsystem::BeginWorld(bool bAllowSaving)
+{
+	bLoadAttempted = false;
+	bHasLastPlayerState = false;
+	bSavingAllowed = bAllowSaving;
+}
+
 bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC)
 {
+	if (!bSavingAllowed)
+	{
+		return false;   // mapa de prueba ("?SinPartida")
+	}
 	if (!bLoadAttempted)
 	{
 		UE_LOG(LogArgenTruck, Log, TEXT("No se guarda: todavía no se cargó la partida"));

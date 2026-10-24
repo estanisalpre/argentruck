@@ -2398,3 +2398,341 @@ argentinas y consejos, con botón "Otro dato".
 del usuario intacta. Pendiente: probarlo jugando; parte B (Partidas guardadas: varias ranuras, cargar, borrar con
 confirmación, nueva partida) y parte C (Configuración con `UGameUserSettings` y teclas cambiables); imágenes de carga
 propias (hoy son capturas de prueba).
+
+## D-065 · Ciudad: cordón, veredas argentinas, casas de colores, faroles y árboles (prueba en L_Proto_Depot)
+**Fecha:** 2026-10-23 · **Estado:** vigente (prueba en el mapa de pruebas; falta pasarlo a las ciudades de OSM)
+
+**Pedido del usuario:** primera prueba con modelos descargados (`Saved/Previews/Buildings/city`):
+- cordón en las cuadras de ciudades y pueblos;
+- en plazas y parques, cordón y una vereda de 4 m;
+- vereda de baldosas como la de `vereda_argentina.png`, en unos 5 colores (gris, blanca, amarillita, rosada...);
+- una manzana de prueba con todos los edificios mezclados al azar, para que no se repita;
+- casas pintadas de colores;
+- faroles típicos con luz amarillenta y tenue desde las 18:30, 3 por cuadra de cada lado;
+- árboles en las veredas de la mayoría de las cuadras, con el álamo (`tree_3`) de vez en cuando y árboles secos variados;
+- un comando para ir al mapa de prueba (`ArgenTruck.Mapa 2`) y volver a donde estaba (`1`), con pantalla de carga.
+Después se pasa al mapa real con el mismo algoritmo.
+
+**Decisión:**
+- **Modelos** (`Tools/Blender/make_city_models.py` + `city_models.json`):
+  - Cada modelo se lleva a su tamaño real (escala pareja hasta un alto elegido, porque llegan de 1 a 9.800 unidades).
+  - La fachada queda mirando a +Y en Unreal y el origen en el piso, en el medio del frente.
+  - El color de cada cara pasa a colores de vértice (en **sRGB**). En el alfa se marca qué es pared para pintar, de tres
+    formas:
+    - `auto`: paredes grises;
+    - `colored`: colores que cubren al menos el 8 % de la fachada, sin vidrios ni tanques;
+    - por nombre de material.
+  - Los modelos grises reciben techo de tejas y losa.
+  - El farol lleva el origen al pie del poste, la lámpara anotada (1,8 m hacia la calle, a 7,4 m de alto) y la cara de
+    abajo marcada para brillar.
+  - Los árboles se separan uno por uno si vienen juntos. Los que traen hojas con textura conservan sus texturas; el
+    resto (álamo, pinos, grupo) va con colores de vértice.
+  - Todo sale a `SourceArt/City/` con `catalog.json` (tamaños, tipo, peso, "lo clara que es la pared").
+- **Vereda**: textura nuestra (`Tools/Textures/make_sidewalk.py`):
+  - baldosas de 20 cm de 64 panes, 1,6 m por imagen, sin costuras;
+  - cada baldosa con un tono propio; a veces cambiada o rajada, con tierra en las juntas;
+  - en gris neutro, de modo que los 5 colores son la misma textura teñida (`MI_CitySidewalk_0..4`).
+- **Algoritmo de la manzana** (`Tools/GeoPipeline/city_blocks.py`, datos en `city_style.json`), que es el mismo que
+  después usará `build_towns.py`:
+  - Cordón de 15 x 15 cm con esquinas redondeadas (radio 4 m).
+  - Vereda de 3 m (4 m en plazas). **Cada casa tiene su vereda de un color**: en Argentina cada frentista hace la suya.
+  - Casas y edificios pegados sobre la línea municipal (entre medianeras), elegidos al azar entre los que entran en lo
+    que queda: 70 % casas, 28 % edificios, 2 % especiales (uno por pueblo). Cada uno lleva un color de una paleta de
+    16 tonos; los que ya traen colores se repintan la mitad de las veces.
+  - En las esquinas, el lado siguiente empieza donde termina el fondo de la última casa.
+  - Si no entra ninguna, va un muro de ladrillo (baldío).
+  - 3 faroles por lado, a 0,5 m del cordón, con el brazo hacia la calle.
+  - Árboles en cazuelas de 0,9 m cada 7 a 11 m, lejos de faroles y esquinas, en el 85 % de las manzanas.
+  - Plazas con pasto, diagonales de baldosas, una rueda en el centro y árboles sueltos.
+  - Todo sale igual para la misma semilla.
+- **Unreal**:
+  - `UGeoImportLibrary::BuildCityMeshes` arma el piso: calle, cordón, 5 veredas, lotes, pasto y cazuelas. Las baldosas
+    quedan paralelas al cordón (UV girada por manzana) y tiene colisión.
+  - `SpawnCityProps` pone casas, faroles y árboles como **instancias** (HISM) en un `ACityProps` por celda.
+  - Cada casa lleva en sus datos de instancia el color, cuánto se repinta y la claridad de la pared original. Los lee
+    `M_CityBuilding`, que tiñe conservando las sombras de la textura.
+  - Datos en `DA_CityCatalog` (modelo → malla) y `DA_CityLights` (horario y luz).
+- **Faroles** (`UStreetLightSubsystem`):
+  - Cada farol tiene un **retraso propio** de 0 a 12 minutos, como una fotocélula.
+  - La lámpara la prende el material `M_CityLamp` con la hora de `MPC_City`, para todos los faroles.
+  - Luz de verdad solo en los **40 más cercanos** a la cámara (una pila de focos que se reparte 4 veces por segundo,
+    hasta 260 m).
+  - Focos hacia abajo de 400 cd, 2900 K y 18 m de alcance, sin sombras.
+  - Con sol se atenúan como los faros (D-035): a las 18:30 de verano casi no se notan.
+  - Horario: de 19:30 a 6:30 (pedido del usuario, 2026-10-23).
+- **Viaje entre mapas** (`UMapTravelSubsystem`, lista en `DefaultGame.ini`):
+  - `ArgenTruck.Mapa N` funde a negro, muestra la pantalla de carga y abre el mapa.
+  - Al salir de un mapa se guarda su partida, como siempre, así que `1` vuelve a donde quedó el camión.
+  - `?Inicio=Ciudad` hace aparecer al jugador en el PlayerStart con esa etiqueta.
+  - `?SinPartida` hace que ese mapa ni cargue ni guarde.
+  - El guardado se reinicia por mapa (`USaveGameSubsystem::BeginWorld`), porque dura todo el juego.
+  - Al llegar viajando, el menú va directo a la pantalla de carga.
+- **Errores encontrados al probar**:
+  - Materiales de instancias sin "Used with Instanced Static Meshes / Nanite" marcado antes de guardar: jugando se ven
+    con el material gris por defecto, sin aviso.
+  - Colores de vértice exportados en lineal: se ven oscuros.
+  - El asfalto de calles del pack (`M_Asphalt_Master`) sale con charcos en estas mallas: la ciudad usa el de las rutas.
+
+**Revisado con capturas** (`capture_city.sh`: día, 19:00, noche, plaza, vereda de cerca, desde arriba). A las 15:00
+alumbran 0 de 24 faroles; a las 19:00 y a las 22:00, los 24. `test_map_travel.sh`: menú → ir a pasear → `ArgenTruck.Mapa 2`
+→ el jugador aparece en el PlayerStart "Ciudad" (OK). `verify_project` OK.
+
+**Ajustes del 2026-10-23** (después de ver la primera versión):
+- **Faroles a las 19:30.**
+- **Lámpara**: no se veía prendida.
+  - Ahora se marca toda la parte de abajo de la cabeza.
+  - Brillo 150 (antes 30).
+- **Luz en las ventanas**:
+  - Las ventanas van marcadas con alfa 0,5 en los colores de vértice: por material (`windows` en `city_models.json`:
+    DarkGrey, mirror, window) o solas (vidrio oscuro).
+  - De noche, `M_CityBuilding` las hace brillar (cálido, `WindowGlow`) en las casas con luz (dato de instancia 5)
+    hasta su hora (dato 6, entre las 22:30 y las 2:00).
+  - Prenden 8 de cada 10 de las casas que tienen ventanas (`city_style.json`).
+  - Los modelos grises (sin colores) y los de paleta (`BUILDING_2`, 3, 6, 8, 9 y 10), donde el vidrio y el marco son
+    la misma cara, quedan sin luz por ahora.
+- **Casas grises con color**: los modelos que llegaron sin colores (y el hospital) se pintan SIEMPRE con un color de la
+  paleta; los que traen colores propios, la mitad de las veces.
+- **MPC_City**: el script rehacía sus parámetros en cada corrida y los materiales quedaban apuntando a parámetros que ya no
+  existían (grises al abrir de nuevo). Ahora solo agrega los que faltan; probado corriendo el armado dos veces seguidas.
+- **Árboles con colisión**: una caja por tronco (los vértices del primer metro, juntados por cercanía; el grupo de
+  árboles lleva una por tronco), de hasta 3 m de alto. Se choca con el tronco, no con el follaje.
+
+**Prueba de carga (2026-10-23)**, pedida por el usuario antes de llevarlo a todo el mapa:
+- Armado:
+  - `build_city_test.py --grid 15`: 225 manzanas en 1,5 x 1,5 km, como el centro de una ciudad de la provincia.
+  - Contenido: 7.768 casas de 22 modelos, 2.700 faroles y 4.135 árboles.
+  - Va en `L_Proto_CityLoad`, una copia del mapa de prueba (`setup_city.py` con `{"target": "load"}`).
+  - Se llega con `ArgenTruck.Mapa 3`.
+- Medición: `bench_city.sh`, 8 vistas (calle, 35 m, aérea a 300 m y manejando a 50 km/h; de día y de noche), 6 s cada
+  una, dos corridas por etapa. Cuadros/s en esta PC:
+
+  | Vista | Base | Con ajustes |
+  |---|---|---|
+  | calle, día | 82-89 | 91-92 |
+  | 35 m, día | 64-67 | 88-90 |
+  | aérea, día | 61-63 | 91 |
+  | manejando, día | 83-93 | 88-90 |
+  | calle, noche (40 focos) | 76-82 | 88-89 |
+  | 35 m, noche | 63-64 | 84-88 |
+  | aérea, noche | 60-61 | 86-91 |
+
+- Ajustes:
+  - **Árboles**: 3 LOD (100 / 35 / 12 % de triángulos) y corte a 350 m con fundido.
+  - **Faroles**: corte a 500 m. El subsistema de luces los agrupa en cuadrados del tamaño del alcance y mira solo los 9
+    de alrededor (antes recorría todos: con cientos de miles daría tirones).
+  - **Casas y muros**: colisión de caja en vez de su forma (menos física con miles de casas; el farol mantiene su
+    forma).
+  - Distancias en `DA_CityCatalog` (`TreeCullDistanceM`, `LampCullDistanceM`, `BuildingCullDistanceM`).
+- Lectura de los resultados:
+  - Lo que más costaba eran los **árboles a la distancia** (vistas abiertas: -35 a -45 %).
+  - Con los ajustes, todas las vistas quedan cerca de 90 cuadros/s.
+  - Los focos de noche cuestan poco (unos 2-3 cuadros/s).
+  - Queda un cuadro lento (45-50 ms) al pasar a la vista aérea de noche (se apagan los 40 focos de golpe); no se repite
+    mientras se juega quieto.
+- No medido todavía: la carga de celdas con World Partition (en el mapa real); la física de miles de casas (solo
+  manejando entre ellas).
+
+**Pendientes:**
+- Probarlo jugando.
+- **Licencia de los modelos descargados** (`SourceArt/City/README.md`).
+- Ventanas de los modelos grises y de paleta.
+- Pasarlo a una ciudad real (Junín) y medir jugando, antes de toda la provincia.
+- Fondo de los lotes vacío (los modelos tienen 6 a 15 m de fondo y el lote más).
+- Ochavas.
+- `ArgenTruck.Mapa 1` no se probó por script (la provincia tarda en cargar).
+- Pasar el algoritmo a `build_towns.py` y a `L_BuenosAires`.
+
+## D-066 · Junín entero con el sistema de ciudad (y sin campo adentro)
+**Fecha:** 2026-10-23 · **Estado:** vigente (armado; pendiente de probar jugando)
+
+**Pedido del usuario:** armar todo Junín con el sistema de D-065 (manzanas, veredas, casas de colores con luz en las
+ventanas, faroles, árboles), y que adentro de la ciudad no quede pasto ni cultivo del campo. Solo Junín: no regenerar el
+mapa. Antes de la provincia, el usuario lo prueba.
+
+**Causa de los cultivos en Junín:** `build_towns.py` no arma manzanas a menos de 150 m de autopistas y autovías (D-046,
+para no poner casas pegadas a la ruta). En Junín la RN 7 y la RN 188 pasan entre cuadras: esas cuadras quedaban sin
+manzana. El campo marca "pueblo" solo a 50 m de las manzanas, así que en el resto plantaba cultivos.
+
+**Decisión:**
+- **`Tools/GeoPipeline/build_city.py --region <id> --town <nombre>`**, que se corre DESPUÉS de `build_fields.py`:
+  - **Manzanas:** las caras que encierran las calles de OSM dentro del círculo de la ciudad, como hace
+    `build_towns.py` pero SIN sacar las que están cerca de las rutas.
+  - **Plazas:** las manzanas que un parque o plaza de OSM cubre en más de la mitad.
+  - **Solo vereda:** las manzanas angostas.
+  - Todas se arman con `city_blocks.make_block`, a la altura del suelo + 12 cm.
+  - **"La ciudad"** = las manzanas juntas, con sus calles y huecos. Ahí:
+    - `fieldzones.png` pasa a zona 4 (pueblo);
+    - `fieldmask.png` pasa a 0 (sin surcos);
+    - de `fences.json` salen los alambrados de adentro.
+  - **`towns_geom_nocity.json`**: lo de `build_towns.py` sin la ciudad (manzanas grises y cajas de casas viejas).
+- **`setup_region.py`**:
+  - Etapa nueva **`city`**: vuelve a importar la máscara y las zonas del campo, arma el piso (mallas de 1 km) y las
+    casas/faroles/árboles (`ACityProps` de 400 m, cargados por partes con World Partition).
+  - Todo con la etiqueta **"NoPlants"**: el campo no planta encima.
+  - La etapa `towns` usa `towns_geom_nocity.json` si existe.
+- Cola **`Tools/BuildQueue/junin.json`**: de la RN 188 solo `towns`, `city` y `field` (4,9 min).
+
+**Junín:**
+- 2.115 manzanas: 2.023 con casas, 51 plazas y 41 solo vereda.
+- 86.187 casas, edificios y muros.
+- 27.192 faroles y 41.863 árboles.
+- 27.672 casas con luz en las ventanas.
+- Ciudad de 26,5 km².
+- En Unreal: 59 mallas de piso y 155.242 instancias en 274 celdas.
+- El resto de la RN 188 quedó con sus 17.268 casas viejas (Lincoln y pueblos chicos).
+
+**Medido** (`bench_junin.sh`, Play real en L_BuenosAires, con la partida del usuario respaldada):
+- 70-72 cuadros/s de día y 66-72 de noche, desde 35 m, a 300 m y por una calle del centro.
+- La vista "calle" quedó tapada por el camión (el script lleva al jugador al lugar de la cámara y el jugador estaba
+  manejando): esa medición no vale.
+- Fotos: ciudad de colores con plazas y sin cultivos adentro; de noche, faroles y ventanas en toda la ciudad.
+
+**Pendientes:**
+- Probarlo jugando.
+- Las calles de los pueblos usan `MI_Region_Street` (asfalto de calles del pack), que de noche se ve algo mojado: se
+  puede cambiar por el de las rutas sin regenerar.
+- Pasar el sistema a las otras ciudades después de la prueba.
+
+## D-067 · Toda la provincia con el sistema de ciudad, rutas despejadas, banquina con pasto y campo nuevo
+**Fecha:** 2026-10-23 · **Estado:** vigente (armado; pendiente de probar jugando)
+
+**Pedido del usuario** (después de ver Junín):
+1. Calles de pueblos y ciudades con el mismo asfalto de la manzana de prueba.
+2. **Al lado de la ruta NUNCA edificios**: 2 cuadras sin nada, aunque OSM diga otra cosa (andando por la ruta no tiene
+   que haber edificios pegados).
+3. Banquina más ancha en todas las rutas (unos 3 m por lado), con la textura de pasto de abajo y encima el pasto corto
+   del usuario (`grass_low`), más el pasto alto (`grass_tall`) esparcido en grupos al azar.
+4. Los cultivos del usuario (`Saved/Previews/Fields`) en vez de los de hoy, fáciles de ver, y también lotes vacíos de
+   color (amarillo, verde, marrón: ya trabajados).
+5. Los árboles lejos de la ruta: los mismos de la ciudad, más densos, cerca y lejos.
+6. Con todo esto, todos los pueblos y ciudades.
+
+**Decisión:**
+1. **Asfalto de las calles:** `MI_Region_Street` ahora tiene de base `MI_Asphalt_Raw` (el de las rutas, el de la manzana
+   de prueba) en `setup_region_materials.py`. Cambia todas las calles sin regenerar.
+2. **Rutas despejadas:** `build_city.py` no arma manzanas a menos de `route_clear_m` = 200 m (`city_style.json`) del eje
+   de una ruta.
+   - Ruta = motorway/trunk/primary, cualquier camino con número RN/RP o que se llama "Ruta..." (la vieja RN 8 es
+     "Ex-Ruta Nacional 8", primaria sin número: Fontezuela quedaba pegada), mirando las rutas de TODAS las regiones.
+   - La franja queda adentro del pueblo para el campo (zona 4): pasto liso, sin cultivos.
+   - `build_city.py` arma TODOS los pueblos de la región (`towns.json`: cada pueblo lo arma una sola región).
+3. **Banquina:**
+   - `build_roadside.py` saca la línea del medio de la franja de 3 m a cada lado de la calzada, a medio ancho
+     (`road_profiles.json`) + 1,5 m, en todos los caminos que no son calles de pueblo, sin puentes ni túneles y fuera de
+     las ciudades. Sale a `roadside.json`.
+   - `field_tools.prepare_region` la importa al mapa de zonas (`UFieldZoneMap::Shoulders`, con índice por cuadrados de
+     100 m).
+   - `AFieldDressing::BuildShoulders` la planta en las baldosas de yuyos, siempre igual (sorteo fijo por tramo):
+     pasto corto cada 0,8 m, 3 a lo ancho, y grupos de 3 a 8 matas de pasto alto (~40 por km).
+   - Datos en `DA_FieldDressing` (`ShoulderGrass`/`ShoulderTall`, espaciado, ancho, grupos).
+   - **Nunca sobre el asfalto** (el usuario mostró pasto arriba de una autovía, `evidence_grass1/2`): en las autovías
+     cada mano es un camino aparte y la banquina de adentro caía sobre la otra mano. `build_roadside.py` saca todo tramo
+     con calzada (de cualquier camino) a menos de 1,45 m de su línea del medio: cada mano queda con banquina solo afuera;
+     en el cantero ancho sí hay pasto. Ejemplo: RN 7 -> 136 km sacados; RN 9 -> 264 km.
+   - **Sobre el talud**: en las rutas en terraplén (RN 8, RN 7) el pasto quedaba enterrado (la grilla de alturas cada
+     10 m no sigue el talud). Cada tramo lleva ahora el alto de la calzada y del campo de su camino y de qué lado está el
+     campo (`UFieldZoneMap::ShoulderZ`); cada mata va a alto de calzada − distancia al borde / 3, sin bajar del campo.
+   - Solo se saca la banquina a menos de 5 m de una MANZANA (`city.json` guarda los contornos): en el corredor despejado
+     de 200 m junto a la ruta (que es "ciudad" para el campo, sin cultivos) sí hay banquina.
+   - `reimport_roadside.py` vuelve a cargar las banquinas en los mapas de zonas sin rearmar nada.
+   - Pasto (`make_field_crops.py`, `SM_Road_GrassLow`/`Tall`): a su tamaño real, corto simplificado a 1.200
+     triángulos, normales hacia arriba (las briznas verticales salían negras), 3 LOD.
+4. **Cultivos:** `make_field_crops.py` lleva cada modelo del usuario al formato de siempre (tramo de 4 m, colores por
+   altura, tarjeta de lejos):
+   - maíz (2,4 m, verde) y trigo (1 m, dorado), que reemplazan a los de antes;
+   - recién sembrado (tierra con brotes) y arado (surcos), nuevos.
+
+   Tipos de lote (`field_tools.KINDS`): maíz, trigo, recién sembrado, arado, potrero (verde), rastrojo (amarillo) y
+   barbecho (marrón). Soja, girasol y colza quedan importados pero no se siembran.
+5. **Montes:** los árboles de la ciudad (común, álamo, normales, pinos, secos, grupo) más arbustos, 10 grupos por km² (antes
+   4) de 12 a 30 plantas en 30 m. `field_tools.apply_design` escribe el diseño del campo en `DA_FieldDressing` en cada
+   armado: el diseño vive en el código.
+6. **Errores encontrados:**
+   - `M_Field_Foliage` no estaba marcado para instancias: jugando se veía gris. Lo arregla `ensure_instanced`.
+   - Cada reimportación de un cultivo sumaba una ranura de material (el maíz tenía 50).
+   - El mapa de zonas de la RN 9 (213 Mpx) pasaba el límite de PIL.
+   - El armador retoma: para repetir una cola hay que borrar `Saved/BuildQueue/<cola>.state.json`.
+   - `prepare_region` guardaba el mapa de zonas ANTES de sumarle las banquinas: en la primera vuelta de la provincia
+     no quedaron (en la RN 8 no había pasto). Corregido y rearmado.
+
+**Números:**
+
+| Región | Pueblos | Manzanas | Casas | Faroles | Árboles | Sacadas por ruta |
+|---|---|---|---|---|---|---|
+| RN 188 | 6 | 2.218 | 91.461 | 27.921 | 45.028 | 539 |
+| RN 8 | 26 | 4.639 | 200.535 | 59.478 | 98.597 | 1.422 |
+| RN 8 norte | 4 | 592 | 25.794 | 6.999 | 13.197 | 25 |
+| RN 188 norte | 13 | 1.891 | 77.692 | 23.472 | 38.497 | 397 |
+| RN 188 oeste | 5 | 794 | 34.684 | 9.234 | 18.688 | 47 |
+| RN 7 | 13 | 3.008 | 132.293 | 37.347 | 65.800 | 386 |
+| RN 7 oeste | 6 | 497 | 21.761 | 5.751 | 11.561 | 13 |
+| RN 9 | 23 | 6.821 | 273.760 | 87.261 | 130.301 | 1.212 |
+| RN 12 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Banquina: 13.815 tramos (265 km) en la RN 188, 1.317 km en la RN 8, 1.500 km en la RN 9.
+
+**Revisado en la RN 188** (`capture_rural.sh`: ruta en el campo, banquina, lotes desde 30 m, entrada a Junín):
+- banquina verde con matas de pasto alto;
+- lotes con los cultivos nuevos;
+- sin edificios en los 200 m de la ruta;
+- 64-83 cuadros/s.
+
+**Revisado después de las correcciones** (`capture_rural.sh` RN 7 y RN 8, con vista de autovía desde arriba):
+- banquina con pasto corto y alto sobre el talud;
+- nada de pasto sobre el asfalto (tampoco en la autovía);
+- Fontezuela (RN 8) ya no queda pegada a la ruta;
+- 76-87 cuadros/s.
+
+**Pendiente:** probarlo jugando; postes de luz (`Saved/Previews/Route/pole.obj`, no pedido todavía).
+
+## D-068 · Acoplado cerealero de 4 ejes desde el modelo del usuario, con colores por unidad y nombre en la lona
+**Fecha:** 2026-10-23 · **Estado:** armado en Unreal y revisado con capturas (Simulate, `capture_trailer_showroom.py`: 11/11 con tren delantero y su color); pendiente de probar jugando
+
+**Pedido del usuario**: empezar "un sistema para los camiones" por el ACOPLADO: usar de base la carrocería que
+trajo (`Saved/Previews/Vehicles/modelos_a_crear/acoplado/carroceria.fbx`) y las ruedas (`wheels_trailer.fbx`),
+parecido a las fotos de referencia (cerealeros con barandas altas y lona), 16 cubiertas (duales), luces propias,
+varias combinaciones de colores carrocería/lona y un TEXTO modificable (el nombre que elija el jugador) a los
+costados y atrás de la lona. Mostrarlos en un playón del mapa de prueba 2 para inspeccionarlos.
+
+**Modelo** (`Tools/Blender/make_acoplado_cerealero.py`; las piezas del usuario copiadas a
+`SourceArt/Vehicles/Trailers/AcopladoCerealero/Source/`):
+- la carrocería del usuario es una caja de camión brasileño de 6,1 x 2,1 m (barandas de 0,57 m, lona alta); se la
+  lleva a medida de acoplado: 8,6 x 2,5 m, barandas de 1,16 m (1,39 a 2,55 m) y la lona BAJA (faldón a 2,20 m,
+  techo a 2,90 m: pedido del usuario, la del modelo era casi una caja). Las texturas del modelo no vinieron: los
+  colores los ponemos nosotros;
+- 4 EJES y 16 cubiertas (como el cerealero blanco de las fotos): tren delantero de 2 ejes (1,30 m entre ejes, el
+  plato al medio) y tándem atrás de 2 ejes (-5,25 / -6,55 m); duales en todos;
+- ruedas: la cubierta lisa de ruta "DeliTire" (las otras dos del archivo tienen tacos de todoterreno) con la llanta
+  de 10 bulones "disc_old", llevadas a 1,018 x 0,28 m (9.00-20, como el 1114);
+- lo que el modelo no trae se arma por código: chasis, plato, lanza en A (bisagra a 1,30 m, ojo a 2,85 m),
+  elásticos, guardabarros y barreros, protecciones laterales, auxilio y cajón;
+- 110.000 + 30.000 triángulos (caja + tren delantero), dos mallas con el mismo origen como el de 3 ejes (D-057).
+  El de 3 ejes (`BP_Acoplado`) no se toca hasta que el nuevo esté validado.
+
+**Colores por unidad**: `FTrailerPaint` (fila de `DT_TrailerPaints`, CSV en `SourceArt/Data/Vehicles/`, 11
+combinaciones). Jugando, `ATrailerVehicle::ApplyLook` crea un material dinámico en cada ranura pintable de la caja y
+del tren delantero (`PaintMaterials`: M_Body -> `M_TrailerPaint_Body`, M_BodyTrim -> `MI_TrailerPaint_Trim` = barandas
+x 0,7, M_Tarp -> `M_TrailerPaint_Tarp`) y le pone el color (`PaintColor`). Cada acoplado elige su fila con `PaintId`
+(en el mapa o con `SetLook`). En el EDITOR (sin jugar) se ven los colores del FBX (rojo y azul): así el mapa no guarda
+materiales sueltos. Se probó primero con Custom Primitive Data (sin materiales dinámicos): en una malla CON ESQUELETO
+el material no lo leyó (los datos estaban en la malla y se seguía viendo el color de fábrica); y cambiar el material
+de una ranura de la SkeletalMesh por Python (`materials`) no quedó guardado. Por eso el BP dice qué material va en
+cada ranura y lo pone el C++.
+
+**Nombre en la lona**: `OwnerText` y tres `UTextRenderComponent` (izquierda, derecha y atrás) que el script del
+modelo ubica sobre la faja derecha de la lona (`text` del points.json); un nombre que no entra se achica
+(`SideTextMaxWidth` 7,6 m, `BackTextMaxWidth` 2,2 m). Por ahora "TRANSPORTE ARGENTRUCK"; a futuro, el del jugador.
+Pendiente: el mismo texto en la lona del camión.
+
+**Luces**: `DA_Lights_AcopladoCerealero` (setup_vehicle_lights.py): las de atrás se prenden en los 8 faros redondos
+que trae el modelo (ámbar = guiño, rojos = posición/freno), marcha atrás, gálibo y laterales.
+
+**Playón** (`setup_trailer_showroom.py`): en L_Proto_Depot ("ArgenTruck.Mapa 2"), al sur de la ruta frente a la
+manzana de la ciudad: losa de 80 x 105 m y los 11 acoplados en fila cada 6 m, mirando a la ruta, con un cartel con
+número y colores.
+
+**Para regenerar**: `blender.sh make_acoplado_cerealero.py` y `Tools/Scripts/rebuild_acoplado_cerealero.sh [--reset]`;
+capturas: `editor_python.sh capture_trailer_showroom.py --gui-tick` (Saved/Screenshots/Showroom).
+**Sin probar todavía**: engancharlo al 1114 y manejarlo (la lanza es más larga: ojo a 2,85 m del plato), luces de noche
+enganchado, y que el texto se lea bien de cerca jugando.
+**Licencia** de los dos modelos del usuario: PENDIENTE de confirmar (de dónde salieron y si permiten uso comercial).

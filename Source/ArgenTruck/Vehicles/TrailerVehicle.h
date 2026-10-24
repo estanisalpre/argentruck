@@ -8,6 +8,9 @@
 // + lanza, ATrailerDolly) debajo de KingpinPoint (que pasa a ser el centro del PLATO GIRATORIO) y
 // los une con una articulación que solo gira en planta. El camión engancha la punta de la lanza.
 // Ejemplo: BP_Acoplado = caja con el tándem trasero + BP_AcopladoDolly adelante.
+// LOOK (D-068): colores por unidad (una fila de DT_TrailerPaints) y el nombre del dueño escrito en los
+// costados y atrás de la lona. Ejemplo: en el playón de prueba, 11 BP_AcopladoCerealero iguales con
+// PaintId distinto ("RojoLonaAzul", "BlancoLonaNegra", ...) y OwnerText "TRANSPORTE ARGENTRUCK".
 
 #pragma once
 
@@ -17,7 +20,9 @@
 #include "TrailerVehicle.generated.h"
 
 class ATrailerDolly;
+class UDataTable;
 class UPhysicsConstraintComponent;
+class UTextRenderComponent;
 class UTrailerSpec;
 class UVehicleLightsComponent;
 
@@ -34,6 +39,19 @@ class ATrailerVehicle : public AWheeledVehiclePawn, public IVehicleSpecProvider
 	/** Perno rey: el punto que se engancha en la quinta rueda del tractor (posición en el BP). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<USceneComponent> KingpinPoint;
+
+	/**
+	 * Nombre del dueño escrito sobre la lona: costado izquierdo, derecho y atrás. Dónde va cada uno
+	 * lo pone el script del modelo en el BP (solo si bHasOwnerText). Ejemplo: "TRANSPORTE ARGENTRUCK".
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UTextRenderComponent> OwnerTextLeft;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UTextRenderComponent> OwnerTextRight;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UTextRenderComponent> OwnerTextBack;
 
 protected:
 	/** Especificación del semi (masa, centro de masa, ejes). Ejemplo: DA_Trailer_Mule. */
@@ -78,6 +96,55 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Trailer")
 	FText KindName = NSLOCTEXT("TrailerVehicle", "KindSemi", "semi");
 
+	/** Combinaciones de colores (filas FTrailerPaint). Ejemplo: DT_TrailerPaints. Vacía = los colores del material. */
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look")
+	TObjectPtr<UDataTable> PaintTable;
+
+	/**
+	 * Colores de ESTA unidad: una fila de PaintTable (se elige en el mapa o por código). Vacío o
+	 * inexistente = la primera fila. Ejemplo: "BlancoLonaNegra".
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Trailer|Look")
+	FName PaintId;
+
+	/**
+	 * Nombre del dueño sobre la lona (lo elegirá el jugador). Vacío = sin texto.
+	 * Ejemplo: "TRANSPORTE ARGENTRUCK".
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Trailer|Look")
+	FText OwnerText;
+
+	/**
+	 * Ranuras de material que se pintan con el color de las barandas y con el de la lona, y el parámetro
+	 * de color de esos materiales. Ejemplo: M_Body y M_BodyTrim (parantes) toman BodyColor; M_Tarp, TarpColor.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look")
+	TArray<FName> BodyPaintSlots = {TEXT("M_Body"), TEXT("M_BodyTrim")};
+
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look")
+	TArray<FName> TarpPaintSlots = {TEXT("M_Tarp")};
+
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look")
+	FName PaintParameterName = TEXT("PaintColor");
+
+	/**
+	 * Material pintable de cada ranura (con el parámetro PaintColor). Ejemplo: "M_Tarp" -> M_TrailerPaint_Tarp.
+	 * Una ranura que no está acá se pinta sobre el material que ya tiene.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look")
+	TMap<FName, TObjectPtr<UMaterialInterface>> PaintMaterials;
+
+	/** Si este modelo tiene lugar para el texto (los carteles están ubicados en el BP). */
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look")
+	bool bHasOwnerText = false;
+
+	/** Ancho máximo del texto en los costados y atrás, cm: un nombre largo se achica para entrar. */
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look", meta=(Units="cm", ClampMin="10"))
+	float SideTextMaxWidth = 700.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Trailer|Look", meta=(Units="cm", ClampMin="10"))
+	float BackTextMaxWidth = 220.f;
+
 public:
 	ATrailerVehicle(const FObjectInitializer& ObjectInitializer);
 
@@ -113,6 +180,13 @@ public:
 
 	/** Teletransporta caja y tren delantero (derecho), quietos. Ejemplo: al cargar la partida. */
 	void TeleportWithDolly(const FTransform& NewTransform);
+
+	/**
+	 * Cambia colores y nombre del dueño (caja, tren delantero y texto de la lona).
+	 * Ejemplo: SetLook("VerdeLonaNegra", INVTEXT("TRANSPORTE LOS ÁLAMOS")).
+	 */
+	UFUNCTION(BlueprintCallable, Category="Trailer|Look")
+	void SetLook(FName NewPaintId, const FText& NewOwnerText);
 
 	/** Freno y freno de mano que manda el camión enganchado (caja y tren delantero). */
 	UFUNCTION(BlueprintCallable, Category="Trailer")
@@ -157,6 +231,9 @@ protected:
 	/** Empieza suelto: frenado (estacionado) y con las patas abajo; el acoplado crea su tren delantero. */
 	virtual void BeginPlay() override;
 
+	/** En el editor también se ven los colores y el texto elegidos (al moverlo o cambiar PaintId). */
+	virtual void OnConstruction(const FTransform& Transform) override;
+
 	/** El tren delantero se va con la caja. */
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -166,6 +243,9 @@ private:
 
 	/** Une caja y tren delantero tal como están ahora (plato: gira solo en planta). */
 	void CreateTurntableJoint();
+
+	/** Pinta caja y tren delantero con los colores de PaintId (jugando) y escribe OwnerText en la lona. */
+	void ApplyLook();
 
 	TWeakObjectPtr<ATrailerDolly> Dolly;
 

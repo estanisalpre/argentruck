@@ -55,6 +55,12 @@ public:
 	/** ESC / F10: abre el menú (jugando) o vuelve a jugar (en el menú). */
 	void ToggleMenu();
 
+	/**
+	 * Viaje a otro mapa (ArgenTruck.Mapa, D-065): funde a negro, muestra la pantalla de carga y recién ahí abre el mapa
+	 * (UMapTravelSubsystem::OpenNow). Devuelve false si no se puede ahora (otra transición en curso, o sin menú).
+	 */
+	bool BeginTravel();
+
 	/** ¿Hay una pantalla del menú tapando el juego? (el HUD no se dibuja). */
 	bool IsCoveringGame() const { return State != EFrontEndState::Playing; }
 
@@ -141,6 +147,7 @@ private:
 	float Progress = 0.f;
 	FText StatusText;
 	bool bHasDriven = false;        // ya salió a pasear alguna vez (ESC + "Ir a pasear" = seguir sin carga)
+	bool bTraveling = false;        // pantalla de carga de un viaje a otro mapa (se abre al terminar de verse)
 
 	// Pantalla de carga.
 	TSharedPtr<FStreamableHandle> ImagesHandle;

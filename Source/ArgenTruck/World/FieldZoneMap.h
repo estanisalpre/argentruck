@@ -4,6 +4,9 @@
 // (fieldzones.png) y lo importa UGeoImportLibrary::ImportFieldZones a un Data Asset
 // (Regions/<id>/DA_FieldZones), comprimido por corridas (el campo es casi todo "lote").
 // Ejemplo: Zone(-885000, 76000) -> EFieldZone::Weeds (estás en la zona de camino de la RN 188).
+// También guarda la BANQUINA de las rutas (D-067): la línea del medio de la franja de pasto de 3 m a cada lado del
+// asfalto (build_roadside.py -> roadside.json -> UGeoImportLibrary::ImportRoadside), para que el generador del campo
+// plante ahí el pasto corto y las matas de pasto alto. Ejemplo: RN 188 -> ~40.000 tramos.
 
 #pragma once
 
@@ -54,6 +57,36 @@ public:
 	UPROPERTY()
 	TArray<uint8> Runs;
 
+	/** Banquinas: tramos (X0, Y0, X1, Y1) en cm de Unreal, sobre la línea del medio de la franja de pasto. */
+	UPROPERTY()
+	TArray<FVector4f> Shoulders;
+
+	/**
+	 * Alturas de cada tramo de banquina (cm): calzada en las dos puntas, campo (promedio) y hacia qué lado está el campo
+	 * (+1 izquierda del tramo, -1 derecha). Con esto cada mata va sobre el talud del terraplén (1:3), no enterrada.
+	 * Vacío = tramos viejos sin alturas (se usa el rayo al suelo).
+	 */
+	UPROPERTY()
+	TArray<FVector4f> ShoulderZ;
+
+	/** Pendiente del talud (horizontal por cada 1 de alto). Ejemplo: 3 = 1:3. */
+	UPROPERTY(VisibleAnywhere, Category="Banquina")
+	float ShoulderSlope = 3.f;
+
+	/** Ancho de la banquina (m) con que se armaron los tramos. */
+	UPROPERTY(VisibleAnywhere, Category="Banquina")
+	float ShoulderWidthM = 3.f;
+
+	/** Índices de los tramos de banquina que tocan un cuadrado (Min, Min + Size), sin repetir. */
+	void ShouldersIn(const FVector2D& Min, double Size, TArray<int32>& Out) const;
+
+	/** Rearma el índice de los tramos de banquina (al cargar, o después de importarlos). */
+	void IndexShoulders();
+
 private:
 	TArray<uint8> Grid;
+
+	/** Tramos de banquina por cuadrado de ShoulderCellCm: así cada baldosa mira solo los de cerca. */
+	TMap<FIntPoint, TArray<int32>> ShoulderCells;
+	static constexpr double ShoulderCellCm = 10000.0;
 };

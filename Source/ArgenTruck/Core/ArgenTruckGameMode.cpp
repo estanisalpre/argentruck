@@ -4,6 +4,9 @@
 #include "Core/ArgenTruckGameMode.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "UI/ArgenTruckHUD.h"
 
@@ -16,6 +19,12 @@ AArgenTruckGameMode::AArgenTruckGameMode()
 void AArgenTruckGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	// Mapa nuevo: el guardado se olvida del jugador del mapa anterior (el subsistema dura todo el juego). Con
+	// "?SinPartida" este mapa no guarda (ni carga, ver LoadSavedGame).
+	if (USaveGameSubsystem* Saves = GetGameInstance()->GetSubsystem<USaveGameSubsystem>())
+	{
+		Saves->BeginWorld(!UGameplayStatics::HasOption(OptionsString, TEXT("SinPartida")));
+	}
 	// Un poco después: tienen que existir el personaje del jugador y los semis del tablero.
 	GetWorldTimerManager().SetTimer(LoadTimer, this, &AArgenTruckGameMode::LoadSavedGame, 0.1f, true);
 }
@@ -32,6 +41,10 @@ void AArgenTruckGameMode::LoadSavedGame()
 		return;
 	}
 	GetWorldTimerManager().ClearTimer(LoadTimer);
+	if (UGameplayStatics::HasOption(OptionsString, TEXT("SinPartida")))
+	{
+		return;   // mapa de prueba: ni carga ni autoguardado
+	}
 	if (USaveGameSubsystem* Saves = GetGameInstance()->GetSubsystem<USaveGameSubsystem>())
 	{
 		Saves->LoadGame(GetWorld());
@@ -54,4 +67,21 @@ void AArgenTruckGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(AutosaveTimer);
 	Super::EndPlay(EndPlayReason);
+}
+
+AActor* AArgenTruckGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	// Ejemplo: "?Inicio=Ciudad" -> el PlayerStart "Ciudad" de L_Proto_Depot, al lado de la manzana de prueba.
+	const FString Tag = UGameplayStatics::ParseOption(OptionsString, TEXT("Inicio"));
+	if (!Tag.IsEmpty())
+	{
+		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+		{
+			if (It->PlayerStartTag == FName(*Tag))
+			{
+				return *It;
+			}
+		}
+	}
+	return Super::ChoosePlayerStart_Implementation(Player);
 }

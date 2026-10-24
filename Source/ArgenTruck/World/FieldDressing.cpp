@@ -341,6 +341,7 @@ void AFieldDressing::StartTile(ELayer Layer, const FIntPoint& Tile)
 		else
 		{
 			BuildWeeds(Tile, Grid, Plants);
+			BuildShoulders(Tile, Grid, Plants);
 		}
 		return Plants;
 	}, LowLevelTasks::ETaskPriority::BackgroundLow);
@@ -603,6 +604,104 @@ void AFieldDressing::BuildWeeds(const FIntPoint& Tile, const FHeightGrid& Grid, 
 			}
 			const double Scale = FMath::Lerp(Plant->ScaleMin, Plant->ScaleMax, Size);
 			Out.FindOrAdd(Plant->Mesh).Add(FTransform(FRotator(0.0, Yaw * 360.0, 0.0), FVector(X, Y, Z - 2.0), FVector(Scale)));
+		}
+	}
+}
+
+void AFieldDressing::BuildShoulders(const FIntPoint& Tile, const FHeightGrid& Grid, FPlantSet& Out) const
+{
+	// Cada tramo de banquina se recorre desde su punta con un sorteo fijo POR TRAMO: así las plantas son siempre las
+	// mismas, sin importar desde qué baldosa se mire; cada baldosa se queda con las que caen adentro.
+	// Ejemplo: tramo de 40 m, cada 1 m -> 40 pasos x 2 matas a lo ancho + 1 o 2 grupos de pasto alto.
+	if (Spec->ShoulderGrass.Num() == 0 && Spec->ShoulderTall.Num() == 0)
+	{
+		return;
+	}
+	const double T = TileCm(ELayer::Weeds);
+	const FVector2D Min(Tile.X * T, Tile.Y * T);
+	const FBox2D Box(Min, Min + FVector2D(T, T));
+	const double Step = FMath::Max(Spec->ShoulderSpacingM, 0.2f) * 100.0 / FMath::Max(WeedDensity(), 0.1f);
+	// Alto de una mata: sobre el talud del terraplén (con las alturas del tramo) o, sin ellas, con la grilla de rayos.
+	// Ejemplo: calzada a 50,0 m, campo a 48,5 m, mata a 2,4 m del borde -> 50,0 - 2,4 / 3 = 49,2 m.
+	const FVector4f* Heights = nullptr;
+	double TAlong = 0.0, Lateral = 0.0;
+	double Slope = 3.0, Half = 150.0;
+	auto Place = [&](const TArray<FFieldPlant>& Plants, float Roll, float Size, float Yaw, double X, double Y)
+	{
+		const FFieldPlant* Plant = PickPlant(Plants, Roll);
+		double Z;
+		if (!Plant || !Box.IsInside(FVector2D(X, Y)))
+		{
+			return;
+		}
+		if (Heights)
+		{
+			const double Top = FMath::Lerp(Heights->X, Heights->Y, FMath::Clamp(TAlong, 0.0, 1.0));
+			const double FromEdge = FMath::Max(0.0, Half + Lateral * Heights->W);   // cm desde el borde del asfalto
+			Z = FMath::Max<double>(Heights->Z, Top - FromEdge / Slope);
+		}
+		else if (!Grid.Sample(X, Y, Z))
+		{
+			return;
+		}
+		const double Scale = FMath::Lerp(Plant->ScaleMin, Plant->ScaleMax, Size);
+		Out.FindOrAdd(Plant->Mesh).Add(FTransform(FRotator(0.0, Yaw * 360.0, 0.0), FVector(X, Y, Z - 2.0), FVector(Scale)));
+	};
+	TArray<int32> Near;
+	for (const UFieldZoneMap* Map : ActiveZones)
+	{
+		Near.Reset();
+		Map->ShouldersIn(Min, T, Near);
+		Half = Map->ShoulderWidthM * 50.0;   // medio ancho, cm
+		Slope = FMath::Max(Map->ShoulderSlope, 0.5f);
+		for (const int32 I : Near)
+		{
+			const FVector4f& S = Map->Shoulders[I];
+			Heights = Map->ShoulderZ.IsValidIndex(I) ? &Map->ShoulderZ[I] : nullptr;
+			const FVector2D A(S.X, S.Y), B(S.Z, S.W);
+			const double Len = FVector2D::Distance(A, B);
+			if (Len < 1.0)
+			{
+				continue;
+			}
+			const FVector2D Dir = (B - A) / Len, Side(-Dir.Y, Dir.X);
+			FRandomStream Rand(static_cast<int32>(FieldLots::Pcg(static_cast<uint32>(I) * 2654435761u ^ 0x5A0BA7u)));
+			// Pasto corto: a lo largo cada Step, ShoulderAcross matas repartidas a lo ancho (con un poco de azar).
+			if (Spec->ShoulderGrass.Num() > 0)
+			{
+				const int32 Across = FMath::Max(1, Spec->ShoulderAcross);
+				for (double D = Rand.FRand() * Step; D < Len; D += Step)
+				{
+					for (int32 K = 0; K < Across; ++K)
+					{
+						const double Off = -Half + (K + 0.15 + 0.7 * Rand.FRand()) * (2.0 * Half / Across);
+						const double Along = D + (Rand.FRand() - 0.5) * Step * 0.6;
+						const FVector2D P = A + Dir * Along + Side * Off;
+						TAlong = Along / Len;
+						Lateral = Off;
+						Place(Spec->ShoulderGrass, Rand.FRand(), Rand.FRand(), Rand.FRand(), P.X, P.Y);
+					}
+				}
+			}
+			// Pasto alto: grupos sueltos (en promedio ShoulderTallGroupsPerKm por km), de ShoulderTallMin a Max matas.
+			if (Spec->ShoulderTall.Num() > 0 && Spec->ShoulderTallGroupsPerKm > 0.f)
+			{
+				FRandomStream Tall(static_cast<int32>(FieldLots::Pcg(static_cast<uint32>(I) ^ 0x7A11u)));
+				const double Mean = 100000.0 / Spec->ShoulderTallGroupsPerKm;
+				for (double D = -FMath::Loge(FMath::Max(Tall.FRand(), 1e-4f)) * Mean; D < Len; D += -FMath::Loge(FMath::Max(Tall.FRand(), 1e-4f)) * Mean)
+				{
+					const double COff = (Tall.FRand() * 2.0 - 1.0) * Half * 0.7;
+					const FVector2D C = A + Dir * D + Side * COff;
+					TAlong = D / Len;
+					Lateral = COff;
+					const int32 Count = Tall.RandRange(Spec->ShoulderTallMin, FMath::Max(Spec->ShoulderTallMin, Spec->ShoulderTallMax));
+					for (int32 K = 0; K < Count; ++K)
+					{
+						const double R = FMath::Sqrt(Tall.FRand()) * 120.0, Ang = Tall.FRand() * UE_TWO_PI;
+						Place(Spec->ShoulderTall, Tall.FRand(), Tall.FRand(), Tall.FRand(), C.X + FMath::Cos(Ang) * R, C.Y + FMath::Sin(Ang) * R);
+					}
+				}
+			}
 		}
 	}
 }

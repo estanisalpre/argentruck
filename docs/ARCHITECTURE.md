@@ -48,6 +48,10 @@ UI/                        AArgenTruckHUD (HUD en Canvas: del jugador con ícono
                            Menu/: UFrontEndComponent (en el PlayerController: pantalla inicial, menú con ESC/F10, carga,
                            fundidos, pausa), SFrontEndWidget (Slate), AMenuCameraRig (cámara del menú), UMenuStyle
                            (DA_MenuStyle) + FLoadingTipRow (DT_LoadingTips) (D-064)
+World/City/                UCityCatalog (DA_CityCatalog: modelo -> malla), UCityLightsSpec (DA_CityLights), ACityProps
+                           (casas/faroles/árboles de una celda, en instancias con color propio), UStreetLightSubsystem
+                           (faroles de noche: hora a MPC_City y focos en los más cercanos) (D-065)
+Core/MapTravelSubsystem    ArgenTruck.Mapa N (lista en DefaultGame.ini; "?Inicio=", "?SinPartida") (D-065)
 ```
 
 Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Third Person:
@@ -82,6 +86,7 @@ Hoy existen `Core/` y `Characters/` con las clases heredadas de la plantilla Thi
 | `ATrailerVehicle` (`Vehicles/`) | Semirremolque de Chaos sin motor, frenado suelto (D-021); lleva carga (kg + contrato, `SetCargo`) que suma a su masa (D-024). Con `DollyClass` es un ACOPLADO: crea su tren delantero y lo une con el plato giratorio (D-057) | — |
 | `AGasStation` (`Gameplay/Economy/`) | Estación de servicio de marca: malla + surtidores, caja y precios en sus sockets (child actors), D-058 | Fase 8.2: ubicarlas en el mapa real. |
 | `ATrailerDolly` (`Vehicles/`) | Tren delantero del acoplado: eje, plato y lanza (vehículo de Chaos aparte; la lanza sube/baja hacia el perno del camión, D-057) | — |
+| `FTrailerPaint` / `DT_TrailerPaints` (`Vehicles/TrailerPaint.h`) | Colores de un semi/acoplado (barandas, lona, letras); `ATrailerVehicle::ApplyLook` (jugando) pone un material dinámico en cada ranura pintable (`PaintMaterials`) con su color y escribe `OwnerText` en 3 carteles de la lona (D-068) | El nombre del jugador desde el perfil de la partida. |
 | `UTruckSpec` (`Vehicles/TruckSpec.h`) | Data Asset con todos los números de un modelo de camión (D-017) | Fase 4: la carga suma masa en tiempo de juego. |
 | `UTruckAnimInstance` (`Vehicles/`) | Animación C++ sin AnimBP: ruedas, cabina y volante (D-018) | Reutilizable por cualquier camión con esos huesos. |
 | `UTruckEngineSoundComponent` (`Vehicles/`) | Sonido de motor diésel sintetizado (D-020) | Reemplazar por grabaciones para el juego final. |
@@ -97,7 +102,8 @@ Characters/Driver/    BP_DriverCharacter
 Characters/Animation/
 Vehicles/Base|Trucks|Trailers|Components/   Trucks/Mule/ (BP_TruckMule, SKM/SK/PHYS_TruckMule, ruedas)
                       Trucks/T1114/ (BP_Truck1114, el camión del juego) y Trailers/Acoplado/ (BP_Acoplado +
-                      Dolly/BP_AcopladoDolly), D-057; Lights/SM_LampRound (vidrio de faro redondo)
+                      Dolly/BP_AcopladoDolly), D-057; Trailers/AcopladoCerealero/ (4 ejes, BP_AcopladoCerealero +
+                      Dolly/, D-068) y Trailers/Paint/ (M_TrailerPaint_*); Lights/SM_LampRound (vidrio de faro redondo)
 Data/Vehicles/        Curve_Engine_Torque_Mule (curva de par, importada de SourceArt/Data/Vehicles/*.csv)
 Interaction/
 Input/Actions/        IA_*

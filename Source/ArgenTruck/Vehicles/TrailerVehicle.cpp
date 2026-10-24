@@ -1,13 +1,18 @@
 // TrailerVehicle.cpp
 // Semirremolque de Chaos: malla con física, animación de ruedas y frenado estando suelto.
 // Acoplado (D-057): además crea su tren delantero (ATrailerDolly) y lo une con el plato giratorio.
+// Look (D-068): colores de DT_TrailerPaints (materiales dinámicos) y el nombre del dueño en la lona.
 
 #include "Vehicles/TrailerVehicle.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/DataTable.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
 #include "ArgenTruck.h"
 #include "Vehicles/TrailerDolly.h"
+#include "Vehicles/TrailerPaint.h"
 #include "Vehicles/TrailerSpec.h"
 #include "Vehicles/TruckAnimInstance.h"
 #include "Vehicles/TruckMovementComponent.h"
@@ -35,6 +40,119 @@ ATrailerVehicle::ATrailerVehicle(const FObjectInitializer& ObjectInitializer)
 
 	KingpinPoint = CreateDefaultSubobject<USceneComponent>(TEXT("KingpinPoint"));
 	KingpinPoint->SetupAttachment(VehicleMesh);
+
+	// Carteles del nombre del dueño: centrados en su punto, sin choque ni sombra; ocultos hasta que
+	// el modelo diga dónde van (bHasOwnerText) y haya un nombre.
+	auto MakeText = [this, VehicleMesh](const TCHAR* Name)
+	{
+		UTextRenderComponent* Text = CreateDefaultSubobject<UTextRenderComponent>(Name);
+		Text->SetupAttachment(VehicleMesh);
+		Text->SetHorizontalAlignment(EHTA_Center);
+		Text->SetVerticalAlignment(EVRTA_TextCenter);
+		Text->SetWorldSize(35.f);
+		Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Text->SetCastShadow(false);
+		Text->SetVisibility(false);
+		return Text;
+	};
+	OwnerTextLeft = MakeText(TEXT("OwnerTextLeft"));
+	OwnerTextRight = MakeText(TEXT("OwnerTextRight"));
+	OwnerTextBack = MakeText(TEXT("OwnerTextBack"));
+}
+
+void ATrailerVehicle::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	ApplyLook();
+}
+
+void ATrailerVehicle::SetLook(FName NewPaintId, const FText& NewOwnerText)
+{
+	PaintId = NewPaintId;
+	OwnerText = NewOwnerText;
+	ApplyLook();
+}
+
+void ATrailerVehicle::ApplyLook()
+{
+	// Colores: la fila pedida o, si no está, la primera de la tabla.
+	const FTrailerPaint* Paint = nullptr;
+	if (PaintTable)
+	{
+		if (!PaintId.IsNone())
+		{
+			Paint = PaintTable->FindRow<FTrailerPaint>(PaintId, TEXT("TrailerPaint"), false);
+		}
+		if (!Paint && PaintTable->GetRowNames().Num() > 0)
+		{
+			Paint = PaintTable->FindRow<FTrailerPaint>(PaintTable->GetRowNames()[0], TEXT("TrailerPaint"));
+		}
+	}
+	// Colores: un material propio por acoplado (dinámico) en las ranuras pintables, solo JUGANDO (en el
+	// editor se ven los del material, así el mapa no guarda materiales sueltos). Ejemplo: "M_Tarp" -> lona azul.
+	UWorld* World = GetWorld();
+	if (Paint && World && World->IsGameWorld())
+	{
+		auto PaintSlots = [this](UMeshComponent* Target, const TArray<FName>& Slots, const FLinearColor& Color)
+		{
+			for (const FName& Slot : Slots)
+			{
+				const int32 Index = Target ? Target->GetMaterialIndex(Slot) : INDEX_NONE;
+				if (Index == INDEX_NONE)
+				{
+					continue;
+				}
+				// El material pintable de la ranura (o el que tenga) y, sobre él, uno dinámico de esta unidad.
+				UMaterialInterface* Current = Target->GetMaterial(Index);
+				UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Current);
+				if (!Dynamic)
+				{
+					const TObjectPtr<UMaterialInterface>* Wanted = PaintMaterials.Find(Slot);
+					Dynamic = UMaterialInstanceDynamic::Create(Wanted && *Wanted ? Wanted->Get() : Current, Target);
+					Target->SetMaterial(Index, Dynamic);
+				}
+				if (Dynamic)
+				{
+					Dynamic->SetVectorParameterValue(PaintParameterName, Color);
+				}
+			}
+		};
+		for (UMeshComponent* Target : {Cast<UMeshComponent>(GetMesh()), Dolly.IsValid() ? Cast<UMeshComponent>(Dolly->GetMesh()) : nullptr})
+		{
+			PaintSlots(Target, BodyPaintSlots, Paint->BodyColor);
+			PaintSlots(Target, TarpPaintSlots, Paint->TarpColor);
+		}
+	}
+
+	// Texto de la lona. Un nombre que no entra se achica (de los dos lados por igual).
+	// Ejemplo: "TRANSPORTE ARGENTRUCK" a 35 cm mide ~5 m: entra en el costado (7 m) pero atrás (2,2 m) se achica.
+	const bool bShow = bHasOwnerText && !OwnerText.IsEmptyOrWhitespace();
+	const FColor TextColor = (Paint ? Paint->TextColor : FLinearColor::White).ToFColor(true);
+	for (const TPair<UTextRenderComponent*, float>& Item : {TPair<UTextRenderComponent*, float>(OwnerTextLeft, SideTextMaxWidth),
+		     TPair<UTextRenderComponent*, float>(OwnerTextRight, SideTextMaxWidth), TPair<UTextRenderComponent*, float>(OwnerTextBack, BackTextMaxWidth)})
+	{
+		UTextRenderComponent* Text = Item.Key;
+		if (!Text)
+		{
+			continue;
+		}
+		Text->SetVisibility(bShow);
+		if (!bShow)
+		{
+			continue;
+		}
+		Text->SetText(OwnerText);
+		Text->SetTextRenderColor(TextColor);
+		Text->SetXScale(1.f);
+		Text->SetYScale(1.f);
+		const float Width = Text->GetTextLocalSize().Y;
+		if (Width > Item.Value)
+		{
+			const float Scale = Item.Value / Width;
+			Text->SetXScale(Scale);
+			Text->SetYScale(Scale);
+		}
+	}
 }
 
 const UVehicleSpec* ATrailerVehicle::GetVehicleSpec() const
@@ -66,6 +184,7 @@ void ATrailerVehicle::BeginPlay()
 	Super::BeginPlay();
 
 	SpawnDolly();
+	ApplyLook();   // ahora también el tren delantero
 	SetCoupled(false);
 	LegsRetractAlpha = 0.f;
 }

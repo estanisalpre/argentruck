@@ -28,7 +28,8 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 # Instancia propia -> (material del pack de base, provisorio al que reemplaza).
 INSTANCES = {
     "MI_Region_Asphalt": (f"{PACK}/Materials/MI_Asphalt/MI_Asphalt_Raw", "M_Region_Asphalt"),
-    "MI_Region_Street": (f"{PACK}/Materials/MI_Asphalt/M_Asphalt_Master_Inst", "M_Region_Street"),
+    # Calles de pueblos y ciudades: el MISMO asfalto que las rutas (pedido del usuario, D-067; el de calles del pack se veía mojado).
+    "MI_Region_Street": (f"{PACK}/Materials/MI_Asphalt/MI_Asphalt_Raw", "M_Region_Street"),
     "MI_Region_Sidewalk": (f"{PACK}/Materials/MI_Sidewalks/M_Sidewalk_Master_Inst_2", "M_Region_Sidewalk"),
     "MI_Region_Concrete": (f"{PACK}/Materials/MI_Concrete/MI_FreewayConcrete_Side", "M_Region_Concrete"),
     # Banquinas y taludes: pasto del Grass Material Pack, variante 3 (el provisorio era un patrón

@@ -11,6 +11,8 @@
   5. DA_Lights_Truck1114 y DA_Lights_Acoplado (D-057), si existen BP_Truck1114 / BP_Acoplado: las
      posiciones salen de los *_points.json que escribe Blender. Los faros del 1114 son REDONDOS
      (SM_LampRound) y los limpiaparabrisas cuelgan de arriba del parabrisas.
+  6. DA_Lights_AcopladoCerealero (D-068), si existe BP_AcopladoCerealero: las luces de atrás se prenden en
+     los faros redondos que trae el modelo (rear_lenses del points.json).
 
 Las luces chicas (guiños, freno) son FOCOS que miran hacia afuera: puntuales pegadas al vidrio
 pintaban de rojo/naranja toda la chapa donde están montadas.
@@ -35,6 +37,7 @@ TRUCK_BP = "/Game/ArgenTruck/Vehicles/Trucks/Mule/BP_TruckMule"
 TRAILER_BP = "/Game/ArgenTruck/Vehicles/Trailers/Mule/BP_TrailerMule"
 T1114_BP = "/Game/ArgenTruck/Vehicles/Trucks/T1114/BP_Truck1114"
 ACOPLADO_BP = "/Game/ArgenTruck/Vehicles/Trailers/Acoplado/BP_Acoplado"
+ACOPLADO_CEREALERO_BP = "/Game/ArgenTruck/Vehicles/Trailers/AcopladoCerealero/BP_AcopladoCerealero"
 LAMP_ROUND = "/Game/ArgenTruck/Vehicles/Lights/SM_LampRound"
 SOURCE = os.path.join(unreal.Paths.project_dir(), "SourceArt", "Vehicles")
 MPC_PATH = f"{MAT_DIR}/MPC_Weather"
@@ -345,6 +348,36 @@ def lamps_acoplado(P):
     return out
 
 
+def lamps_acoplado_cerealero(P, round_mesh):
+    """Acoplado cerealero (make_acoplado_cerealero.py): en cada lado de atrás el modelo trae 4 faros
+    redondos (de afuera hacia adentro: ámbar, rojo, rojo, rojo): guiño, posición/freno x2 y posición.
+    Marcha atrás blanca más abajo, gálibo blanco adelante y rojo atrás arriba, laterales ámbar (la última roja)."""
+    L = P["lamps"]
+    out = []
+    for lens in P["rear_lenses"]:
+        s = -1 if lens["y"] < 0 else 1
+        size = (1, lens["size"] - 1.0, lens["size"] - 1.0)
+        at = (lens["x"], lens["y"], lens["z"])
+        if lens["color"] == "amber":
+            out.append(lamp(F.INDICATOR_LEFT if s < 0 else F.INDICATOR_RIGHT, at, size, AMBER, 50, yaw=180.0,
+                            kind=K.SPOT, intensity=100, radius=300, inner=50, outer=80, aim=-10.0, mesh=round_mesh))
+        else:
+            out.append(lamp(F.TAIL_BRAKE, at, size, RED, 60, yaw=180.0, kind=K.SPOT, intensity=40, radius=300,
+                            inner=50, outer=80, aim=-10.0, mesh=round_mesh))
+    for s in (-1, 1):
+        out += [
+            lamp(F.REVERSE, (L["rear_x"], s * 42.0, L["rear_z"] - 14.0), (1, 9, 9), WHITE, 50, yaw=180.0, kind=K.SPOT,
+                 intensity=3000, radius=1500, inner=30, outer=60, aim=-10.0, profile="wide", mesh=round_mesh),
+            lamp(F.CLEARANCE, (L["front_x"], s * (L["half_width"] - 8), L["top_z"]), (1, 6, 4), WHITE, 25),
+            lamp(F.CLEARANCE, (L["rear_x"] - 10.0, s * (L["half_width"] - 8), L["top_z"]), (1, 6, 4), RED, 25, yaw=180.0),
+        ]
+        last = len(L["side_x"]) - 1
+        for i, x in enumerate(L["side_x"]):
+            out.append(lamp(F.SIDE_MARKER, (x, s * (L["half_width"] + 4.5), L["side_z"]), (1, 6, 4),
+                            RED if i == last else AMBER, 20, yaw=90.0 * s))
+    return out
+
+
 if eal.does_asset_exist(T1114_BP):
     with open(os.path.join(SOURCE, "Trucks", "T1114", "Truck1114_points.json"), encoding="utf-8") as fh:
         lamps_t, wipers_t = lamps_1114(json.load(fh), eal.load_asset(LAMP_ROUND))
@@ -352,6 +385,10 @@ if eal.does_asset_exist(T1114_BP):
 if eal.does_asset_exist(ACOPLADO_BP):
     with open(os.path.join(SOURCE, "Trailers", "Acoplado", "Acoplado_points.json"), encoding="utf-8") as fh:
         assign.append((ACOPLADO_BP, make_spec("DA_Lights_Acoplado", lamps_acoplado(json.load(fh)), [])))
+if eal.does_asset_exist(ACOPLADO_CEREALERO_BP):
+    with open(os.path.join(SOURCE, "Trailers", "AcopladoCerealero", "AcopladoCerealero_points.json"), encoding="utf-8") as fh:
+        assign.append((ACOPLADO_CEREALERO_BP, make_spec("DA_Lights_AcopladoCerealero",
+                                                        lamps_acoplado_cerealero(json.load(fh), eal.load_asset(LAMP_ROUND)), [])))
 for bp_path, spec in assign:
     bp = eal.load_asset(bp_path)
     cdo = unreal.get_default_object(bp.generated_class())

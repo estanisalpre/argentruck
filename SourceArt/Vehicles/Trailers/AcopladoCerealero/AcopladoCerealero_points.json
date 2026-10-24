@@ -1,0 +1,209 @@
+{
+  "_comentario": "Generado por Tools/Blender/make_acoplado_cerealero.py. cm, ejes de Unreal (izquierda = -Y).",
+  "body": {
+    "length_cm": 870.5,
+    "height_cm": 290.0,
+    "min_z_cm": 0.0,
+    "bones": {
+      "root": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "wheel_3l": [
+        -525.0,
+        -90.0,
+        50.9
+      ],
+      "wheel_3r": [
+        -525.0,
+        90.0,
+        50.9
+      ],
+      "wheel_4l": [
+        -655.0,
+        -90.0,
+        50.9
+      ],
+      "wheel_4r": [
+        -655.0,
+        90.0,
+        50.9
+      ]
+    },
+    "triangles": 110472
+  },
+  "dolly": {
+    "length_cm": 424.0,
+    "height_cm": 119.0,
+    "min_z_cm": 0.0,
+    "bones": {
+      "root": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "wheel_1l": [
+        65.0,
+        -90.0,
+        50.9
+      ],
+      "wheel_1r": [
+        65.0,
+        90.0,
+        50.9
+      ],
+      "wheel_2l": [
+        -65.0,
+        -90.0,
+        50.9
+      ],
+      "wheel_2r": [
+        -65.0,
+        90.0,
+        50.9
+      ],
+      "drawbar": [
+        130.0,
+        -0.0,
+        66.0
+      ]
+    },
+    "triangles": 29656
+  },
+  "wheel_radius_cm": 50.9,
+  "dual_width_cm": 62.0,
+  "turntable": [
+    0.0,
+    -0.0,
+    118.0
+  ],
+  "drawbar_eye": [
+    285.0,
+    -0.0,
+    66.0
+  ],
+  "body_box": {
+    "center": [
+      -338.0,
+      -0.0,
+      196.0
+    ],
+    "size": [
+      866.0,
+      263.9,
+      188.0
+    ]
+  },
+  "dolly_box": {
+    "center": [
+      0.0,
+      -0.0,
+      75.0
+    ],
+    "size": [
+      241.8,
+      240.0,
+      80.0
+    ]
+  },
+  "rear_lenses": [
+    {
+      "color": "amber",
+      "x": -759.5,
+      "y": 106.9,
+      "z": 124.5,
+      "size": 11.8
+    },
+    {
+      "color": "red",
+      "x": -759.5,
+      "y": 90.8,
+      "z": 124.5,
+      "size": 11.8
+    },
+    {
+      "color": "red",
+      "x": -759.5,
+      "y": 75.1,
+      "z": 124.5,
+      "size": 11.8
+    },
+    {
+      "color": "red",
+      "x": -759.5,
+      "y": 58.8,
+      "z": 124.5,
+      "size": 11.8
+    },
+    {
+      "color": "red",
+      "x": -759.5,
+      "y": -58.9,
+      "z": 124.5,
+      "size": 11.8
+    },
+    {
+      "color": "red",
+      "x": -759.5,
+      "y": -75.2,
+      "z": 124.5,
+      "size": 11.8
+    },
+    {
+      "color": "red",
+      "x": -759.5,
+      "y": -90.9,
+      "z": 124.5,
+      "size": 11.8
+    },
+    {
+      "color": "amber",
+      "x": -759.5,
+      "y": -107.0,
+      "z": 124.5,
+      "size": 11.8
+    }
+  ],
+  "lamps": {
+    "rear_x": -760.0,
+    "rear_z": 124.5,
+    "rear_half_width": 96.8,
+    "front_x": 98.0,
+    "top_z": 250.0,
+    "half_width": 125.0,
+    "side_z": 150.0,
+    "side_x": [
+      60.0,
+      -150.0,
+      -360.0,
+      -580.0,
+      -740.0
+    ]
+  },
+  "text": {
+    "left": [
+      -335.0,
+      -132.1,
+      250.2
+    ],
+    "right": [
+      -335.0,
+      132.1,
+      250.2
+    ],
+    "back": [
+      -770.7,
+      -0.0,
+      250.2
+    ],
+    "height_cm": 36.5,
+    "side_max_width_cm": 760.0,
+    "back_max_width_cm": 221.9
+  },
+  "paint_slots": {
+    "body": "M_Body",
+    "trim": "M_BodyTrim",
+    "tarp": "M_Tarp"
+  }
+}

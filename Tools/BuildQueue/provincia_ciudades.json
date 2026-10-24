@@ -1,0 +1,88 @@
+{
+  "_comment": "D-067: TODOS los pueblos y ciudades de la provincia con el sistema de ciudad (city: build_city.py; nada a 200 m de las rutas), sin las cajas viejas (towns: towns_geom_nocity.json), y el campo nuevo (field: cultivos de los modelos del usuario, montes con los árboles de la ciudad, banquina de 3 m con build_roadside.py). Antes: build_city.py y build_roadside.py de cada región. La RN 9 al final: es la más grande.",
+  "name": "provincia_ciudades",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn8_pilar_pergamino",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn8_pergamino_limite",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn188_san_nicolas_junin",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn188_lincoln_limite",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn7_lujan_junin",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn7_junin_limite",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn12_zarate_brazo_largo",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    },
+    {
+      "region": "rn9_escobar_san_nicolas",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    }
+  ]
+}

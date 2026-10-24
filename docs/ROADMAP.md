@@ -430,8 +430,18 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    el usuario. T3 (aparecer y desaparecer solos) y el primer modelo (camioneta) validados. T5 (cruces: ceder el paso,
    prioridad, no bloquear el cruce) probada por script, pendiente de probar jugando.
    HUD del jugador nuevo (D-063, pedido en medio de la Fase 8): revisado con capturas, pendiente de probar jugando.
+   Acoplado cerealero de 4 ejes y 16 cubiertas (D-068, pedido del usuario: "sistema de camiones", empezando por el
+   acoplado): colores por unidad (11 combinaciones) y nombre del dueño en la lona; playón con los 11 en el mapa 2,
+   revisado con capturas, pendiente de probar jugando. Siguen: engancharlo al 1114 y el nombre en la lona del camión.
    Menú principal con ESC (F10 en el editor), pantalla inicial con licencias y pantalla de carga con datos curiosos
    (D-064, parte A): revisado con capturas, pendiente de probar jugando. Siguen: Partidas guardadas (B) y Configuración (C).
+   Ciudad de prueba (D-065): en L_Proto_Depot hay una manzana y una plaza con cordón, veredas de baldosas argentinas
+   (5 colores, cada casa la suya), casas y edificios descargados pintados de colores, faroles que se prenden a las 19:30, luz en las ventanas de
+   noche y árboles con colisión. Se llega con `ArgenTruck.Mapa 2` y se vuelve con `1`. Revisada con capturas, pendiente de probar jugando.
+   Después: el mismo algoritmo en las ciudades de OSM (build_towns.py) y la licencia de los modelos.
+   **Junín entero** con este sistema (D-066: 2.115 manzanas, 86.187 casas, 27.192 faroles, 41.863 árboles, sin campo
+   adentro): armado con la cola `junin` y medido (~70 cuadros/s). **Toda la provincia** (D-067): todos los pueblos, rutas
+   despejadas (200 m), banquina con pasto, cultivos nuevos y montes; cola `provincia_ciudades`, pendiente de probar jugando.
    **Pendiente aparte**: huecos sin calle entre regiones vecinas (RN 188 / RN 188 oeste 437 m, RN 7 / RN 7 oeste 2,8 km):
    revisar el pipeline (quién es dueño de esos tramos) y rearmar. Motos,
    autos, utilitarios, camionetas, furgones y camiones sobre carriles sacados de `roads.json`; etapas T0 a T10.

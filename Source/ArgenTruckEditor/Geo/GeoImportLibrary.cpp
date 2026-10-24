@@ -16,12 +16,15 @@
 #include "Serialization/JsonSerializer.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "ImageUtils.h"
 #include "WorldPartition/WorldPartition.h"
 #include "World/FieldZoneMap.h"
+#include "World/City/CityProps.h"
+#include "World/City/CityTypes.h"
 #include "Traffic/TrafficLaneGraph.h"
 
 namespace
@@ -112,12 +115,33 @@ namespace
 	};
 
 	/**
-	 * Guarda un UStaticMesh (un grupo de triángulos por material), con colisión "compleja como
-	 * simple" (el camión pisa los triángulos). Ejemplo: SM_Road_-12_3 con asfalto, pintura, taludes.
+	 * Malla con cualquier cantidad de grupos (= materiales) y la UV de cada vértice (las manzanas de ciudad: las
+	 * baldosas giradas para ir paralelas al cordón). Ejemplo: 10 grupos (calle, cordón, 5 veredas, lote, pasto, cazuela).
 	 */
-	UStaticMesh* WriteMesh(const FString& PackageFolder, const FString& Name, const FCellMesh& Cell, int32 NumGroups,
-		UMaterialInterface* const* Materials, const TCHAR* const* Slots, float UVScaleCm)
+	struct FGroupedMesh
 	{
+		TArray<TArray<FVector3f>> Vertices;
+		TArray<TArray<FVector3f>> Normals;
+		TArray<TArray<FVector2f>> UVs;
+		TArray<TArray<int32>> Indices;
+
+		void SetNum(int32 Groups)
+		{
+			Vertices.SetNum(Groups);
+			Normals.SetNum(Groups);
+			UVs.SetNum(Groups);
+			Indices.SetNum(Groups);
+		}
+	};
+
+	/**
+	 * Guarda un UStaticMesh (un grupo de triángulos por material), con colisión "compleja como
+	 * simple" (el camión pisa los triángulos). Ejemplo: SM_City_-10_0 con calle, cordón y veredas.
+	 */
+	UStaticMesh* WriteGroupedMesh(const FString& PackageFolder, const FString& Name, const FGroupedMesh& Cell,
+		UMaterialInterface* const* Materials, const TCHAR* const* Slots)
+	{
+		const int32 NumGroups = Cell.Vertices.Num();
 		UPackage* Package = CreatePackage(*(PackageFolder / Name));
 		UStaticMesh* Mesh = NewObject<UStaticMesh>(Package, *Name, RF_Public | RF_Standalone);
 		for (int32 Group = 0; Group < NumGroups; ++Group)
@@ -153,7 +177,7 @@ namespace
 				Positions[Vertex] = V[Index];
 				const FVertexInstanceID Instance = Description->CreateVertexInstance(Vertex);
 				Normals[Instance] = Cell.Normals[Group].IsValidIndex(Index) ? Cell.Normals[Group][Index] : FVector3f::UpVector;
-				UVs.Set(Instance, 0, FVector2f(V[Index].X, V[Index].Y) / UVScaleCm);
+				UVs.Set(Instance, 0, Cell.UVs[Group].IsValidIndex(Index) ? Cell.UVs[Group][Index] : FVector2f(V[Index].X, V[Index].Y) / 100.f);
 				Instances.Add(Instance);
 			}
 			const TArray<int32>& I = Cell.Indices[Group];
@@ -178,6 +202,28 @@ namespace
 		FAssetRegistryModule::AssetCreated(Mesh);
 		Package->MarkPackageDirty();
 		return Mesh;
+	}
+
+	/**
+	 * Lo mismo para las mallas de siempre (rutas, terreno, pueblos): UV = posición / UVScaleCm.
+	 * Ejemplo: SM_Road_-12_3 con asfalto, pintura, taludes.
+	 */
+	UStaticMesh* WriteMesh(const FString& PackageFolder, const FString& Name, const FCellMesh& Cell, int32 NumGroups,
+		UMaterialInterface* const* Materials, const TCHAR* const* Slots, float UVScaleCm)
+	{
+		FGroupedMesh Grouped;
+		Grouped.SetNum(NumGroups);
+		for (int32 Group = 0; Group < NumGroups; ++Group)
+		{
+			Grouped.Vertices[Group] = Cell.Vertices[Group];
+			Grouped.Normals[Group] = Cell.Normals[Group];
+			Grouped.Indices[Group] = Cell.Indices[Group];
+			for (const FVector3f& V : Cell.Vertices[Group])
+			{
+				Grouped.UVs[Group].Add(FVector2f(V.X, V.Y) / UVScaleCm);
+			}
+		}
+		return WriteGroupedMesh(PackageFolder, Name, Grouped, Materials, Slots);
 	}
 
 	/** Une intervalos [a, b] que se pisan. Ejemplo: [0,5] [3,9] [12,14] -> [0,9] [12,14]. */
@@ -1542,3 +1588,339 @@ bool UGeoImportLibrary::ImportTrafficLanes(const FString& LanesJsonFile, UTraffi
 	return true;
 }
 
+
+// --- Ciudades (D-065): piso de las manzanas y lo que va arriba ------------------------------------------------------
+
+TArray<UStaticMesh*> UGeoImportLibrary::BuildCityMeshes(const FString& CityJsonFile, const FString& PackageFolder,
+	const TArray<UMaterialInterface*>& GroupMaterials, float CellSizeM, TArray<FVector>& OutLocations)
+{
+	TArray<UStaticMesh*> Meshes;
+	OutLocations.Reset();
+	const TSharedPtr<FJsonObject> Root = LoadJson(CityJsonFile);
+	if (!Root)
+	{
+		return Meshes;
+	}
+	TArray<FString> Groups;
+	for (const TSharedPtr<FJsonValue>& G : Root->GetArrayField(TEXT("groups")))
+	{
+		Groups.Add(G->AsString());
+	}
+	const int32 NumGroups = Groups.Num();
+	if (GroupMaterials.Num() != NumGroups)
+	{
+		UE_LOG(LogTemp, Error, TEXT("BuildCityMeshes: %d materiales para %d grupos"), GroupMaterials.Num(), NumGroups);
+		return Meshes;
+	}
+	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
+	TMap<FIntPoint, FGroupedMesh> Cells;
+	auto CellOf = [&](const FVector& P) { return FIntPoint(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell)); };
+	auto CellCenter = [&](const FIntPoint& Key) { return FVector((Key.X + 0.5) * Cell, (Key.Y + 0.5) * Cell, 0.0); };
+	auto MeshOf = [&](const FIntPoint& Key) -> FGroupedMesh&
+	{
+		FGroupedMesh* Found = Cells.Find(Key);
+		if (!Found)
+		{
+			Found = &Cells.Add(Key);
+			Found->SetNum(NumGroups);
+		}
+		return *Found;
+	};
+	// Región (m, x este, y norte) -> Unreal (cm, Y al sur).
+	auto ToUnreal = [](double X, double Y, double Z) { return FVector(X * 100.0, -Y * 100.0, Z * 100.0); };
+
+	// --- Superficies planas (triángulos ya hechos por el pipeline) ---
+	int32 Surfaces = 0;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("surfaces")))
+	{
+		const TSharedPtr<FJsonObject> S = Value->AsObject();
+		const int32 Group = Groups.IndexOfByKey(S->GetStringField(TEXT("group")));
+		if (Group == INDEX_NONE)
+		{
+			continue;
+		}
+		const double Z = S->GetNumberField(TEXT("z"));
+		// Baldosas paralelas al cordón: la UV (en metros) gira con la manzana. Ejemplo: manzana a 30° -> UV girada 30°.
+		// Veredas y cazuelas: UV en metros (M_CitySidewalk); calle, cordón y pasto: de a 4 m, como las rutas (M_Region_*).
+		const double Angle = FMath::DegreesToRadians(S->GetNumberField(TEXT("uv_angle")));
+		const double UvM = Groups[Group].StartsWith(TEXT("sidewalk")) || Groups[Group] == TEXT("pit") ? 1.0 : 4.0;
+		const double C = FMath::Cos(Angle) / UvM, Sn = FMath::Sin(Angle) / UvM;
+		TArray<FVector> Pts;
+		TArray<FVector2f> Uv;
+		FVector Mid = FVector::ZeroVector;
+		for (const TSharedPtr<FJsonValue>& P : S->GetArrayField(TEXT("pts")))
+		{
+			const FVector2D Q = Point2(P);
+			Pts.Add(ToUnreal(Q.X, Q.Y, Z));
+			Uv.Add(FVector2f(static_cast<float>(Q.X * C + Q.Y * Sn), static_cast<float>(-(-Q.X * Sn + Q.Y * C))));
+			Mid += Pts.Last();
+		}
+		if (Pts.Num() < 3)
+		{
+			continue;
+		}
+		const FIntPoint Key = CellOf(Mid / Pts.Num());
+		const FVector Center = CellCenter(Key);
+		FGroupedMesh& Mesh = MeshOf(Key);
+		const int32 Base = Mesh.Vertices[Group].Num();
+		for (int32 I = 0; I < Pts.Num(); ++I)
+		{
+			Mesh.Vertices[Group].Add(FVector3f(Pts[I] - Center));
+			Mesh.Normals[Group].Add(FVector3f::UpVector);
+			Mesh.UVs[Group].Add(Uv[I]);
+		}
+		const TArray<TSharedPtr<FJsonValue>>& Tris = S->GetArrayField(TEXT("tris"));
+		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		{
+			const int32 A = static_cast<int32>(Tris[T]->AsNumber());
+			const int32 B = static_cast<int32>(Tris[T + 1]->AsNumber());
+			const int32 D = static_cast<int32>(Tris[T + 2]->AsNumber());
+			// Que mire hacia arriba (en Unreal la Y se invierte, así que el orden del pipeline puede quedar al revés).
+			const FVector Cross = FVector::CrossProduct(Pts[B] - Pts[A], Pts[D] - Pts[A]);
+			Mesh.Indices[Group].Append(Cross.Z <= 0.0 ? TArray<int32>{Base + A, Base + B, Base + D} : TArray<int32>{Base + A, Base + D, Base + B});
+		}
+		++Surfaces;
+	}
+
+	// --- Paredes verticales: la cara del cordón (mira a la calle) y el borde de las cazuelas (mira adentro) ---
+	int32 Walls = 0;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("walls")))
+	{
+		const TSharedPtr<FJsonObject> W = Value->AsObject();
+		const int32 Group = Groups.IndexOfByKey(W->GetStringField(TEXT("group")));
+		if (Group == INDEX_NONE)
+		{
+			continue;
+		}
+		TArray<FVector2D> Ring;
+		for (const TSharedPtr<FJsonValue>& P : W->GetArrayField(TEXT("ring")))
+		{
+			Ring.Add(Point2(P));
+		}
+		if (Ring.Num() < 3)
+		{
+			continue;
+		}
+		double Area = 0.0;
+		for (int32 I = 0; I < Ring.Num(); ++I)
+		{
+			Area += Ring[I].X * Ring[(I + 1) % Ring.Num()].Y - Ring[(I + 1) % Ring.Num()].X * Ring[I].Y;
+		}
+		const bool bOut = W->GetStringField(TEXT("facing")) == TEXT("out");
+		const double Z0 = W->GetNumberField(TEXT("z0")), Z1 = W->GetNumberField(TEXT("z1"));
+		const FIntPoint Key = CellOf(ToUnreal(Ring[0].X, Ring[0].Y, Z0));
+		const FVector Center = CellCenter(Key);
+		FGroupedMesh& Mesh = MeshOf(Key);
+		double Along = 0.0;
+		for (int32 I = 0; I < Ring.Num(); ++I)
+		{
+			const FVector2D& A = Ring[I];
+			const FVector2D& B = Ring[(I + 1) % Ring.Num()];
+			const FVector2D Edge = B - A;
+			// Afuera del anillo (x este, y norte): a la derecha si va antihorario. "in" = al revés.
+			FVector2D Out = Area > 0.0 ? FVector2D(Edge.Y, -Edge.X) : FVector2D(-Edge.Y, Edge.X);
+			Out = (bOut ? Out : -Out).GetSafeNormal();
+			const FVector3f N(Out.X, -Out.Y, 0.f);
+			const FVector Corners[4] = {ToUnreal(A.X, A.Y, Z0), ToUnreal(B.X, B.Y, Z0), ToUnreal(B.X, B.Y, Z1), ToUnreal(A.X, A.Y, Z1)};
+			const double Len = Edge.Size();
+			const FVector2f Uvs[4] = {FVector2f(Along, Z0) / 4.f, FVector2f(Along + Len, Z0) / 4.f, FVector2f(Along + Len, Z1) / 4.f, FVector2f(Along, Z1) / 4.f};
+			Along += Len;
+			const int32 Base = Mesh.Vertices[Group].Num();
+			for (int32 K = 0; K < 4; ++K)
+			{
+				Mesh.Vertices[Group].Add(FVector3f(Corners[K] - Center));
+				Mesh.Normals[Group].Add(N);
+				Mesh.UVs[Group].Add(Uvs[K]);
+			}
+			const FVector Cross = FVector::CrossProduct(Corners[1] - Corners[0], Corners[2] - Corners[0]);
+			const bool bKeep = FVector::DotProduct(Cross, FVector(N)) <= 0.0;
+			Mesh.Indices[Group].Append(bKeep ? TArray<int32>{Base, Base + 1, Base + 2, Base, Base + 2, Base + 3}
+				: TArray<int32>{Base, Base + 2, Base + 1, Base, Base + 3, Base + 2});
+		}
+		++Walls;
+	}
+
+	TArray<const TCHAR*> Slots;
+	for (const FString& G : Groups)
+	{
+		Slots.Add(*G);
+	}
+	for (const TPair<FIntPoint, FGroupedMesh>& Pair : Cells)
+	{
+		Meshes.Add(WriteGroupedMesh(PackageFolder, FString::Printf(TEXT("SM_City_%d_%d"), Pair.Key.X, Pair.Key.Y), Pair.Value,
+			GroupMaterials.GetData(), Slots.GetData()));
+		OutLocations.Add(CellCenter(Pair.Key));
+	}
+	UE_LOG(LogTemp, Log, TEXT("Ciudad: %d superficies y %d paredes en %d mallas"), Surfaces, Walls, Meshes.Num());
+	return Meshes;
+}
+
+int32 UGeoImportLibrary::SpawnCityProps(UObject* WorldContextObject, const FString& CityJsonFile, UCityCatalog* Catalog,
+	UCityLightsSpec* LightsSpec, float CellSizeM, const FString& FolderPath)
+{
+	UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	const TSharedPtr<FJsonObject> Root = LoadJson(CityJsonFile);
+	if (!World || !Root || !Catalog)
+	{
+		return 0;
+	}
+	const double Cell = FMath::Max(CellSizeM, 100.f) * 100.0;
+	// Una instancia: dónde va y sus números propios (color de pared, cuánto se repinta, lo clara que era la pared;
+	// en los faroles, el retraso). Por celda y por modelo.
+	struct FInstance
+	{
+		FTransform Transform;
+		TArray<float> Data;
+	};
+	struct FCellProps
+	{
+		TMap<FName, TArray<FInstance>> ByModel;
+		TArray<FVector> LampHeads;
+		TArray<float> LampDelays;
+	};
+	TMap<FIntPoint, FCellProps> Cells;
+	auto Place = [&](const TSharedPtr<FJsonObject>& O, double Scale, double ScaleX) -> FTransform
+	{
+		const FVector Location(O->GetNumberField(TEXT("x")) * 100.0, -O->GetNumberField(TEXT("y")) * 100.0, O->GetNumberField(TEXT("z")) * 100.0);
+		return FTransform(FRotator(0.0, O->GetNumberField(TEXT("yaw")), 0.0), Location, FVector(Scale * ScaleX, Scale, Scale));
+	};
+	auto CellOf = [&](const FVector& P) { return FIntPoint(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell)); };
+	int32 Missing = 0;
+
+	// Casas, edificios y muros: 7 números (R, G, B, cuánto se repinta, lo clara que era la pared, luz en las ventanas
+	// 0/1 y hora en que la apaga). Ejemplo: {0.9, 0.7, 0.5, 1, 0.5, 1, 23.5} = pared crema, ventanas prendidas hasta las 23:30.
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("props")))
+	{
+		const TSharedPtr<FJsonObject> O = Value->AsObject();
+		const FName Model(*O->GetStringField(TEXT("m")));
+		const FCityModel* Entry = Catalog->Models.Find(Model);
+		if (!Entry || !Entry->Mesh)
+		{
+			++Missing;
+			continue;
+		}
+		const double Sx = O->HasField(TEXT("sx")) ? O->GetNumberField(TEXT("sx")) : 1.0;
+		FInstance Inst{Place(O, 1.0, Sx), {}};
+		const TArray<TSharedPtr<FJsonValue>>& Color = O->GetArrayField(TEXT("c"));
+		Inst.Data = {static_cast<float>(Color[0]->AsNumber()), static_cast<float>(Color[1]->AsNumber()), static_cast<float>(Color[2]->AsNumber()),
+			static_cast<float>(O->GetNumberField(TEXT("a"))), Entry->WallLum,
+			O->HasField(TEXT("w")) ? static_cast<float>(O->GetNumberField(TEXT("w"))) : 0.f,
+			O->HasField(TEXT("off")) ? static_cast<float>(O->GetNumberField(TEXT("off"))) : 0.f};
+		Cells.FindOrAdd(CellOf(Inst.Transform.GetLocation())).ByModel.FindOrAdd(Model).Add(Inst);
+	}
+	// Faroles: 1 número (retraso en minutos, como la fotocélula) y la lámpara anotada para la luz.
+	const FName LampModel(TEXT("STREETLIGHT"));
+	const FCityModel* Lamp = Catalog->Models.Find(LampModel);
+	FRandomStream Rng(1914);
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("lamps")))
+	{
+		if (!Lamp || !Lamp->Mesh)
+		{
+			++Missing;
+			continue;
+		}
+		const TSharedPtr<FJsonObject> O = Value->AsObject();
+		const float Delay = Rng.FRandRange(0.f, LightsSpec ? LightsSpec->SpreadMinutes : 10.f);
+		FInstance Inst{Place(O, 1.0, 1.0), {Delay}};
+		FCellProps& CellProps = Cells.FindOrAdd(CellOf(Inst.Transform.GetLocation()));
+		CellProps.ByModel.FindOrAdd(LampModel).Add(Inst);
+		CellProps.LampHeads.Add(Inst.Transform.TransformPosition(Lamp->LightOffset));
+		CellProps.LampDelays.Add(Delay);
+	}
+	// Árboles: con su escala.
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("trees")))
+	{
+		const TSharedPtr<FJsonObject> O = Value->AsObject();
+		const FName Model(*O->GetStringField(TEXT("m")));
+		const FCityModel* Entry = Catalog->Models.Find(Model);
+		if (!Entry || !Entry->Mesh)
+		{
+			++Missing;
+			continue;
+		}
+		FInstance Inst{Place(O, O->GetNumberField(TEXT("s")), 1.0), {}};
+		Cells.FindOrAdd(CellOf(Inst.Transform.GetLocation())).ByModel.FindOrAdd(Model).Add(Inst);
+	}
+
+	int32 Total = 0;
+	for (TPair<FIntPoint, FCellProps>& Pair : Cells)
+	{
+		const FVector Center((Pair.Key.X + 0.5) * Cell, (Pair.Key.Y + 0.5) * Cell, 0.0);
+		ACityProps* Actor = World->SpawnActor<ACityProps>(ACityProps::StaticClass(), FTransform(Center));
+		if (!Actor)
+		{
+			continue;
+		}
+		Actor->LightsSpec = LightsSpec;
+		Actor->LampHeads = Pair.Value.LampHeads;
+		Actor->LampDelays = Pair.Value.LampDelays;
+		for (TPair<FName, TArray<FInstance>>& ModelPair : Pair.Value.ByModel)
+		{
+			const FCityModel& Entry = Catalog->Models[ModelPair.Key];
+			UHierarchicalInstancedStaticMeshComponent* Instances = NewObject<UHierarchicalInstancedStaticMeshComponent>(Actor, ModelPair.Key);
+			Instances->SetMobility(EComponentMobility::Static);
+			Instances->SetStaticMesh(Entry.Mesh);
+			Instances->SetVisibleInRayTracing(false);
+			const int32 NumData = ModelPair.Value.IsEmpty() ? 0 : ModelPair.Value[0].Data.Num();
+			Instances->NumCustomDataFloats = NumData;
+			// Distancia de corte por tipo (DA_CityCatalog): se desvanece en el último 20 %. Ejemplo: árboles 350 m.
+			const float CullM = Entry.Kind == TEXT("tree") ? Catalog->TreeCullDistanceM
+				: Entry.Kind == TEXT("lamp") ? Catalog->LampCullDistanceM : Catalog->BuildingCullDistanceM;
+			if (CullM > 0.f)
+			{
+				Instances->SetCullDistances(static_cast<int32>(CullM * 80.f), static_cast<int32>(CullM * 100.f));
+			}
+			Instances->SetupAttachment(Actor->GetRootComponent());
+			Actor->AddInstanceComponent(Instances);
+			Instances->RegisterComponent();
+			for (FInstance& Inst : ModelPair.Value)
+			{
+				Inst.Transform.SetLocation(Inst.Transform.GetLocation() - Center);
+				const int32 Index = Instances->AddInstance(Inst.Transform, false);
+				if (NumData > 0)
+				{
+					Instances->SetCustomData(Index, Inst.Data, false);
+				}
+				++Total;
+			}
+		}
+		Actor->SetActorLabel(FString::Printf(TEXT("CityProps_%d_%d"), Pair.Key.X, Pair.Key.Y));
+		Actor->SetFolderPath(FName(*FolderPath));
+	}
+	UE_LOG(LogTemp, Log, TEXT("Ciudad: %d instancias en %d celdas (%d sin modelo en el catálogo)"), Total, Cells.Num(), Missing);
+	return Total;
+}
+
+int32 UGeoImportLibrary::ImportRoadside(const FString& RoadsideJsonFile, UFieldZoneMap* Target)
+{
+	const TSharedPtr<FJsonObject> Root = LoadJson(RoadsideJsonFile);
+	if (!Root || !Target)
+	{
+		return 0;
+	}
+	// Región (m, x este, y norte) -> Unreal (cm, Y al sur). Ejemplo: [100, 50, 130, 52] -> (10000, -5000, 13000, -5200).
+	Target->Modify();
+	Target->Shoulders.Reset();
+	Target->ShoulderZ.Reset();
+	Target->ShoulderWidthM = Root->HasField(TEXT("width_m")) ? Root->GetNumberField(TEXT("width_m")) : 3.0;
+	Target->ShoulderSlope = Root->HasField(TEXT("slope_ratio")) ? Root->GetNumberField(TEXT("slope_ratio")) : 3.0;
+	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("segments")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>& S = Value->AsArray();
+		Target->Shoulders.Add(FVector4f(S[0]->AsNumber() * 100.0, -S[1]->AsNumber() * 100.0, S[2]->AsNumber() * 100.0, -S[3]->AsNumber() * 100.0));
+		// Alturas (cm) y lado del campo. En Unreal la Y se invierte: lo que era "izquierda" queda a la derecha.
+		if (S.Num() >= 9)
+		{
+			Target->ShoulderZ.Add(FVector4f(S[4]->AsNumber() * 100.0, S[5]->AsNumber() * 100.0,
+				(S[6]->AsNumber() + S[7]->AsNumber()) * 50.0, -S[8]->AsNumber()));
+		}
+	}
+	if (Target->ShoulderZ.Num() != Target->Shoulders.Num())
+	{
+		Target->ShoulderZ.Reset();
+	}
+	Target->IndexShoulders();
+	Target->MarkPackageDirty();
+	UE_LOG(LogTemp, Log, TEXT("Banquinas: %d tramos de %.1f m de ancho"), Target->Shoulders.Num(), Target->ShoulderWidthM);
+	return Target->Shoulders.Num();
+}

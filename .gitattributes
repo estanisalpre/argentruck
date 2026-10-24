@@ -4,7 +4,6 @@
 # Unreal binary assets
 *.uasset filter=lfs diff=lfs merge=lfs -text
 *.umap   filter=lfs diff=lfs merge=lfs -text
-
 # Source art / media
 *.fbx  filter=lfs diff=lfs merge=lfs -text
 *.obj  filter=lfs diff=lfs merge=lfs -text
@@ -22,10 +21,11 @@
 *.mp4  filter=lfs diff=lfs merge=lfs -text
 *.ttf  filter=lfs diff=lfs merge=lfs -text
 *.otf  filter=lfs diff=lfs merge=lfs -text
-
 # Datos geográficos generados (grafo de rutas: crece con cada región)
 SourceArt/Geo/**/roads.json filter=lfs diff=lfs merge=lfs -text
 SourceArt/Geo/**/country.json filter=lfs diff=lfs merge=lfs -text
 SourceArt/Geo/**/*.u16 filter=lfs diff=lfs merge=lfs -text
 SourceArt/Geo/**/towns_geom.json filter=lfs diff=lfs merge=lfs -text
 SourceArt/Geo/**/lanes.json filter=lfs diff=lfs merge=lfs -text
+SourceArt/Geo/**/city.json filter=lfs diff=lfs merge=lfs -text
+SourceArt/Geo/**/roadside.json filter=lfs diff=lfs merge=lfs -text

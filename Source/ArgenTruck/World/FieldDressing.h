@@ -5,7 +5,8 @@
 // igual (sorteo fijo por baldosa): pasar dos veces por el mismo lugar muestra las mismas plantas.
 // Así no hay que guardar millones de plantas para 1.400 km de rutas.
 // Ejemplo: vas por la RN 188 a 90 km/h -> cada ~4 s entra una baldosa de 100 m adelante y se borra
-// una de atrás.
+// una de atrás. En la BANQUINA de las rutas (3 m a cada lado del asfalto) pone pasto corto parejo y grupos de pasto
+// alto (D-067).
 // Qué hay en cada lugar lo dicen los mapas de zonas (UFieldZoneMap, uno por región: UN solo
 // generador para toda la provincia) y el cultivo de cada lote, FieldLots.h (la misma cuenta que el
 // material del suelo). Datos en UFieldDressingSpec, con niveles de calidad gráfica.
@@ -121,6 +122,8 @@ private:
 	// Cálculo de plantas: no tocan el mundo (sirven en otro hilo); usan la grilla de altos ya hecha.
 	void BuildCrops(const FIntPoint& Tile, const FHeightGrid& Grid, FPlantSet& Out) const;
 	void BuildWeeds(const FIntPoint& Tile, const FHeightGrid& Grid, FPlantSet& Out) const;
+	/** Pasto de la banquina de las rutas en una baldosa de yuyos (D-067). */
+	void BuildShoulders(const FIntPoint& Tile, const FHeightGrid& Grid, FPlantSet& Out) const;
 	void BuildClusters(const FIntPoint& Tile, FPlantSet& Out) const;
 
 	/** Zona en un punto, mirando todos los mapas de zonas. */

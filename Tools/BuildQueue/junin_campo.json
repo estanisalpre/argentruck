@@ -1,0 +1,14 @@
+{
+  "_comment": "D-067: rehace solo el campo de la RN 188 (cultivos, montes, banquina) después de cambiar los modelos o DA_FieldDressing.",
+  "name": "junin_campo",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [],
+      "stages": [
+        "field"
+      ]
+    }
+  ]
+}

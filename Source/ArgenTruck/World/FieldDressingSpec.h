@@ -166,6 +166,34 @@ public:
 	float ClusterRadiusM = 2500.f;
 
 	// --- Cómo se genera ---
+	/**
+	 * BANQUINA de las rutas (D-067): franja de pasto de 3 m a cada lado del asfalto (los tramos están en las zonas,
+	 * UFieldZoneMap::Shoulders). Pasto corto parejo (ShoulderGrass) y, cada tanto, un grupo de pasto alto (ShoulderTall).
+	 * Ejemplo: cada 1 m, 2 matas de pasto corto a lo ancho; ~40 grupos de pasto alto por km.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Banquina")
+	TArray<FFieldPlant> ShoulderGrass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Banquina", meta=(ClampMin="0.2"))
+	float ShoulderSpacingM = 1.0f;
+
+	/** Matas de pasto corto a lo ancho de la banquina en cada paso. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Banquina", meta=(ClampMin="1", ClampMax="6"))
+	int32 ShoulderAcross = 2;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Banquina")
+	TArray<FFieldPlant> ShoulderTall;
+
+	/** Grupos de pasto alto por km de banquina, y matas por grupo. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Banquina", meta=(ClampMin="0"))
+	float ShoulderTallGroupsPerKm = 40.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Banquina", meta=(ClampMin="1"))
+	int32 ShoulderTallMin = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Banquina", meta=(ClampMin="1"))
+	int32 ShoulderTallMax = 8;
+
 	/** Lado de cada baldosa que se arma de una vez (m) para lotes y yuyos; los grupos usan 10 veces más. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Generación", meta=(ClampMin="10"))
 	float TileSizeM = 50.f;

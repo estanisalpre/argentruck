@@ -1,0 +1,16 @@
+{
+  "_comentario": "Generado por Tools/Blender/make_road_sign.py. cm; en las y, positivo = a la derecha del que lee el cartel (en Unreal es -Y: ARoadSign lo invierte).",
+  "panel_width_cm": 260.0,
+  "panel_bottom_z": 120.0,
+  "row_spacing": 42.0,
+  "panel_padding": 14.0,
+  "face_x": 0.1,
+  "arrow_left_y": -102.5,
+  "arrow_right_y": 102.5,
+  "name_left_y": -78.5,
+  "name_left_no_arrow_y": -113.5,
+  "km_right_y": 78.5,
+  "km_right_no_arrow_y": 113.5,
+  "letter_height": 20.0,
+  "max_rows": 4
+}

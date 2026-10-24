@@ -43,8 +43,13 @@ WATER_VERSION = 1
 # Color del agua (lineal): lagunas verdosas y ríos de llanura algo marrones.
 LAKE_COLOR = (0.018, 0.034, 0.030)
 RIVER_COLOR = (0.030, 0.028, 0.018)
-PROPS = ["SM_Crop_Maize", "SM_Crop_Sunflower", "SM_Crop_Soy", "SM_Crop_Wheat", "SM_Crop_Colza", "SM_FencePanel", "SM_FencePost"]
+# Cultivos (D-067): maíz, trigo, recién sembrado y arado salen de los modelos del usuario (make_field_crops.py); soja,
+# girasol y colza (make_field_props.py) quedan importados pero ya no se siembran.
+PROPS = ["SM_Crop_Maize", "SM_Crop_Sunflower", "SM_Crop_Soy", "SM_Crop_Wheat", "SM_Crop_Colza", "SM_Crop_Sprouts", "SM_Crop_Plowed",
+         "SM_FencePanel", "SM_FencePost"]
 CROPS = [p for p in PROPS if p.startswith("SM_Crop_")]
+# Pasto de la banquina (D-067, make_field_crops.py): sin Nanite (material de dos caras), con niveles de detalle.
+ROADSIDE = ["SM_Road_GrassLow", "SM_Road_GrassTall"]
 # Cultivos (D-060): SIN Nanite y con niveles de detalle clásicos (planta liviana -> tarjeta), medido con
 # Tools/Scripts/bench_field.sh contra Nanite. CROP_LOD_DISTANCE_M = dónde pasan a tarjeta.
 CROP_NANITE = False
@@ -53,25 +58,40 @@ FENCE_PANEL_M = 12.0       # largo de SM_FencePanel (make_field_props.py)
 FENCE_CULL_M = 1200.0      # el alambrado se deja de dibujar a esta distancia
 CELL_M = 2000.0
 
-# Tipos de lote: nombre, malla, peso, hileras cada (cm), hileras por malla, color de lejos, suelo
+# Tipos de lote: nombre, malla, peso, ancho del tramo (cm), hileras por tramo, color de lejos, suelo
 # (0 = sembrado con plantas, 1 = potrero, 2 = rastrojo, 3 = barbecho: tierra arada sin plantas).
-# En la pampa abundan soja, maíz, trigo y girasol (pedido del usuario: trigo, maíz y girasol).
+# D-067 (pedido del usuario): los cultivos de sus modelos, fáciles de ver (maíz verde alto, trigo dorado, recién
+# sembrado, arado), y lotes VACÍOS con su color (potrero verde, rastrojo amarillo, barbecho marrón: ya trabajados).
+# El ancho del tramo es el de la malla (make_field_crops.py: CROPINFO); los surcos del suelo van a ancho / hileras.
 KINDS = [
-    ("Maíz", "SM_Crop_Maize", 3.0, 70.0, 1, (0.055, 0.13, 0.03), 0),
-    ("Soja", "SM_Crop_Soy", 3.0, 52.0, 1, (0.07, 0.17, 0.035), 0),
-    ("Trigo", "SM_Crop_Wheat", 2.5, 60.0, 3, (0.12, 0.21, 0.05), 0),
-    ("Girasol", "SM_Crop_Sunflower", 2.0, 70.0, 1, (0.16, 0.15, 0.03), 0),
-    ("Colza", "SM_Crop_Colza", 0.5, 35.0, 1, (0.40, 0.33, 0.02), 0),
+    ("Maíz", "SM_Crop_Maize", 3.0, 279.0, 4, (0.05, 0.13, 0.03), 0),
+    ("Trigo", "SM_Crop_Wheat", 2.5, 61.0, 3, (0.42, 0.32, 0.09), 0),
+    ("Recién sembrado", "SM_Crop_Sprouts", 1.5, 118.0, 4, (0.12, 0.08, 0.04), 0),
+    ("Arado", "SM_Crop_Plowed", 1.0, 200.0, 10, (0.08, 0.05, 0.03), 3),
     ("Potrero", None, 1.5, 70.0, 1, (0.08, 0.15, 0.04), 1),
-    ("Rastrojo", None, 1.0, 70.0, 1, (0.22, 0.18, 0.09), 2),
-    ("Barbecho", None, 0.5, 52.0, 1, (0.05, 0.04, 0.03), 3),
+    ("Rastrojo", None, 1.2, 70.0, 1, (0.28, 0.22, 0.09), 2),
+    ("Barbecho", None, 0.8, 52.0, 1, (0.06, 0.04, 0.025), 3),
 ]
 # Yuyos (Landscape Pro 2.0): malla, peso, escala mínima y máxima.
 WEEDS = [("Grass/SM_GrassGroup03", 3.0, 1.0, 1.7), ("Grass/SM_GrassGroup01", 2.0, 1.6, 2.6),
          ("Grass/SM_WeathGroup01", 2.0, 0.8, 1.3), ("Grass/SM_WeathGroup02", 2.0, 0.8, 1.3),
          ("GrassBush/SM_grass_bush01_lod00", 1.5, 0.7, 1.1), ("GrassBush/SM_grass_bush03_lod00", 1.5, 0.7, 1.1),
          ("Nettel/SM_NettleGroup01", 0.7, 0.8, 1.2), ("Grass/SM_FlowerGroup01", 1.0, 1.0, 1.5)]
-# Grupos de plantas: árboles y arbustos juntos.
+# Grupos de plantas (D-067): montes con los ÁRBOLES DE LA CIUDAD (los mismos de las veredas), más densos y más grandes,
+# con algunos arbustos. (malla, peso, escala mínima y máxima); las de /Game/ArgenTruck van con su ruta entera.
+CITY_TREES = "/Game/ArgenTruck/World/City/Trees"
+CLUSTER_TREES = ([(f"{CITY_TREES}/SM_City_TREE_CITY", 3.0, 0.8, 1.3), (f"{CITY_TREES}/SM_City_TREE_POPLAR", 1.5, 0.8, 1.2)]
+                 + [(f"{CITY_TREES}/SM_City_TREE_NORMAL_{i}", 1.0, 0.8, 1.3) for i in range(1, 6)]
+                 + [(f"{CITY_TREES}/SM_City_TREE_PINE_{i}", 0.8, 0.8, 1.3) for i in range(1, 4)]
+                 + [(f"{CITY_TREES}/SM_City_TREE_DEAD_{i}", 0.25, 0.9, 1.2) for i in range(1, 6)]
+                 + [(f"{CITY_TREES}/SM_City_TREE_GROUP", 0.4, 0.8, 1.1), ("Bush/SM_bush01", 1.5, 1.0, 2.0)])
+CLUSTERS_PER_KM2 = 10.0
+CLUSTER_MIN, CLUSTER_MAX, CLUSTER_SPREAD_M = 12, 30, 30.0
+# Banquina (D-067): pasto corto parejo cada 80 cm (3 a lo ancho: alfombra) y ~40 grupos de pasto alto por km.
+SHOULDER_SPACING_M, SHOULDER_ACROSS = 0.8, 3
+SHOULDER_GRASS = [("SM_Road_GrassLow", 1.0, 0.8, 1.3)]
+SHOULDER_TALL = [("SM_Road_GrassTall", 1.0, 0.8, 1.4)]
+# Grupos de plantas de antes (ya no se usan: quedan como referencia).
 CLUSTER = [("GreenTrees/tree01/SM_green-tree01", 2.0, 0.8, 1.25), ("GreenTrees/tree02/SM_green-tree02", 2.0, 0.8, 1.25),
            ("Bush/SM_bush01", 3.0, 1.0, 2.0), ("GrassBush/SM_grass_bush01_lod00", 2.0, 1.0, 1.6),
            ("Grass/SM_WeathGroup01", 1.5, 1.0, 1.6)]
@@ -142,9 +162,9 @@ def vertex_color_material(path, foliage):
     return mat
 
 
-def import_prop(name, material, nanite=True):
+def import_prop(name, material, nanite=True, keep_normals=False):
     """Importa SourceArt/Field/<name>.fbx (si no está o si el FBX es más nuevo), sin colisión, con
-    su material y Nanite (o no)."""
+    su material y Nanite (o no). keep_normals: las normales del archivo (el pasto: todas hacia arriba)."""
     path = f"{MESH_DIR}/{name}"
     fbx = os.path.join(ROOT, "SourceArt", "Field", name + ".fbx")
     asset_file = os.path.join(ROOT, "Content", "ArgenTruck", "World", "Field", "Meshes", name + ".uasset")
@@ -161,6 +181,8 @@ def import_prop(name, material, nanite=True):
         options.static_mesh_import_data.set_editor_property("auto_generate_collision", False)
         options.static_mesh_import_data.set_editor_property("generate_lightmap_u_vs", False)
         options.static_mesh_import_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+        if keep_normals:
+            options.static_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         task = unreal.AssetImportTask()
         task.set_editor_property("filename", fbx)
         task.set_editor_property("destination_path", MESH_DIR)
@@ -294,6 +316,10 @@ def import_crop(name, foliage_mat, card_master):
     # LOD1 = la tarjeta (se rehace siempre: reimportar la planta borra sus niveles).
     if sub.get_lod_count(mesh) > 1:
         sub.remove_lods(mesh)
+    # Solo la ranura de la planta: cada tarjeta nueva agregaba otra ranura (el maíz llegó a tener 50).
+    slots = list(mesh.get_editor_property("static_materials"))
+    if len(slots) > 1:
+        mesh.set_editor_property("static_materials", slots[:1])
     if sub.set_lod_from_static_mesh(mesh, 1, card, 0, False) < 0:
         raise RuntimeError(f"{name}: no se pudo poner la tarjeta como LOD1")
     # Tamaño en pantalla del cambio: radio de la malla / distancia (con 90° de campo visual).
@@ -305,25 +331,93 @@ def import_crop(name, foliage_mat, card_master):
     return mesh
 
 
-def plant(path, weight, smin, smax):
+def plant(path, weight, smin, smax, mesh=None):
+    """Una planta del Data Asset. path relativo al pack STF, o ruta entera (/Game/...)."""
     p = unreal.FieldPlant()
-    p.set_editor_property("mesh", eal.load_asset(f"{STF}/{path}"))
+    p.set_editor_property("mesh", mesh or eal.load_asset(path if path.startswith("/Game/") else f"{STF}/{path}"))
     p.set_editor_property("weight", weight)
     p.set_editor_property("scale_min", smin)
     p.set_editor_property("scale_max", smax)
     return p
 
 
+def import_roadside_grass(name, foliage):
+    """Pasto de la banquina (D-067): sin Nanite (material de dos caras) y 3 niveles de detalle (100 / 30 / 10 %)."""
+    mesh = import_prop(name, foliage, False, keep_normals=True)
+    sme = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    opts_cls = getattr(unreal, "StaticMeshReductionOptions", None) or getattr(unreal, "EditorScriptingMeshReductionOptions")
+    set_cls = getattr(unreal, "StaticMeshReductionSettings", None) or getattr(unreal, "EditorScriptingMeshReductionSettings")
+    opts = opts_cls()
+    opts.set_editor_property("auto_compute_lod_screen_size", False)
+    settings = []
+    for pct, size in ((1.0, 1.0), (0.3, 0.12), (0.1, 0.04)):
+        st = set_cls()
+        st.set_editor_property("percent_triangles", pct)
+        st.set_editor_property("screen_size", size)
+        settings.append(st)
+    opts.set_editor_property("reduction_settings", settings)
+    sme.set_lods(mesh, opts)
+    eal.save_loaded_asset(mesh, only_if_is_dirty=False)
+    return mesh
+
+
+def apply_design(spec, meshes):
+    """El campo de D-067 en DA_FieldDressing (cada vez: el diseño vive acá, no en el asset): tipos de lote, montes con
+    los árboles de la ciudad y el pasto de la banquina. Ejemplo: después, el generador planta maíz de los modelos nuevos."""
+    spec.modify()
+    kinds = []
+    for kname, mesh, weight, spacing, rows, color, ground in KINDS:
+        k = unreal.FieldKind()
+        k.set_editor_property("name", kname)
+        k.set_editor_property("mesh", meshes[mesh] if mesh else None)
+        k.set_editor_property("weight", weight)
+        k.set_editor_property("row_spacing_cm", spacing)
+        k.set_editor_property("rows_per_mesh", rows)
+        k.set_editor_property("strip_length_cm", 400.0)
+        k.set_editor_property("far_color", unreal.LinearColor(*color, 1.0))
+        k.set_editor_property("ground", ground)
+        kinds.append(k)
+    spec.set_editor_property("kinds", kinds)
+    trees = [plant(*c) for c in CLUSTER_TREES]
+    missing = [c[0] for c, t in zip(CLUSTER_TREES, trees) if t.get_editor_property("mesh") is None]
+    if missing:
+        raise RuntimeError(f"faltan árboles para los montes: {missing} (correr setup_city.py)")
+    spec.set_editor_property("cluster_plants", trees)
+    spec.set_editor_property("clusters_per_km2", CLUSTERS_PER_KM2)
+    spec.set_editor_property("cluster_min", CLUSTER_MIN)
+    spec.set_editor_property("cluster_max", CLUSTER_MAX)
+    spec.set_editor_property("cluster_spread_m", CLUSTER_SPREAD_M)
+    spec.set_editor_property("shoulder_grass", [plant(n, w, a, b, meshes[n]) for n, w, a, b in SHOULDER_GRASS])
+    spec.set_editor_property("shoulder_spacing_m", SHOULDER_SPACING_M)
+    spec.set_editor_property("shoulder_across", SHOULDER_ACROSS)
+    spec.set_editor_property("shoulder_tall", [plant(n, w, a, b, meshes[n]) for n, w, a, b in SHOULDER_TALL])
+    eal.save_loaded_asset(spec, only_if_is_dirty=False)
+    log(f"DA_FieldDressing: {len(kinds)} tipos de lote, {len(trees)} plantas de monte ({CLUSTERS_PER_KM2:g}/km²), banquina")
+
+
+def ensure_instanced(mat):
+    """Marca el material para instancias (el generador del campo dibuja todo con instancias). Sin esto guardado, jugando
+    se ve el material gris por defecto (D-065, D-067: el pasto de la banquina y el arado salían grises)."""
+    if not mat.get_editor_property("used_with_instanced_static_meshes"):
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+        mel.recompile_material(mat)
+        eal.save_loaded_asset(mat, only_if_is_dirty=False)
+        log(f"{mat.get_name()}: marcado para instancias")
+    return mat
+
+
 def ensure_shared_assets():
     """Modelos, materiales, Data Asset del campo y lodo. Devuelve el Data Asset."""
-    foliage = vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Foliage", True)
-    solid = vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Solid", False)
+    foliage = ensure_instanced(vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Foliage", True))
+    solid = ensure_instanced(vertex_color_material(f"{FIELD_DIR}/Materials/M_Field_Solid", False))
     # Alambrados: color común, con Nanite. Cultivos: hojas de una cara con material de dos caras,
     # y la tarjeta como segundo nivel de detalle (D-060).
     meshes = {name: import_prop(name, solid, True) for name in PROPS if name not in CROPS}
     card_master = card_material()
     for name in CROPS:
         meshes[name] = import_crop(name, foliage, card_master)
+    for name in ROADSIDE:
+        meshes[name] = import_roadside_grass(name, foliage)
 
     spec = eal.load_asset(SPEC_PATH)
     if spec is None:
@@ -348,7 +442,8 @@ def ensure_shared_assets():
         eal.save_loaded_asset(spec, only_if_is_dirty=False)
         log("DA_FieldDressing creado")
     else:
-        log("DA_FieldDressing ya existe: se usa como está")
+        log("DA_FieldDressing ya existe")
+    apply_design(spec, meshes)
 
     # Agua (D-051): lagunas y ríos con el material propio (ver WATER_NORMAL).
     water = water_master()
@@ -567,6 +662,10 @@ def prepare_region(region_id, geo_dir, rebuild_material=False):
         zones = tools.create_asset("DA_FieldZones", folder, unreal.FieldZoneMap, factory)
     if not unreal.GeoImportLibrary.import_field_zones(os.path.join(geo_dir, meta["zones"]["file"]), meta_path, zones):
         raise RuntimeError("no se pudieron importar las zonas del campo")
+    roadside = os.path.join(geo_dir, "roadside.json")
+    if os.path.isfile(roadside):
+        log(f"{region_id}: {unreal.GeoImportLibrary.import_roadside(roadside, zones)} tramos de banquina")
+        eal.save_loaded_asset(zones, only_if_is_dirty=False)   # (antes se guardaba ANTES de las banquinas: no quedaban)
     eal.save_loaded_asset(zones, only_if_is_dirty=False)
 
     master = farmland_master(mask, rebuild_material)

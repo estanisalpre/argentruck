@@ -6,6 +6,7 @@
 #include "UI/Menu/MenuStyle.h"
 #include "UI/Menu/SFrontEndWidget.h"
 #include "Core/ArgenTruckPlayerController.h"
+#include "Core/MapTravelSubsystem.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
@@ -86,8 +87,27 @@ void UFrontEndComponent::BeginPlay()
 			TipRows.Swap(I, Rng.RandRange(0, I));
 		}
 	}
+	// Llegando de otro mapa (ArgenTruck.Mapa): sin pantalla inicial ni menú, directo a la carga (desde negro).
+	UMapTravelSubsystem* Travel = GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UMapTravelSubsystem>() : nullptr;
+	if (Travel && Travel->ConsumeArrival())
+	{
+		State = EFrontEndState::Loading;
+		EnterState(EFrontEndState::Loading);
+		return;
+	}
 	State = EFrontEndState::Splash;
 	EnterState(EFrontEndState::Splash);
+}
+
+bool UFrontEndComponent::BeginTravel()
+{
+	if (bFadingOut || !Widget.IsValid() || (State != EFrontEndState::Playing && State != EFrontEndState::Menu))
+	{
+		return false;
+	}
+	bTraveling = true;
+	GoTo(EFrontEndState::Loading, 0.8f);
+	return true;
 }
 
 void UFrontEndComponent::EndPlay(const EEndPlayReason::Type Reason)
@@ -378,6 +398,22 @@ void UFrontEndComponent::UpdateLoading(float DeltaTime)
 	}
 	if (bFadingOut)
 	{
+		return;
+	}
+	if (bTraveling)
+	{
+		// Viaje a otro mapa: con la pantalla de carga ya a la vista, se abre el otro mapa (el juego se queda quieto
+		// mientras lo lee; la pantalla sigue ahí). Ejemplo: ArgenTruck.Mapa 2 -> 0,6 s de carga y se abre la prueba.
+		Progress = FMath::Min(StateTime / 0.6f, 1.f) * 0.15f;
+		StatusText = LOCTEXT("LoadTravel", "Viajando...");
+		if (StateTime > 0.6f)
+		{
+			bTraveling = false;
+			if (UMapTravelSubsystem* Travel = GetWorld()->GetGameInstance()->GetSubsystem<UMapTravelSubsystem>())
+			{
+				Travel->OpenNow(GetWorld());
+			}
+		}
 		return;
 	}
 	// Lo que se prepara antes de manejar: el mapa alrededor, el tránsito (ya en las rutas: se llena acá, con

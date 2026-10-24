@@ -1,0 +1,16 @@
+{
+  "_comment": "D-066/D-067: la región de Junín (RN 188) con el sistema de ciudad: pueblos viejos afuera (towns), TODOS sus pueblos y ciudades nuevos (city: build_city.py; nada a 200 m de las rutas), y el campo (field: cultivos nuevos, montes, banquina con build_roadside.py). Antes: build_city.py y build_roadside.py de la región.",
+  "name": "junin",
+  "test": false,
+  "regions": [
+    {
+      "region": "rn188_junin_lincoln",
+      "pipeline": [],
+      "stages": [
+        "towns",
+        "city",
+        "field"
+      ]
+    }
+  ]
+}

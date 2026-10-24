@@ -7,6 +7,45 @@ void UFieldZoneMap::PostLoad()
 {
 	Super::PostLoad();
 	Decode();
+	IndexShoulders();
+}
+
+void UFieldZoneMap::IndexShoulders()
+{
+	// Cada tramo, en todos los cuadrados de 100 m que toca su caja. Ejemplo: tramo de 30 m -> 1 o 2 cuadrados.
+	ShoulderCells.Reset();
+	for (int32 I = 0; I < Shoulders.Num(); ++I)
+	{
+		const FVector4f& S = Shoulders[I];
+		const int32 X0 = FMath::FloorToInt32(FMath::Min(S.X, S.Z) / ShoulderCellCm), X1 = FMath::FloorToInt32(FMath::Max(S.X, S.Z) / ShoulderCellCm);
+		const int32 Y0 = FMath::FloorToInt32(FMath::Min(S.Y, S.W) / ShoulderCellCm), Y1 = FMath::FloorToInt32(FMath::Max(S.Y, S.W) / ShoulderCellCm);
+		for (int32 X = X0; X <= X1; ++X)
+		{
+			for (int32 Y = Y0; Y <= Y1; ++Y)
+			{
+				ShoulderCells.FindOrAdd(FIntPoint(X, Y)).Add(I);
+			}
+		}
+	}
+}
+
+void UFieldZoneMap::ShouldersIn(const FVector2D& Min, double Size, TArray<int32>& Out) const
+{
+	const int32 X0 = FMath::FloorToInt32(Min.X / ShoulderCellCm), X1 = FMath::FloorToInt32((Min.X + Size) / ShoulderCellCm);
+	const int32 Y0 = FMath::FloorToInt32(Min.Y / ShoulderCellCm), Y1 = FMath::FloorToInt32((Min.Y + Size) / ShoulderCellCm);
+	for (int32 X = X0; X <= X1; ++X)
+	{
+		for (int32 Y = Y0; Y <= Y1; ++Y)
+		{
+			if (const TArray<int32>* Cell = ShoulderCells.Find(FIntPoint(X, Y)))
+			{
+				for (const int32 I : *Cell)
+				{
+					Out.AddUnique(I);
+				}
+			}
+		}
+	}
 }
 
 void UFieldZoneMap::Decode()

@@ -2,6 +2,8 @@
 // Reglas de la partida: HUD, y el ciclo de guardado (D-027): al empezar carga la partida
 // guardada y la guarda cada AutosaveIntervalSeconds. (Al salir guarda el PlayerController.)
 // El personaje y el controlador se asignan en BP_ArgenTruckGameMode.
+// Opciones del mapa (ArgenTruck.Mapa, D-065): "?Inicio=Ciudad" = aparecer en el PlayerStart con la etiqueta "Ciudad";
+// "?SinPartida" = este mapa ni carga ni guarda (el de prueba de la ciudad).
 
 #pragma once
 
@@ -24,6 +26,9 @@ protected:
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/** Con "?Inicio=<etiqueta>", el PlayerStart con esa etiqueta; si no, el de siempre. */
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 
 private:
 	/**
