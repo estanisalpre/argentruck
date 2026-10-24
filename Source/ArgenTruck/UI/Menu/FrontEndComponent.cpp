@@ -7,6 +7,7 @@
 #include "UI/Menu/SFrontEndWidget.h"
 #include "Core/ArgenTruckPlayerController.h"
 #include "Core/MapTravelSubsystem.h"
+#include "Core/NewGameSpec.h"
 #include "Core/SaveGameSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
@@ -101,7 +102,7 @@ void UFrontEndComponent::BeginPlay()
 
 bool UFrontEndComponent::BeginTravel()
 {
-	if (bFadingOut || !Widget.IsValid() || (State != EFrontEndState::Playing && State != EFrontEndState::Menu))
+	if (bFadingOut || !Widget.IsValid() || (State != EFrontEndState::Playing && State != EFrontEndState::Menu && State != EFrontEndState::Intro))
 	{
 		return false;
 	}
@@ -164,6 +165,10 @@ void UFrontEndComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		UpdateLoading(Dt);
 	}
+	else if (State == EFrontEndState::Intro)
+	{
+		UpdateIntro();
+	}
 }
 
 void UFrontEndComponent::GoTo(EFrontEndState NewState, float FadeSeconds)
@@ -210,6 +215,22 @@ void UFrontEndComponent::EnterState(EFrontEndState NewState)
 		PC->bShowMouseCursor = false;
 		bHasDriven = true;
 		break;
+	case EFrontEndState::NewGame:
+		// Como el menú (juego en pausa, el camión de fondo), con el cursor en el nombre de la empresa.
+		SetMenuMode(true);
+		PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Widget).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+		PC->bShowMouseCursor = true;
+		if (Widget.IsValid())
+		{
+			Widget->FocusNewGame();
+		}
+		break;
+	case EFrontEndState::Intro:
+		// Pantalla negra con la cinemática; el juego sigue en pausa detrás.
+		PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Widget));
+		PC->bShowMouseCursor = false;
+		bIntroFinished = false;
+		break;
 	}
 }
 
@@ -245,6 +266,93 @@ void UFrontEndComponent::OpenSection(int32 Index)
 	{
 		Widget->SetSection(Index);
 	}
+}
+
+const UNewGameSpec* UFrontEndComponent::GetNewGameSpec() const
+{
+	return Style ? Style->NewGame.Get() : nullptr;
+}
+
+bool UFrontEndComponent::HasSaveToReplace(int32 CityIndex) const
+{
+	const UNewGameSpec* Spec = GetNewGameSpec();
+	return Spec && Spec->Cities.IsValidIndex(CityIndex) && USaveGameSubsystem::HasSaveForMap(UMapTravelSubsystem::GetMapPath(Spec->Cities[CityIndex].MapIndex));
+}
+
+void UFrontEndComponent::OpenNewGame()
+{
+	if (State == EFrontEndState::Menu && !bFadingOut && GetNewGameSpec())
+	{
+		GoTo(EFrontEndState::NewGame, 0.5f);
+	}
+}
+
+void UFrontEndComponent::CancelNewGame()
+{
+	if (State == EFrontEndState::NewGame && !bFadingOut)
+	{
+		GoTo(EFrontEndState::Menu, 0.5f);
+	}
+}
+
+bool UFrontEndComponent::ConfirmNewGame(const FString& CompanyName, int32 CityIndex)
+{
+	const UNewGameSpec* Spec = GetNewGameSpec();
+	const FString Name = CompanyName.TrimStartAndEnd();
+	if (State != EFrontEndState::NewGame || bFadingOut || !Spec || Name.IsEmpty() || !Spec->Cities.IsValidIndex(CityIndex)
+		|| !Spec->Cities[CityIndex].bAvailable || UMapTravelSubsystem::GetMapPath(Spec->Cities[CityIndex].MapIndex).IsEmpty())
+	{
+		return false;
+	}
+	// Se anota y recién se aplica al terminar la cinemática (la partida actual sigue intacta hasta ese momento).
+	NewCompanyName = Name.Left(Spec->CompanyNameMaxChars);
+	NewCityIndex = CityIndex;
+	GoTo(EFrontEndState::Intro, 1.2f);
+	return true;
+}
+
+void UFrontEndComponent::SkipIntro()
+{
+	// Medio segundo de gracia: que no se saltee con la misma tecla que confirmó.
+	if (State == EFrontEndState::Intro && !bFadingOut && StateTime > 0.5f)
+	{
+		FinishIntro();
+	}
+}
+
+void UFrontEndComponent::UpdateIntro()
+{
+	const UNewGameSpec* Spec = GetNewGameSpec();
+	const float Seconds = Spec ? Spec->IntroSeconds : 10.f;
+	Progress = FMath::Clamp(StateTime / FMath::Max(Seconds, 0.1f), 0.f, 1.f);
+	if (!bFadingOut && StateTime >= Seconds)
+	{
+		FinishIntro();
+	}
+}
+
+void UFrontEndComponent::FinishIntro()
+{
+	const UNewGameSpec* Spec = GetNewGameSpec();
+	UGameInstance* GI = GetWorld()->GetGameInstance();
+	USaveGameSubsystem* Saves = GI ? GI->GetSubsystem<USaveGameSubsystem>() : nullptr;
+	UMapTravelSubsystem* Travel = GI ? GI->GetSubsystem<UMapTravelSubsystem>() : nullptr;
+	if (bIntroFinished || !Spec || !Saves || !Travel || !Spec->Cities.IsValidIndex(NewCityIndex))
+	{
+		return;
+	}
+	bIntroFinished = true;
+	// La partida nueva: la anterior pasa a Respaldos y se abre el mapa de la ciudad (con la pantalla de carga). Al
+	// llegar, el guardado pone la plata, el camión de 650.000 km y la empresa. Ejemplo: Junín -> L_BuenosAires.
+	const FStartCity& City = Spec->Cities[NewCityIndex];
+	FNewGameRequest Request;
+	Request.CompanyName = NewCompanyName;
+	Request.StartCityId = City.Id;
+	Request.StartMoney = Spec->StartMoney;
+	Request.OdometerKm = Spec->TruckOdometerKm;
+	Saves->StartNewGame(Request, UMapTravelSubsystem::GetMapPath(City.MapIndex));
+	bHasDriven = false;
+	Travel->TravelTo(GetWorld(), City.MapIndex, City.StartTag.IsEmpty() ? FString() : FString::Printf(TEXT("?Inicio=%s"), *City.StartTag));
 }
 
 void UFrontEndComponent::QuitGame()
@@ -498,6 +606,13 @@ FText UFrontEndComponent::GetDateText() const
 {
 	const ADayNightCycle* Clock = ADayNightCycle::Get(this);
 	return Clock ? FText::Format(LOCTEXT("MenuDate", "{0}  ·  {1}"), Clock->GetDateText(), Clock->GetClockText()) : FText::GetEmpty();
+}
+
+FText UFrontEndComponent::GetCompanyText() const
+{
+	const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const USaveGameSubsystem* Saves = GI ? GI->GetSubsystem<USaveGameSubsystem>() : nullptr;
+	return Saves ? FText::FromString(Saves->GetCompanyName()) : FText::GetEmpty();
 }
 
 FText UFrontEndComponent::GetPlaceText() const

@@ -8,6 +8,9 @@
 //      Banco, Garages, Camiones, Semis y acoplados, Partidas guardadas, Repeticiones, Configuración y Salir.
 //   3. PANTALLA DE CARGA (la primera vez que se va a pasear): imágenes que pasan, barra, datos curiosos de
 //      rutas argentinas y consejos. Mientras tanto: el mapa alrededor del jugador, el tránsito y el campo.
+//   3b. NUEVA PARTIDA (D-069, botón del menú): nombre de la empresa, ciudad de origen (garage de regalo) y el camión
+//      de arranque. "Continuar" -> CINEMÁTICA (por ahora un texto durante DA_NewGame.IntroSeconds; Espacio la
+//      saltea) -> se abre el mapa de esa ciudad con la partida nueva (la anterior queda en Respaldos) y su carga.
 //   4. JUGANDO. ESC (en el editor: F10, porque ESC corta Play) abre el menú con el juego en pausa; "Ir a pasear"
 //      vuelve al mismo lugar. Todo con fundidos.
 // "Salir del juego" guarda antes. Con ArgenTruck.Menu 0 no aparece nada (para las pruebas por script).
@@ -22,6 +25,7 @@
 class AMenuCameraRig;
 class SFrontEndWidget;
 class UMenuStyle;
+class UNewGameSpec;
 class UTexture2D;
 struct FLoadingTipRow;
 struct FStreamableHandle;
@@ -32,7 +36,9 @@ enum class EFrontEndState : uint8
 	Splash,    // pantalla inicial (licencias y carga previa)
 	Menu,      // menú principal (con el juego en pausa)
 	Loading,   // pantalla de carga antes de pasear
-	Playing    // jugando (sin menú)
+	Playing,   // jugando (sin menú)
+	NewGame,   // pantalla de Nueva partida (empresa, ciudad, camión)
+	Intro      // cinemática de la partida nueva
 };
 
 UCLASS(ClassGroup=(UI), meta=(BlueprintSpawnableComponent))
@@ -83,7 +89,26 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Menú")
 	void OpenSection(int32 Index);
 
-	/** Pantalla actual: 0 inicial, 1 menú, 2 carga, 3 jugando. Para pruebas. */
+	/** "Nueva partida": abre la pantalla de la empresa, la ciudad y el camión (solo desde el menú). */
+	UFUNCTION(BlueprintCallable, Category="Menú")
+	void OpenNewGame();
+
+	/** Vuelve de "Nueva partida" al menú sin cambiar nada. */
+	UFUNCTION(BlueprintCallable, Category="Menú")
+	void CancelNewGame();
+
+	/**
+	 * "Continuar" de Nueva partida: guarda lo elegido y pasa a la cinemática. Devuelve false si falta el nombre o la
+	 * ciudad no se puede elegir. Ejemplo: ConfirmNewGame("Transportes Don Pedro", 0) -> Junín.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Menú")
+	bool ConfirmNewGame(const FString& CompanyName, int32 CityIndex);
+
+	/** Saltea la cinemática (Espacio, Enter o ESC). */
+	UFUNCTION(BlueprintCallable, Category="Menú")
+	void SkipIntro();
+
+	/** Pantalla actual: 0 inicial, 1 menú, 2 carga, 3 jugando, 4 nueva partida, 5 cinemática. Para pruebas. */
 	UFUNCTION(BlueprintPure, Category="Menú")
 	int32 GetStateIndex() const { return static_cast<int32>(State); }
 
@@ -92,6 +117,12 @@ public:
 	float GetProgress() const { return Progress; }
 	FText GetStatusText() const { return StatusText; }
 	float GetFade() const { return FadeAlpha; }
+
+	/** Datos de Nueva partida (DA_NewGame) o nulo. */
+	const UNewGameSpec* GetNewGameSpec() const;
+
+	/** ¿Hay una partida guardada que "Nueva partida" va a reemplazar? (se avisa que queda de respaldo) */
+	bool HasSaveToReplace(int32 CityIndex) const;
 
 	/** Imagen de la pantalla de carga que se ve ahora y la anterior (para el fundido entre las dos). */
 	UTexture2D* GetLoadingImage(int32 Offset) const;
@@ -104,6 +135,9 @@ public:
 	FText GetMoneyText() const;
 	FText GetDateText() const;
 	FText GetPlaceText() const;
+
+	/** Nombre de la empresa del jugador (vacío en una partida de antes de "Nueva partida"). */
+	FText GetCompanyText() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -128,6 +162,10 @@ private:
 	/** El camión del jugador (para la cámara del menú). */
 	AActor* FindShowcaseActor() const;
 
+	/** Cinemática: cuando termina (o se saltea), prepara la partida nueva y abre el mapa de la ciudad. */
+	void UpdateIntro();
+	void FinishIntro();
+
 	/** ¿Terminó de cargar el mapa alrededor del jugador? (World Partition) */
 	bool IsWorldStreamed() const;
 
@@ -148,6 +186,11 @@ private:
 	FText StatusText;
 	bool bHasDriven = false;        // ya salió a pasear alguna vez (ESC + "Ir a pasear" = seguir sin carga)
 	bool bTraveling = false;        // pantalla de carga de un viaje a otro mapa (se abre al terminar de verse)
+
+	// Nueva partida: lo elegido, hasta que termina la cinemática.
+	FString NewCompanyName;
+	int32 NewCityIndex = INDEX_NONE;
+	bool bIntroFinished = false;
 
 	// Pantalla de carga.
 	TSharedPtr<FStreamableHandle> ImagesHandle;

@@ -2736,3 +2736,54 @@ capturas: `editor_python.sh capture_trailer_showroom.py --gui-tick` (Saved/Scree
 **Sin probar todavía**: engancharlo al 1114 y manejarlo (la lanza es más larga: ojo a 2,85 m del plato), luces de noche
 enganchado, y que el texto se lea bien de cerca jugando.
 **Licencia** de los dos modelos del usuario: PENDIENTE de confirmar (de dónde salieron y si permiten uso comercial).
+
+## D-069 · Nueva partida: empresa, ciudad de origen, camión usado y cinemática
+
+**Fecha**: 2026-10-24 · **Rama**: `fase-8/nueva-partida` · **Pedido del usuario**: empezar con la historia. El menú
+tiene siempre "Nueva partida" (debajo de "Ir a pasear"). Antes de la cinemática se pregunta el nombre de la empresa,
+la ciudad de origen (con un garage de regalo) y se muestra el camión de arranque (usado, 650.000 km, con caja
+cerealera y acoplado cerealero). "Continuar" guarda todo y pasa a la cinemática (un video que hará el usuario; por
+ahora el texto "Aquí va el video" durante 10 s) y después a la escena principal, en el garage elegido. Por ahora se
+empieza siempre en Junín.
+
+**Cómo funciona**:
+- Pantallas nuevas en `UFrontEndComponent` (D-064): `NewGame` (4) y `Intro` (5). La de Nueva partida es Slate
+  (`SFrontEndWidget_NewGame.cpp`), con el juego en pausa y el camión de fondo como el menú: nombre de la empresa
+  (obligatorio, hasta 40 letras; Enter = Continuar), lista de ciudades (las que no están listas dicen "Próximamente"
+  y no se pueden elegir) y la tarjeta del camión. Si ya hay una partida en ese mapa, avisa que queda de respaldo.
+  ESC (F10 en el editor) vuelve al menú.
+- Lo elegido se aplica recién al terminar la cinemática (hasta ahí la partida actual sigue intacta). Espacio, Enter o
+  ESC la saltean (después de medio segundo, para que no se saltee con la misma tecla que confirmó).
+- `USaveGameSubsystem::StartNewGame` copia la partida de ese mapa a `Saved/SaveGames/Respaldos/<slot>_<fecha>.sav`,
+  la borra y deja de guardar en el mapa actual (si no, al cerrarse el mapa el PlayerController volvía a escribir la
+  vieja). Después se abre el mapa de la ciudad con la pantalla de carga (`UMapTravelSubsystem::TravelTo`, ahora con
+  opciones extra: `?Inicio=<PlayerStart>` si la ciudad tiene uno). Al llegar, `LoadGame` ve la partida pedida y en vez
+  de cargar llama a `ApplyNewGame`: plata inicial, trabajos de cero (`UJobSubsystem::ResetForNewGame`; la plata y los
+  trabajos viven en la GameInstance y si no seguían de la partida anterior), cuentakilómetros del camión, empresa, y
+  guarda enseguida.
+- Partida versión 9: `CompanyName`, `StartCityId` y `TruckOdometerKm`. El camión tiene cuentakilómetros
+  (`ATruckVehicle::GetOdometerKm`, suma velocidad x tiempo cada cuadro).
+- El menú muestra la empresa arriba de la plata (abajo a la derecha).
+
+**Datos** (regla 6): `DA_NewGame` (`UNewGameSpec`, `Core/NewGameSpec.h`), armado por `setup_new_game.py` y referenciado
+desde `DA_MenuStyle.NewGame` (sin él no aparece el botón). Ciudades (Id, nombre, provincia, si se puede elegir, número
+de mapa de `ArgenTruck.Mapa`, PlayerStart), largo del nombre, camión (nombre, descripción, km), plata inicial ($0, como
+una partida sin guardar), duración y texto de la cinemática.
+
+**Junín**: la ciudad tiene el PlayerStart vacío = el arranque normal de L_BuenosAires, que ya está en Junín (D-047). Cuando
+esté el galpón (lo hace el usuario con otro agente), se pone su PlayerStart (p. ej. `Garage_Junin`) en `CITIES` de
+`setup_new_game.py`. OJO: el camión hoy no se mueve al PlayerStart (es un actor puesto en el mapa); para que aparezca
+dentro del galpón habrá que ubicarlo también (en el armado del mapa o al aplicar la partida nueva).
+
+**Sin marca** (regla 7; y la pantalla inicial dice "las marcas y vehículos del juego son ficticios"): el camión se
+llama "Camión 619", sin el nombre del fabricante. El que se ve de fondo sigue siendo el 1114 (D-057) hasta que haya
+modelo del 619.
+
+**Prueba**: `Tools/Scripts/capture_newgame.sh` (Play real: menú -> Nueva partida -> cinemática -> carga -> jugando ->
+menú; respalda y devuelve la partida del usuario y borra los respaldos que crea). 2026-10-24: 6/6 pasos, partida nueva
+guardada con la empresa, $0 y el camión en 650.000 km; capturas en `Saved/Screenshots/NewGame/`. Pendiente de probar
+jugando.
+
+**Pendiente / siguiente**: el video (cuando lo tenga el usuario: reproducirlo con Media Framework en la pantalla
+`Intro`); el galpón en Junín; el nombre de la empresa en la lona del acoplado (`OwnerText`, D-068) y en la carta de
+porte (D-036); la lista de partidas guardadas (D-064 parte B) para volver a una de las de Respaldos.

@@ -21,6 +21,9 @@
 #include "Vehicles/TrailerVehicle.h"
 #include "Vehicles/TruckVehicle.h"
 #include "Core/WorldGround.h"
+#include "HAL/FileManager.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -40,14 +43,6 @@ namespace
 				*Actor->GetName(), From.Z / 100.0, GroundZ / 100.0);
 		}
 	}
-}
-
-FString USaveGameSubsystem::GetSlotName(const UWorld* World)
-{
-	// Sin el prefijo de Play in Editor ("UEDPIE_0_"). El mapa de pruebas usa "Partida" (como
-	// antes de haber varios mapas; test_save.sh respalda ese archivo).
-	const FString Map = UGameplayStatics::GetCurrentLevelName(World, true);
-	return Map == TEXT("L_Proto_Depot") || Map.IsEmpty() ? FString(TEXT("Partida")) : FString::Printf(TEXT("Partida_%s"), *Map);
 }
 
 namespace
@@ -70,6 +65,75 @@ namespace
 		}
 		return First;
 	}
+}
+
+FString USaveGameSubsystem::GetSlotName(const UWorld* World)
+{
+	// Sin el prefijo de Play in Editor ("UEDPIE_0_"). El mapa de pruebas usa "Partida" (como
+	// antes de haber varios mapas; test_save.sh respalda ese archivo).
+	return GetSlotNameForMap(UGameplayStatics::GetCurrentLevelName(World, true));
+}
+
+FString USaveGameSubsystem::GetSlotNameForMap(const FString& MapName)
+{
+	return MapName == TEXT("L_Proto_Depot") || MapName.IsEmpty() ? FString(TEXT("Partida")) : FString::Printf(TEXT("Partida_%s"), *MapName);
+}
+
+bool USaveGameSubsystem::HasSaveForMap(const FString& MapPath)
+{
+	return UGameplayStatics::DoesSaveGameExist(GetSlotNameForMap(FPackageName::GetShortName(MapPath)), 0);
+}
+
+void USaveGameSubsystem::StartNewGame(const FNewGameRequest& Request, const FString& MapPath)
+{
+	// La partida que había en ese mapa no se pierde: se copia a Respaldos con la fecha y la hora.
+	// Ejemplo: Saved/SaveGames/Respaldos/Partida_L_BuenosAires_20261024-153012.sav
+	const FString Slot = GetSlotNameForMap(FPackageName::GetShortName(MapPath));
+	if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+	{
+		const FString Dir = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+		const FString Backup = Dir / TEXT("Respaldos") / FString::Printf(TEXT("%s_%s.sav"), *Slot, *FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S")));
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Backup), true);
+		if (IFileManager::Get().Copy(*Backup, *(Dir / Slot + TEXT(".sav"))) == COPY_OK)
+		{
+			UE_LOG(LogArgenTruck, Log, TEXT("Nueva partida: la anterior quedó en %s"), *Backup);
+		}
+		else
+		{
+			UE_LOG(LogArgenTruck, Warning, TEXT("Nueva partida: no se pudo respaldar %s (se reemplaza igual)"), *Slot);
+		}
+		UGameplayStatics::DeleteGameInSlot(Slot, 0);
+	}
+	PendingNewGame = Request;
+	bSavingAllowed = false;   // hasta abrir el mapa nuevo (BeginWorld lo vuelve a habilitar)
+	UE_LOG(LogArgenTruck, Log, TEXT("Nueva partida: empresa \"%s\", ciudad %s, en %s"), *Request.CompanyName, *Request.StartCityId.ToString(), *MapPath);
+}
+
+void USaveGameSubsystem::ApplyNewGame(UWorld* World, AArgenTruckPlayerController* PC)
+{
+	const FNewGameRequest Request = PendingNewGame.GetValue();
+	PendingNewGame.Reset();
+	UGameInstance* GI = GetGameInstance();
+	// La plata y los trabajos viven en la GameInstance (siguen de la partida anterior): se ponen de cero.
+	if (UWalletSubsystem* Wallet = GI->GetSubsystem<UWalletSubsystem>())
+	{
+		Wallet->SetMoney(Request.StartMoney);
+	}
+	if (UJobSubsystem* Jobs = GI->GetSubsystem<UJobSubsystem>())
+	{
+		Jobs->ResetForNewGame();
+	}
+	// El camión y el chofer quedan donde los pone el mapa (el arranque de la ciudad); el camión, usado.
+	if (ATruckVehicle* Truck = FindPlayerTruck(World, PC))
+	{
+		Truck->SetOdometerKm(Request.OdometerKm);
+	}
+	CompanyName = Request.CompanyName;
+	StartCityId = Request.StartCityId;
+	// Se guarda ya: así la empresa queda en la partida aunque se cierre el juego enseguida.
+	RememberPlayer(PC);
+	SaveGame(World, PC);
+	UE_LOG(LogArgenTruck, Log, TEXT("Partida nueva empezada: \"%s\" en %s, $%lld"), *CompanyName, *StartCityId.ToString(), Request.StartMoney);
 }
 
 void USaveGameSubsystem::BeginWorld(bool bAllowSaving)
@@ -103,6 +167,8 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 	}
 	UArgenTruckSaveGame* Save = Cast<UArgenTruckSaveGame>(UGameplayStatics::CreateSaveGameObject(UArgenTruckSaveGame::StaticClass()));
 	const UGameInstance* GI = GetGameInstance();
+	Save->CompanyName = CompanyName;
+	Save->StartCityId = StartCityId;
 
 	if (const UWalletSubsystem* Wallet = GI->GetSubsystem<UWalletSubsystem>())
 	{
@@ -115,6 +181,7 @@ bool USaveGameSubsystem::SaveGame(UWorld* World, AArgenTruckPlayerController* PC
 		Save->TruckName = Truck->GetFName();
 		Save->TruckTransform = Truck->GetActorTransform();
 		Save->TruckFuelLiters = Truck->GetFuelLiters();
+		Save->TruckOdometerKm = Truck->GetOdometerKm();
 		if (const ATrailerVehicle* Own = Truck->GetStartingTrailer())
 		{
 			Save->bHasOwnTrailer = true;
@@ -202,9 +269,16 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 		return false;  // sin jugador (Simulate): ni se carga ni se va a guardar
 	}
 	bLoadAttempted = true;
+	if (PendingNewGame.IsSet())
+	{
+		ApplyNewGame(World, PC);   // "Nueva partida" (D-069): no se carga nada, se empieza de cero con lo elegido
+		return true;
+	}
 	if (!UGameplayStatics::DoesSaveGameExist(GetSlotName(World), 0))
 	{
 		UE_LOG(LogArgenTruck, Log, TEXT("No hay partida guardada: se empieza de cero"));
+		CompanyName.Reset();
+		StartCityId = NAME_None;
 		return false;
 	}
 	const UArgenTruckSaveGame* Save = Cast<UArgenTruckSaveGame>(UGameplayStatics::LoadGameFromSlot(GetSlotName(World), 0));
@@ -214,6 +288,8 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 		return false;
 	}
 	UGameInstance* GI = GetGameInstance();
+	CompanyName = Save->CompanyName;
+	StartCityId = Save->StartCityId;
 
 	// 0. Reloj.
 	if (ADayNightCycle* Clock = ADayNightCycle::Get(World); Clock && Save->ClockDay > 0)
@@ -248,6 +324,10 @@ bool USaveGameSubsystem::LoadGame(UWorld* World)
 		if (Save->TruckFuelLiters >= 0.f)
 		{
 			Truck->SetFuelLiters(Save->TruckFuelLiters);
+		}
+		if (Save->TruckOdometerKm >= 0.0)
+		{
+			Truck->SetOdometerKm(Save->TruckOdometerKm);
 		}
 
 		// Acoplado propio: suelto, donde quedó; enganchado (o partida vieja), derecho detrás.

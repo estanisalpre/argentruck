@@ -30,7 +30,13 @@ namespace
 		}));
 }
 
-bool UMapTravelSubsystem::TravelTo(UWorld* World, int32 Index)
+FString UMapTravelSubsystem::GetMapPath(int32 Index)
+{
+	const UMapTravelSettings* Settings = GetDefault<UMapTravelSettings>();
+	return Settings->Maps.IsValidIndex(Index - 1) ? Settings->Maps[Index - 1].Map : FString();
+}
+
+bool UMapTravelSubsystem::TravelTo(UWorld* World, int32 Index, const FString& ExtraOptions)
 {
 	const UMapTravelSettings* Settings = GetDefault<UMapTravelSettings>();
 	if (!World || !Settings->Maps.IsValidIndex(Index - 1))
@@ -38,6 +44,7 @@ bool UMapTravelSubsystem::TravelTo(UWorld* World, int32 Index)
 		return false;
 	}
 	Pending = Settings->Maps[Index - 1];
+	Pending.Options += ExtraOptions;
 	UE_LOG(LogArgenTruck, Display, TEXT("Viajando a %s (%s%s)"), *Pending.Name, *Pending.Map, *Pending.Options);
 	if (UFrontEndComponent* FrontEnd = UFrontEndComponent::Get(World); FrontEnd && FrontEnd->BeginTravel())
 	{

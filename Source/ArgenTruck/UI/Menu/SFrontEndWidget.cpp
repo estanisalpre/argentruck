@@ -62,6 +62,7 @@ void SFrontEndWidget::Construct(const FArguments& InArgs)
 	PrimaryButton = MakeButton(Acc, Acc * FLinearColor(1.15f, 1.15f, 1.15f, 1.f), Acc * FLinearColor(0.85f, 0.85f, 0.85f, 1.f), 10.f, FMargin(28.f, 14.f));
 	NavButton = MakeButton(FLinearColor(1.f, 1.f, 1.f, 0.f), FLinearColor(1.f, 1.f, 1.f, 0.08f), FLinearColor(1.f, 1.f, 1.f, 0.14f), 8.f, FMargin(18.f, 10.f));
 	GhostButton = MakeButton(FLinearColor(1.f, 1.f, 1.f, 0.06f), FLinearColor(1.f, 1.f, 1.f, 0.14f), FLinearColor(1.f, 1.f, 1.f, 0.2f), 8.f, FMargin(16.f, 8.f));
+	CityButton = MakeButton(FLinearColor(1.f, 1.f, 1.f, 0.05f), FLinearColor(1.f, 1.f, 1.f, 0.11f), FLinearColor(1.f, 1.f, 1.f, 0.16f), 10.f, FMargin(18.f, 12.f));
 	PanelBrush = FSlateRoundedBoxBrush(FLinearColor::White, 14.f);
 	WhiteBrush = FSlateColorBrush(FLinearColor::White);
 	// Sin imagen todavía no se dibujan (si no, se vería un rectángulo blanco).
@@ -84,6 +85,8 @@ void SFrontEndWidget::Construct(const FArguments& InArgs)
 			+ SWidgetSwitcher::Slot()[BuildMenu()]
 			+ SWidgetSwitcher::Slot()[BuildLoading()]
 			+ SWidgetSwitcher::Slot()[SNullWidget::NullWidget]
+			+ SWidgetSwitcher::Slot()[BuildNewGame()]
+			+ SWidgetSwitcher::Slot()[BuildIntro()]
 		]
 		// Capa del fundido a negro (no tapa el mouse).
 		+ SOverlay::Slot()
@@ -278,7 +281,7 @@ TSharedRef<SWidget> SFrontEndWidget::BuildMenu()
 				[
 					SNew(STextBlock).Text(LOCTEXT("Tagline", "Simulador de vida camionera")).Font(Font("Light", 14)).ColorAndOpacity(TextDim())
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 44.f, 0.f, 22.f)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 44.f, 0.f, 10.f)
 				[
 					SNew(SButton)
 					.ButtonStyle(&PrimaryButton)
@@ -296,6 +299,19 @@ TSharedRef<SWidget> SFrontEndWidget::BuildMenu()
 							SNew(STextBlock).Font(Font("Regular", 12)).ColorAndOpacity(FLinearColor(0.02f, 0.03f, 0.05f, 0.75f))
 							.Text_Lambda([Weak]() { const UFrontEndComponent* C = Weak.Get(); return C ? C->GetPlaceText() : FText::GetEmpty(); })
 						]
+					]
+				]
+				// Nueva partida (D-069): siempre se puede empezar de nuevo (la actual queda de respaldo).
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 22.f)
+				[
+					SNew(SButton)
+					.ButtonStyle(&GhostButton)
+					.Cursor(EMouseCursor::Hand)
+					.HAlign(HAlign_Left)
+					.Visibility_Lambda([Weak]() { const UFrontEndComponent* C = Weak.Get(); return C && C->GetNewGameSpec() ? EVisibility::Visible : EVisibility::Collapsed; })
+					.OnClicked_Lambda([Weak]() { if (UFrontEndComponent* C = Weak.Get()) { C->OpenNewGame(); } return FReply::Handled(); })
+					[
+						SNew(STextBlock).Text(LOCTEXT("NewGame", "Nueva partida")).Font(Font("Bold", 16)).ColorAndOpacity(TextColor())
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight()[BuildNavButton(LOCTEXT("Bank", "Banco"), 0)]
@@ -341,6 +357,12 @@ TSharedRef<SWidget> SFrontEndWidget::BuildMenu()
 			.Visibility_Lambda([this]() { return Section < 0 ? EVisibility::Visible : EVisibility::Collapsed; })
 			[
 				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+				[
+					SNew(STextBlock).Font(Font("Bold", 13)).ColorAndOpacity(Accent())
+					.Text_Lambda([Weak]() { const UFrontEndComponent* C = Weak.Get(); return C ? C->GetCompanyText() : FText::GetEmpty(); })
+					.Visibility_Lambda([Weak]() { const UFrontEndComponent* C = Weak.Get(); return C && !C->GetCompanyText().IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; })
+				]
 				+ SVerticalBox::Slot().AutoHeight()[InfoLine([Weak]() { const UFrontEndComponent* C = Weak.Get(); return C ? C->GetMoneyText() : FText::GetEmpty(); }, 24, true, false)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[InfoLine([Weak]() { const UFrontEndComponent* C = Weak.Get(); return C ? C->GetDateText() : FText::GetEmpty(); }, 13, false, true)]
 			]
@@ -486,7 +508,23 @@ void SFrontEndWidget::Tick(const FGeometry& AllottedGeometry, const double InCur
 
 FReply SFrontEndWidget::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	// ESC (o F10 en el editor): con una sección abierta, la cierra; si no, vuelve a manejar.
+	// ESC (o F10 en el editor): con una sección abierta, la cierra; si no, vuelve a manejar. En Nueva partida vuelve al
+	// menú; en la cinemática, ESC, Espacio o Enter la saltean.
+	UFrontEndComponent* Comp = Owner.Get();
+	if (Comp && Comp->GetState() == EFrontEndState::Intro)
+	{
+		const FKey Key = InKeyEvent.GetKey();
+		if (Key == EKeys::Escape || Key == EKeys::SpaceBar || Key == EKeys::Enter || Key == EKeys::F10)
+		{
+			Comp->SkipIntro();
+		}
+		return FReply::Handled();
+	}
+	if (Comp && Comp->GetState() == EFrontEndState::NewGame && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
+	{
+		Comp->CancelNewGame();
+		return FReply::Handled();
+	}
 	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10)
 	{
 		UFrontEndComponent* O = Owner.Get();

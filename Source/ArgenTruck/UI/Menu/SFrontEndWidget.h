@@ -5,6 +5,8 @@
 //   Pantalla inicial: título, subtítulo, licencias y barra de carga.
 //   Menú: a la izquierda el logo, "Ir a pasear" y las secciones; a la derecha, el panel de la sección elegida;
 //     abajo a la derecha, la plata, la fecha y dónde está el camión.
+//   Nueva partida (D-069): a la izquierda el nombre de la empresa, la ciudad de origen y el camión de arranque; el
+//     camión de fondo. Cinemática: pantalla negra con el texto de DA_NewGame y una barra (hasta que haya video).
 //   Pantalla de carga: imágenes a pantalla completa que pasan con fundido y un acercamiento lento, la barra y una
 //     tarjeta con un dato curioso de rutas argentinas o un consejo (botón "Otro dato").
 // Las secciones nuevas (Partidas guardadas, Configuración) se arman en SFrontEndWidget_Pages.cpp.
@@ -16,6 +18,7 @@
 #include "Styling/SlateTypes.h"
 
 class UFrontEndComponent;
+class SEditableTextBox;
 class SWidgetSwitcher;
 
 class SFrontEndWidget : public SCompoundWidget
@@ -37,6 +40,9 @@ public:
 	/** Abre una sección (-1 = ninguna). Ejemplo: SetSection(6) -> Configuración. */
 	void SetSection(int32 Index) { Section = Index; }
 
+	/** Nueva partida: pone el cursor en el nombre de la empresa. */
+	void FocusNewGame();
+
 private:
 	TWeakObjectPtr<UFrontEndComponent> Owner;
 
@@ -51,10 +57,28 @@ private:
 	FSlateBrush WhiteBrush;
 	FSlateBrush ImageBrushA;
 	FSlateBrush ImageBrushB;
+	FButtonStyle CityButton;
+	FSlateBrush CityOutline;
+	FEditableTextBoxStyle TextBoxStyle;
+
+	// Nueva partida: lo que va escribiendo/eligiendo el jugador.
+	TSharedPtr<SEditableTextBox> NameBox;
+	FText CompanyText;
+	int32 SelectedCity = INDEX_NONE;
 
 	TSharedRef<SWidget> BuildSplash();
 	TSharedRef<SWidget> BuildMenu();
 	TSharedRef<SWidget> BuildLoading();
+
+	/** Nueva partida y cinemática (SFrontEndWidget_NewGame.cpp). */
+	TSharedRef<SWidget> BuildNewGame();
+	TSharedRef<SWidget> BuildIntro();
+
+	/** Un título chico de sección del formulario. Ejemplo: "CIUDAD DE ORIGEN". */
+	TSharedRef<SWidget> BuildFieldLabel(const FText& Label);
+
+	/** ¿Se puede apretar "Continuar"? (hay nombre y la ciudad elegida está disponible) */
+	bool CanConfirmNewGame() const;
 
 	/** Barra de progreso redondeada de Width px. */
 	TSharedRef<SWidget> BuildProgressBar(float Width, float Height);

@@ -346,6 +346,8 @@ void ATruckVehicle::Tick(float DeltaSeconds)
 		UpdateSteering(DeltaSeconds);
 	}
 	UpdateEngine(DeltaSeconds);
+	// Cuentakilómetros: velocidad x tiempo. Ejemplo: 25 m/s durante 1/60 s = 0,42 m = 0,00042 km.
+	OdometerKm += GetVelocity().Size() * DeltaSeconds / 100000.0;
 	UpdateCoupling();
 	UpdateLights();
 	UpdateExteriorCamera(DeltaSeconds);

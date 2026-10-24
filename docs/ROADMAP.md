@@ -435,6 +435,10 @@ Se arma sobre la provincia ya construida; cada etapa se valida antes de la sigui
    revisado con capturas, pendiente de probar jugando. Siguen: engancharlo al 1114 y el nombre en la lona del camión.
    Menú principal con ESC (F10 en el editor), pantalla inicial con licencias y pantalla de carga con datos curiosos
    (D-064, parte A): revisado con capturas, pendiente de probar jugando. Siguen: Partidas guardadas (B) y Configuración (C).
+   **Nueva partida** (D-069, comienzo de la historia): nombre de la empresa, ciudad de origen con garage de regalo (por
+   ahora solo Junín), "Camión 619" usado de 650.000 km, cinemática provisoria de 10 s ("Aquí va el video") y arranque en
+   Junín con la partida nueva (la anterior queda en Respaldos). Probada por script (`capture_newgame.sh`), pendiente de
+   probar jugando. Siguen: el video, el galpón de Junín y el nombre de la empresa en la lona y la carta de porte.
    Ciudad de prueba (D-065): en L_Proto_Depot hay una manzana y una plaza con cordón, veredas de baldosas argentinas
    (5 colores, cada casa la suya), casas y edificios descargados pintados de colores, faroles que se prenden a las 19:30, luz en las ventanas de
    noche y árboles con colisión. Se llega con `ArgenTruck.Mapa 2` y se vuelve con `1`. Revisada con capturas, pendiente de probar jugando.

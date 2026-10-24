@@ -79,6 +79,8 @@ Tools/Scripts/editor_python.sh Tools/EditorPython/setup_hud.py --gui   # HUD del
 Tools/Scripts/capture_hud.sh               # Capturas del HUD con Play real (a pie, camión, noche, desarrollo) -> Saved/Screenshots/HUD; respalda la partida
 Tools/Scripts/editor_python.sh Tools/EditorPython/setup_menu.py --gui   # Menú (D-064): DT_LoadingTips.csv, imágenes de carga, DA_MenuStyle (licencias) en el controlador
 uv run --with pillow Tools/UI/make_cursors.py   # Cursores propios -> Content/Slate/Cursors/*.png
+Tools/Scripts/editor_python.sh Tools/EditorPython/setup_new_game.py   # DA_NewGame (ciudades, camión 650.000 km, plata, cinemática) en DA_MenuStyle (D-069)
+Tools/Scripts/capture_newgame.sh           # Prueba de Nueva partida con Play real (menú -> formulario -> cinemática -> Junín); respalda la partida -> Saved/Screenshots/NewGame
 Tools/Scripts/capture_menu.sh              # Capturas del menú con Play real (inicial, menú, carga, manejando, pausa) -> Saved/Screenshots/Menu; respalda la partida
 Tools/Scripts/blender.sh Tools/Blender/inspect_models.py <carpeta> <salida>   # Revisa modelos DESCARGADOS: tamaño, materiales, texturas + foto de cada uno
 Tools/Scripts/blender.sh Tools/Blender/make_city_models.py [--only <Id>] [--views <carpeta>]   # Ciudad (D-065): modelos a tamaño real, paredes para pintar -> SourceArt/City + catalog.json
@@ -195,7 +197,9 @@ Source/ArgenTruck/          Módulo único de juego; carpetas por dominio
   ArgenTruck.h/.cpp         Módulo + LogArgenTruck
   Core/                     AArgenTruckGameMode (carga y autoguardado), AArgenTruckPlayerController,
                             UZoomCameraModifier (zoom de la rueda en cualquier cámara),
-                            USaveGameSubsystem + UArgenTruckSaveGame (partida en Saved/SaveGames/Partida.sav)
+                            USaveGameSubsystem + UArgenTruckSaveGame (partida en Saved/SaveGames/Partida.sav; Nueva
+                            partida: StartNewGame/ApplyNewGame, respaldo en SaveGames/Respaldos/, D-069),
+                            UNewGameSpec (DA_NewGame: ciudades de origen, camión de arranque, cinemática)
   Characters/               AArgenTruckCharacter (conductor a pie, primera persona, linterna con E)
   Interaction/              IInteractable, UInteractionComponent (F)
   Vehicles/                 ATruckVehicle (pawn, volante simulado), ATrailerVehicle (semi; o ACOPLADO con
@@ -558,6 +562,9 @@ de probar jugando.
 Menú principal (D-064, parte A): el juego abre con pantalla inicial (licencias) y menú con el camión de fondo; ESC (F10 en
 el editor) lo abre en pausa; primera salida con pantalla de carga (imágenes, datos curiosos). Revisado con capturas, pendiente
 de probar jugando. Siguen: Partidas guardadas (B) y Configuración (C).
+Nueva partida (D-069, rama `fase-8/nueva-partida`): botón en el menú, empresa, ciudad de origen (solo Junín por ahora),
+"Camión 619" usado de 650.000 km, cinemática provisoria de 10 s y arranque en Junín; la partida anterior queda en
+Saved/SaveGames/Respaldos. Probada por script (`capture_newgame.sh`), pendiente de probar jugando; el galpón lo hace el usuario.
 Ciudad de prueba (D-065): manzana y plaza en L_Proto_Depot con cordón, veredas argentinas de 5 colores, casas descargadas
 pintadas, faroles (19:30 a 6:30), luz en ventanas de noche y árboles con colisión; `ArgenTruck.Mapa 2` / `1` para ir y volver. Revisada con capturas, pendiente
 de probar jugando; licencia de los modelos PENDIENTE. **Junín entero** con este sistema en L_BuenosAires (D-066, cola

@@ -2,6 +2,7 @@
 // DATOS DEL MENÚ PRINCIPAL Y DE LAS PANTALLAS DE CARGA (D-064), fuera del código (regla 6):
 //   UMenuStyle (DA_MenuStyle): imágenes de la pantalla de carga, datos curiosos y consejos (DT_LoadingTips),
 //     texto de licencias de la pantalla inicial, colores y tiempos mínimos.
+//   NewGame: los datos de la pantalla de Nueva partida (DA_NewGame, ver Core/NewGameSpec.h).
 //   FLoadingTipRow: una fila de DT_LoadingTips. Ejemplo: Kind "Dato", Text "La Ruta Nacional 40 es la más
 //     larga del país...", Source "Wikipedia; diario Río Negro".
 // Lo arma Tools/EditorPython/setup_menu.py; lo usa UFrontEndComponent.
@@ -13,6 +14,7 @@
 #include "Engine/DataTable.h"
 #include "MenuStyle.generated.h"
 
+class UNewGameSpec;
 class UTexture2D;
 
 /** Un dato curioso o un consejo de la pantalla de carga. */
@@ -72,6 +74,10 @@ public:
 	/** Mínimo de la pantalla inicial (para leer las licencias), aunque todo cargue antes. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Inicio", meta=(ClampMin="0"))
 	float MinSplashSeconds = 4.f;
+
+	/** Datos de "Nueva partida": ciudades, camión de arranque, plata y cinemática (DA_NewGame, D-069). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menú")
+	TObjectPtr<UNewGameSpec> NewGame;
 
 	/** Versión que se ve abajo en el menú. Ejemplo: "Fase 8 · versión de desarrollo". */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menú")

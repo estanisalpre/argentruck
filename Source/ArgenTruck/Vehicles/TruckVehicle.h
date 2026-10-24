@@ -251,6 +251,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Truck|Fuel")
 	void SetFuelLiters(float Liters);
 
+	/**
+	 * Cuentakilómetros: lo que anduvo el camión en toda su vida (D-069). Suma lo que avanza cada cuadro, en cualquier
+	 * sentido. Ejemplo: un camión usado arranca en 650.000 y después de 12 km de viaje marca 650.012.
+	 */
+	UFUNCTION(BlueprintPure, Category="Truck")
+	double GetOdometerKm() const { return OdometerKm; }
+
+	/** Pone el cuentakilómetros (al cargar la partida o en una partida nueva). */
+	UFUNCTION(BlueprintCallable, Category="Truck")
+	void SetOdometerKm(double Km) { OdometerKm = FMath::Max(Km, 0.0); }
+
 	/** Caja secuencial: sube/baja una marcha (... 2 -> 1 -> N -> R). Sin efecto en automática. */
 	UFUNCTION(BlueprintCallable, Category="Truck|Gearbox")
 	void ShiftUp();
@@ -405,6 +416,9 @@ private:
 	/** Gasoil en el tanque, litros (-1 = todavía no se inicializó con el Spec). */
 	float FuelLiters = -1.f;
 	float FuelFlowLitersPerHour = 0.f;
+
+	/** Kilómetros del camión (ver GetOdometerKm). */
+	double OdometerKm = 0.0;
 
 	/** Consume gasoil según la potencia; sin gasoil apaga el motor. */
 	void UpdateFuel(float DeltaSeconds);

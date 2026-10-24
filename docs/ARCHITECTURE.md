@@ -47,7 +47,8 @@ UI/                        AArgenTruckHUD (HUD en Canvas: del jugador con ícono
                            `ArgenTruck.HudDev 1`; contador de FPS `ArgenTruck.FPS`), UHudStyle (DA_HUDStyle; D-063)
                            Menu/: UFrontEndComponent (en el PlayerController: pantalla inicial, menú con ESC/F10, carga,
                            fundidos, pausa), SFrontEndWidget (Slate), AMenuCameraRig (cámara del menú), UMenuStyle
-                           (DA_MenuStyle) + FLoadingTipRow (DT_LoadingTips) (D-064)
+                           (DA_MenuStyle) + FLoadingTipRow (DT_LoadingTips) (D-064); Nueva partida y cinemática en
+                           SFrontEndWidget_NewGame.cpp, datos en UNewGameSpec (Core/NewGameSpec.h, DA_NewGame) (D-069)
 World/City/                UCityCatalog (DA_CityCatalog: modelo -> malla), UCityLightsSpec (DA_CityLights), ACityProps
                            (casas/faroles/árboles de una celda, en instancias con color propio), UStreetLightSubsystem
                            (faroles de noche: hora a MPC_City y focos en los más cercanos) (D-065)

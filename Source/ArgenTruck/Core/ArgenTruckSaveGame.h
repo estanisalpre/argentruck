@@ -1,6 +1,6 @@
 // ArgenTruckSaveGame.h
-// Lo que se guarda de una partida (archivo Saved/SaveGames/Partida.sav): la plata, dónde quedó
-// el camión y su gasoil, dónde estaba el jugador (a pie o al volante) y el trabajo en curso.
+// Lo que se guarda de una partida (archivo Saved/SaveGames/Partida.sav): la empresa del jugador, la plata, dónde
+// quedó el camión (gasoil y kilómetros), dónde estaba el jugador (a pie o al volante) y el trabajo en curso.
 // Ejemplo: se cierra el juego con $1.050.000, el semi de cemento enganchado a mitad de camino
 // y 12 minutos de plazo -> al volver, todo aparece igual.
 // Si se agregan campos, subir Version (para saber de qué versión es un archivo viejo).
@@ -22,9 +22,18 @@ public:
 	/** Versión del formato. 1 = plata, camión, jugador y trabajo (5.0); 2 = + gasoil (5.1);
 	 *  3 = + necesidades del chofer (5.2); 4 = + consumos con límite desde el último descanso;
 	 *  5 = + día y hora del reloj (5.4); 6 = + clima (Fase 6); 7 = + carta de porte (D-036);
-	 *  8 = + acoplado propio del camión (D-057). */
+	 *  8 = + acoplado propio del camión (D-057); 9 = + empresa, ciudad de origen y kilómetros del camión (D-069). */
 	UPROPERTY()
-	int32 Version = 8;
+	int32 Version = 9;
+
+	// --- Empresa (Nueva partida, D-069) ---
+	/** Nombre de la empresa del jugador (vacío = partida de antes de "Nueva partida"). Ejemplo: "Transportes Don Pedro". */
+	UPROPERTY()
+	FString CompanyName;
+
+	/** Ciudad de origen (Id de DA_NewGame), donde está su garage. Ejemplo: "Junin". */
+	UPROPERTY()
+	FName StartCityId;
 
 	// --- Clima ---
 	/** false = archivo viejo: el clima se sortea como en una partida nueva. */
@@ -65,6 +74,10 @@ public:
 	/** Gasoil en el tanque, litros (-1 = archivo viejo, sin el dato: queda el de partida nueva). */
 	UPROPERTY()
 	float TruckFuelLiters = -1.f;
+
+	/** Kilómetros del camión (-1 = archivo viejo: queda el que trae el camión). Ejemplo: 650012,4. */
+	UPROPERTY()
+	double TruckOdometerKm = -1.0;
 
 	// --- Jugador ---
 	/** true = estaba al volante; false = a pie en PlayerTransform. */

@@ -141,6 +141,12 @@ public:
 	void SetLastWaybillNumber(int32 Number) { LastWaybillNumber = FMath::Max(Number, 0); }
 
 	/**
+	 * Partida nueva (D-069): sin trabajo en curso y las cartas de porte desde el número 1. (El subsistema dura todo el
+	 * juego: si no, un trabajo de la partida anterior seguiría "en curso".)
+	 */
+	void ResetForNewGame() { ActiveJob = FActiveJob(); LastWaybillNumber = 0; }
+
+	/**
 	 * Pasa tiempo de golpe (p. ej. al dormir): el plazo del trabajo se consume. Un trabajo ya
 	 * entregado no cambia (su plazo quedó congelado). Ejemplo: dormir 8 h = 2880 s reales.
 	 */
