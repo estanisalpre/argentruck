@@ -289,6 +289,11 @@ docs/                       VISION, ROADMAP, DECISIONS, ARCHITECTURE, CONVENTION
   corta Play: el menú se abre con F10.
 - **No marcar archivos LFS como `lockable`**: Git LFS los deja de solo lectura y Unreal no
   puede guardarlos (D-005). Si un asset aparece de solo lectura: `chmod u+w` sobre el archivo.
+- **Archivo nuevo que genera el pipeline (`SourceArt/Geo/<región>/*.json`)**: agregarlo a `.gitattributes`
+  (LFS) ANTES del primer commit. GitHub rechaza el push entero si un archivo pasa los 100 MB (le pasó a
+  `city.json`, 186 MB en la RN 9, el 2026-10-24). Si ya está commiteado sin subir: `git lfs migrate import
+  --include="<patrón>" --include-ref=refs/heads/main --exclude-ref=refs/remotes/origin/main` y después
+  `git lfs checkout` (la migración deja los punteros en la carpeta en vez de los archivos).
 - **Renombrar assets referenciados desde `.ini`** (p. ej. el GameMode en `DefaultEngine.ini`)
   abre un diálogo que en modo desatendido se cancela solo: quitar la referencia del `.ini`,
   mover, y volver a escribirla con la ruta nueva.
